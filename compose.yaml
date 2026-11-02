@@ -1,0 +1,39 @@
+# Docker Compose — Entorno de desarrollo Kanban
+# Uso: docker compose up -d
+#
+# Las credenciales se leen del archivo .env en la misma carpeta.
+# Copia .env.example a .env y ajusta los valores antes de arrancar.
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: kanban-postgres
+    restart: unless-stopped
+    ports:
+      # Solo accesible desde localhost. No exponer a redes externas.
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      # Volumen persistente: los datos sobreviven a reinicios del contenedor.
+      # NUNCA ejecutar 'docker compose down -v' salvo que quieras borrar todo.
+      - kanban_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # pg_isready comprueba que PostgreSQL acepta conexiones.
+      # interval: cada cuanto comprueba
+      # timeout: tiempo maximo de espera por comprobacion
+      # retries: intentos antes de marcar como unhealthy
+      # start_period: tiempo de gracia al arrancar el contenedor
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  kanban_postgres_data:
+    # Volumen gestionado por Docker. Los datos persisten en el host.
+    driver: local
+

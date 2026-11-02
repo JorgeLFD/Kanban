@@ -1,0 +1,43 @@
+# ===== Java / Maven =====
+target/
+*.class
+*.jar
+*.war
+*.ear
+.mvn/repository/
+hs_err_pid*
+
+# ===== Spring Boot =====
+application-local.yml
+application-local.properties
+
+# ===== Logs de desarrollo (archivos temporales, no versionar) =====
+*.log
+debug.log
+debug-err.log
+jar-debug.log
+jar-debug-err.log
+spring-boot.log
+spring-boot-err.log
+spring-boot-full.log
+
+# ===== Angular / Node =====
+node_modules/
+dist/
+.angular/cache/
+*.js.map
+
+# ===== VS Code (rutas locales de maquina, no versionar) =====
+.vscode/settings.json
+# Las recomendaciones de extensiones si se versionan:
+!.vscode/extensions.json
+
+# ===== OS =====
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== Secretos y configuracion local =====
+*.env
+.env.local
+secrets/

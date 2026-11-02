@@ -1,0 +1,83 @@
+# =============================================================================
+# Configuracion principal de Spring Boot — Kanban Backend
+#
+# Las credenciales de base de datos se leen de variables de entorno.
+# En desarrollo local se definen en el archivo .env de la raiz del proyecto.
+# NUNCA escribas contrasenas reales en este archivo.
+# =============================================================================
+
+spring:
+  application:
+    name: kanban-backend
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:kanban}
+    username: ${DB_USER:kanban}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      # Nombre del pool en los logs — facilita el diagnostico
+      pool-name: KanbanPool
+      # Conexiones minimas mantenidas en el pool
+      minimum-idle: 2
+      # Conexiones maximas simultaneas
+      maximum-pool-size: 10
+      # Tiempo maximo de espera para obtener una conexion (ms)
+      connection-timeout: 30000
+
+  jpa:
+    # validate: Hibernate comprueba que el esquema coincide con las entidades
+    # pero NO lo modifica. Flyway es el unico responsable de crear/modificar tablas.
+    hibernate:
+      ddl-auto: validate
+    # Muestra las consultas SQL en los logs durante desarrollo
+    # Cambiar a false en produccion
+    show-sql: false
+    # open-in-view=false: evita que las conexiones a BD permanezcan abiertas
+    # durante todo el ciclo de vida de la peticion HTTP. Mejor practica.
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+        # No especificamos dialect: Hibernate lo detecta automaticamente
+        # desde la version 6. Especificarlo explicitamente genera un warning.
+
+  flyway:
+    # Flyway aplica automaticamente los scripts de migracion al arrancar
+    enabled: true
+    # Ubicacion de los scripts SQL de migracion
+    locations: classpath:db/migration
+    # Si la base de datos ya tiene tablas sin tabla flyway, falla en lugar
+    # de intentar una migracion inicial incorrecta
+    baseline-on-migrate: false
+
+# =============================================================================
+# Spring Boot Actuator
+# Exponemos unicamente /actuator/health y /actuator/info.
+# Nunca exponemos /actuator/env, /actuator/beans ni endpoints sensibles.
+# =============================================================================
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      # show-details: always muestra el estado de la BD en /actuator/health
+      # Util durante desarrollo; cambiar a "never" o "when-authorized" en prod
+      show-details: always
+  info:
+    env:
+      enabled: true
+
+# =============================================================================
+# Informacion de la aplicacion (visible en /actuator/info)
+# =============================================================================
+info:
+  app:
+    name: Kanban Backend
+    description: API REST para la aplicacion Kanban
+    version: 0.0.1
+
+server:
+  port: 8080
