@@ -100,10 +100,22 @@ cd backend
 API disponible en: `http://localhost:8080`  
 Salud: `http://localhost:8080/actuator/health`
 
-### 4. Frontend (Angular) — pendiente Hito 0e
+### 4. Arrancar el frontend (Angular)
 
-El directorio `frontend/` todavia no existe. Se creara en el Hito 0e.
-Las instrucciones de arranque se documentaran en ese momento.
+```powershell
+# En una terminal separada (no necesita Java 25):
+cd frontend
+npm install
+npm start
+```
+
+Aplicacion disponible en: `http://localhost:4200`
+
+> El backend debe estar corriendo para que la pantalla inicial muestre
+> el estado de conexion. El proxy de desarrollo redirige `/actuator/**`
+> a `http://localhost:8080` automaticamente.
+
+Ver [frontend/README.md](frontend/README.md) para documentacion especifica del frontend.
 
 ---
 
@@ -151,7 +163,12 @@ kanban/
 │   ├── .mvn/wrapper/     # Maven Wrapper
 │   ├── mvnw.cmd          # Maven Wrapper para Windows
 │   └── pom.xml
-├── frontend/             # Proyecto Angular (pendiente)
+├── frontend/             # Proyecto Angular 22
+│   ├── src/app/
+│   │   ├── core/services/    # Servicios HTTP
+│   │   └── features/home/    # Pantalla inicial
+│   ├── proxy.conf.json       # Proxy de desarrollo hacia backend
+│   └── package.json
 ├── .vscode/
 │   ├── extensions.json   # Extensiones recomendadas (versionado)
 │   └── settings.json     # Rutas locales de maquina (NO versionado)
@@ -194,7 +211,7 @@ Este ordenador comparte entorno con el proyecto corporativo DGPE, que usa Java 8
 - [x] **Hito 0b**: Backend Spring Boot 4.1.2 + PostgreSQL + Flyway funcionando end-to-end
 - [x] **Hito 0c**: Repositorio Git inicializado, identidad local configurada, primer commit
 - [x] **Hito 0d**: Repositorio publicado en GitHub y primer push realizado
-- [ ] **Hito 0e**: Esqueleto Angular creado y conexion con el backend verificada end-to-end
+- [x] **Hito 0e**: Esqueleto Angular creado y conexion con el backend verificada end-to-end
 - [ ] Hito 1: Autenticacion (login/logout con sesion)
 - [ ] Hito 2: Gestion de usuarios
 - [ ] Hito 3: Tableros y columnas
