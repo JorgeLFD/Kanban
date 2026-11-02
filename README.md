@@ -85,28 +85,25 @@ Conexion local: `localhost:5432`, base de datos: `kanban`, usuario: `kanban`.
 ### 3. Arrancar el backend (Spring Boot)
 
 ```powershell
-# Opcion A — terminal integrada de VS Code (Java 25 ya activo):
-cd backend
-.\mvnw.cmd spring-boot:run
-
-# Opcion B — PowerShell externo (activar Java 25 primero):
+# PowerShell externo — activa Java 25 y define las variables de conexion:
 . .\dev-env.ps1
+$env:DB_HOST='localhost'; $env:DB_PORT='5432'; $env:DB_NAME='kanban'
+$env:DB_USER='kanban'; $env:DB_PASSWORD='tu_contrasena_local'
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
+
+> **Nota:** `dev-env.ps1` activa Java 25 pero no carga las variables de conexion.
+> `DB_PASSWORD` debe definirse manualmente en la sesion. Docker Compose lee `.env`
+> para levantar PostgreSQL, pero ese archivo no lo hereda el proceso Java de Maven.
 
 API disponible en: `http://localhost:8080`  
 Salud: `http://localhost:8080/actuator/health`
 
-### 4. Frontend (Angular) — pendiente Hito 1
+### 4. Frontend (Angular) — pendiente Hito 0e
 
-```powershell
-cd frontend
-npm install
-npx ng serve
-```
-
-Aplicacion disponible en: `http://localhost:4200`
+El directorio `frontend/` todavia no existe. Se creara en el Hito 0e.
+Las instrucciones de arranque se documentaran en ese momento.
 
 ---
 
@@ -114,10 +111,19 @@ Aplicacion disponible en: `http://localhost:4200`
 
 ```powershell
 # Requiere PostgreSQL corriendo (docker compose up -d)
-# Las variables de entorno deben estar activas (dev-env.ps1 o terminal VS Code)
+# Desde PowerShell externo: activa Java 25 y define las variables de conexion:
+. .\dev-env.ps1
+$env:DB_HOST='localhost'; $env:DB_PORT='5432'; $env:DB_NAME='kanban'
+$env:DB_USER='kanban'; $env:DB_PASSWORD='tu_contrasena_local'
 cd backend
 .\mvnw.cmd clean test
 ```
+
+> **Nota:** `dev-env.ps1` activa Java 25 pero no carga las variables de conexion a la base
+> de datos. Estas deben definirse manualmente en la sesion o mediante la terminal integrada
+> de VS Code (que tiene `JAVA_HOME` preconfigurado pero tampoco carga `.env` automaticamente).
+> Docker Compose si lee `.env` para levantar PostgreSQL, pero ese archivo no lo hereda
+> el proceso Java ejecutado con Maven.
 
 ---
 
@@ -186,6 +192,9 @@ Este ordenador comparte entorno con el proyecto corporativo DGPE, que usa Java 8
 
 - [x] **Hito 0a**: Entorno de desarrollo configurado y verificado
 - [x] **Hito 0b**: Backend Spring Boot 4.1.2 + PostgreSQL + Flyway funcionando end-to-end
+- [x] **Hito 0c**: Repositorio Git inicializado, identidad local configurada, primer commit
+- [x] **Hito 0d**: Repositorio publicado en GitHub y primer push realizado
+- [ ] **Hito 0e**: Esqueleto Angular creado y conexion con el backend verificada end-to-end
 - [ ] Hito 1: Autenticacion (login/logout con sesion)
 - [ ] Hito 2: Gestion de usuarios
 - [ ] Hito 3: Tableros y columnas
