@@ -172,6 +172,8 @@ kanban/
 ├── .vscode/
 │   ├── extensions.json   # Extensiones recomendadas (versionado)
 │   └── settings.json     # Rutas locales de maquina (NO versionado)
+├── docs/
+│   └── TECHNICAL_BACKLOG.md  # Decisiones tecnicas pendientes
 ├── compose.yaml          # PostgreSQL para desarrollo
 ├── .env.example          # Plantilla de variables de entorno (versionado)
 ├── .env                  # Credenciales locales (NO versionado)
@@ -212,8 +214,9 @@ Este ordenador comparte entorno con el proyecto corporativo DGPE, que usa Java 8
 - [x] **Hito 0c**: Repositorio Git inicializado, identidad local configurada, primer commit
 - [x] **Hito 0d**: Repositorio publicado en GitHub y primer push realizado
 - [x] **Hito 0e**: Esqueleto Angular creado y conexion con el backend verificada end-to-end
-- [ ] Hito 1: Autenticacion (login/logout con sesion)
-- [ ] Hito 2: Gestion de usuarios
+- [x] **Hito 1a**: Backend de autenticacion con Spring Security (login/logout/sesion/CSRF)
+- [ ] Hito 1b: Interfaz Angular de login/logout
+- [ ] Hito 2: Gestion de usuarios (admin)
 - [ ] Hito 3: Tableros y columnas
 - [ ] Hito 4: Tareas
 - [ ] Hito 5: Drag & drop
@@ -222,3 +225,10 @@ Este ordenador comparte entorno con el proyecto corporativo DGPE, que usa Java 8
 - [ ] Hito 8: Colaboracion en tiempo real (WebSocket)
 - [ ] Hito 9: Busqueda y filtros
 - [ ] Hito 10: Informes y exportacion CSV
+
+---
+
+## Backlog tecnico
+
+Decisiones pendientes, limitaciones conocidas y mejoras identificadas durante el desarrollo:
+[`docs/TECHNICAL_BACKLOG.md`](docs/TECHNICAL_BACKLOG.md)
