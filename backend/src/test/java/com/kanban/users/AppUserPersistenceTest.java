@@ -77,16 +77,25 @@ class AppUserPersistenceTest {
 
     @Test
     void existsByRole_detectaAdminCorrectamente() {
-        assertThat(userRepository.existsByRole(UserRole.ADMIN)).isFalse();
+        // AdminInitializer crea un usuario ADMIN al arrancar el contexto de Spring,
+        // fuera de la transaccion del test. Por tanto, existsByRole(ADMIN) ya es true
+        // antes de que el test inserte nada. No podemos asumir una BD vacia.
+        // Este test verifica que existsByRole devuelve true cuando hay un ADMIN
+        // y que el metodo distingue correctamente entre roles.
+        assertThat(userRepository.existsByRole(UserRole.ADMIN)).isTrue();
 
+        // Verificar que un rol USER no existe todavia en este punto
+        // (AdminInitializer solo crea ADMIN)
+        assertThat(userRepository.existsByRole(UserRole.USER)).isFalse();
+
+        // Crear un usuario USER y verificar que existsByRole lo detecta
         userRepository.save(new AppUser(
                 "adminroletest",
                 passwordEncoder.encode("adminpass"),
                 "Admin Role Test",
-                UserRole.ADMIN
+                UserRole.USER
         ));
 
-        assertThat(userRepository.existsByRole(UserRole.ADMIN)).isTrue();
-        assertThat(userRepository.existsByRole(UserRole.USER)).isFalse();
+        assertThat(userRepository.existsByRole(UserRole.USER)).isTrue();
     }
 }

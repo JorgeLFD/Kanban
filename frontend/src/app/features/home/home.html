@@ -1,7 +1,21 @@
 <main class="home-container">
   <header class="home-header">
-    <h1>Kanban</h1>
-    <p class="subtitle">Gestion de tareas para equipos</p>
+    <div class="header-title">
+      <h1>Kanban</h1>
+      <p class="subtitle">Gestion de tareas para equipos</p>
+    </div>
+
+    @if (authService.user()) {
+      <div class="user-info">
+        <span class="user-name">{{ authService.user()!.displayName }}</span>
+        <span class="user-role">{{ authService.user()!.role }}</span>
+        <button class="logout-button"
+                (click)="logout()"
+                [disabled]="authService.loading()">
+          {{ authService.loading() ? 'Cerrando...' : 'Cerrar sesion' }}
+        </button>
+      </div>
+    }
   </header>
 
   <section class="status-card">
@@ -24,6 +38,6 @@
   </section>
 
   <footer class="home-footer">
-    <p>Base inicial del proyecto — Hito 0e</p>
+    <p>Hito 1b — Autenticacion integrada</p>
   </footer>
 </main>

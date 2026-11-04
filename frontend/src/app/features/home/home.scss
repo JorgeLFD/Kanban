@@ -10,20 +10,70 @@
 }
 
 .home-header {
-  text-align: center;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 600px;
   margin-bottom: 2rem;
 
-  h1 {
-    font-size: 2.5rem;
-    font-weight: 700;
-    color: #1a1a2e;
-    margin: 0 0 0.5rem;
+  .header-title {
+    text-align: left;
+
+    h1 {
+      font-size: 2.5rem;
+      font-weight: 700;
+      color: #1a1a2e;
+      margin: 0 0 0.5rem;
+    }
+
+    .subtitle {
+      font-size: 1rem;
+      color: #555;
+      margin: 0;
+    }
   }
 
-  .subtitle {
-    font-size: 1rem;
-    color: #555;
-    margin: 0;
+  .user-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.3rem;
+
+    .user-name {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #1a1a2e;
+    }
+
+    .user-role {
+      font-size: 0.75rem;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .logout-button {
+      margin-top: 0.4rem;
+      background: transparent;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      padding: 0.3rem 0.8rem;
+      font-size: 0.8rem;
+      color: #666;
+      cursor: pointer;
+      transition: all 0.2s;
+
+      &:hover:not(:disabled) {
+        border-color: #c0392b;
+        color: #c0392b;
+      }
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+    }
   }
 }
 

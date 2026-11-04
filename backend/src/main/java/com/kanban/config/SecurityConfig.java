@@ -1,6 +1,10 @@
 package com.kanban.config;
 
 import com.kanban.auth.service.KanbanUserDetailsService;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -14,8 +18,10 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
-import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.DeferredCsrfToken;
+import org.springframework.web.filter.OncePerRequestFilter;
+import java.io.IOException;
 
 /**
  * Configuracion central de Spring Security.
@@ -70,23 +76,55 @@ public class SecurityConfig {
 
     /**
      * Cadena de filtros de seguridad principal.
+     *
+     * CSRF — configuracion SPA oficial (Spring Security 7.x):
+     * .csrf(csrf -> csrf.spa()) configura:
+     *   - CookieCsrfTokenRepository: escribe la cookie XSRF-TOKEN con HttpOnly=false
+     *     para que Angular pueda leerla y enviarla como cabecera X-XSRF-TOKEN.
+     *   - Handler hibrido (SpaCsrfTokenRequestHandler): aplica proteccion BREACH (XOR)
+     *     para atributos de peticion, pero acepta el token sin enmascarar cuando
+     *     llega como cabecera HTTP (caso de Angular). Compatible con Angular HttpClient.
+     *
+     * CsrfCookieFilter (filtro adicional):
+     *   .spa() NO escribe la cookie proactivamente en todas las respuestas.
+     *   Solo la escribe cuando el token es accedido durante el procesamiento.
+     *   Para SPAs necesitamos que la cookie este disponible desde la primera
+     *   peticion (incluyendo el GET /api/auth/me inicial que devuelve 401).
+     *   Este filtro fuerza la carga del token en cada peticion, lo que provoca
+     *   que CookieCsrfTokenRepository escriba la cookie en la respuesta.
+     *   Es el patron recomendado en la documentacion oficial de Spring Security
+     *   para integraciones SPA.
      */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
-        // --- CSRF ---
-        // CookieCsrfTokenRepository escribe la cookie XSRF-TOKEN (legible por JS).
-        // Angular HttpClient la lee automaticamente y la envia como X-XSRF-TOKEN.
-        // CsrfTokenRequestAttributeHandler es el handler moderno de Spring Security 6+.
-        CookieCsrfTokenRepository csrfRepo = CookieCsrfTokenRepository.withHttpOnlyFalse();
-        CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
+        // Repositorio compartido entre la configuracion CSRF y el filtro.
+        // Usar la misma instancia garantiza que el filtro accede al mismo
+        // repositorio que gestiona los tokens en la cadena de seguridad.
+        var csrfRepo = org.springframework.security.web.csrf.CookieCsrfTokenRepository.withHttpOnlyFalse();
 
         http
-            // CSRF
+            // CSRF: configuracion oficial SPA (Spring Security 7.0+, Spring Security 7.1.2 aqui).
+            //
+            // .spa() configura internamente SpaCsrfTokenRequestHandler, que es un handler
+            // hibrido:
+            //   - Para atributos de request (formularios HTML): aplica XOR al token
+            //     (proteccion BREACH: evita que el token en el HTML permita ataques de
+            //     compresion como BREACH aunque la respuesta viaje comprimida).
+            //   - Para la cabecera X-XSRF-TOKEN (caso Angular): acepta el token sin
+            //     enmascarar, que es exactamente el valor que Angular lee de la cookie.
+            //
+            // .csrfTokenRepository(csrfRepo) anula el repositorio que .spa() crea
+            // internamente por la instancia compartida. Necesario para que CsrfCookieFilter
+            // acceda al mismo repositorio que gestiona los tokens en la cadena de seguridad.
             .csrf(csrf -> csrf
+                .spa()
                 .csrfTokenRepository(csrfRepo)
-                .csrfTokenRequestHandler(csrfHandler)
             )
+
+            // Escribe proactivamente la cookie XSRF-TOKEN en cada respuesta.
+            // Necesario para que Angular disponga del token desde la primera peticion.
+            .addFilterAfter(new CsrfCookieFilter(csrfRepo), CsrfFilter.class)
 
             // Autorizacion de endpoints
             .authorizeHttpRequests(auth -> auth
@@ -109,13 +147,55 @@ public class SecurityConfig {
                 // IF_REQUIRED: Spring crea sesion cuando es necesario (tras login exitoso)
                 .sessionCreationPolicy(
                     org.springframework.security.config.http.SessionCreationPolicy.IF_REQUIRED)
-            )
-
-            // Cookie de sesion: configuracion de seguridad
-            .sessionManagement(session -> session
                 .sessionFixation().migrateSession() // regenera el ID de sesion tras login
             );
 
         return http.build();
+    }
+
+    /**
+     * Filtro que fuerza la escritura de la cookie XSRF-TOKEN en cada peticion.
+     *
+     * Por que es necesario:
+     *   CookieCsrfTokenRepository usa carga diferida (DeferredCsrfToken): la cookie
+     *   solo se escribe cuando el token es accedido durante el procesamiento de la
+     *   peticion. En respuestas 401 (usuario no autenticado) el token no se accede
+     *   —el AuthenticationEntryPoint devuelve directamente— y la cookie no se escribe.
+     *   Angular necesita la cookie XSRF-TOKEN desde la primera peticion
+     *   (el GET /api/auth/me inicial que devuelve 401) para poder incluirla en
+     *   la cabecera X-XSRF-TOKEN del siguiente POST de login.
+     *
+     * Solucion:
+     *   El filtro recibe el CookieCsrfTokenRepository por constructor e invoca
+     *   loadDeferredToken(request, response).get() directamente sobre el repositorio.
+     *   Esto fuerza la generacion y escritura de la cookie en cada respuesta,
+     *   independientemente de si el token fue accedido por otros componentes.
+     *
+     * Por que no es un problema de seguridad:
+     *   La cookie XSRF-TOKEN es intencionadamente legible por JS (HttpOnly=false).
+     *   La proteccion CSRF funciona porque un sitio externo no puede leer la cookie
+     *   gracias a la politica Same-Origin del navegador.
+     *
+     * Referencia: documentacion oficial Spring Security, seccion SPA + CookieCsrf.
+     */
+    static final class CsrfCookieFilter extends OncePerRequestFilter {
+
+        private final org.springframework.security.web.csrf.CookieCsrfTokenRepository repository;
+
+        CsrfCookieFilter(org.springframework.security.web.csrf.CookieCsrfTokenRepository repository) {
+            this.repository = repository;
+        }
+
+        @Override
+        protected void doFilterInternal(
+                HttpServletRequest request,
+                HttpServletResponse response,
+                FilterChain filterChain) throws ServletException, IOException {
+            // Carga el token directamente desde el repositorio.
+            // Si no existe cookie XSRF-TOKEN, genera un token nuevo y lo escribe
+            // en la respuesta. Si ya existe, la carga sin modificarla.
+            repository.loadDeferredToken(request, response).get();
+            filterChain.doFilter(request, response);
+        }
     }
 }

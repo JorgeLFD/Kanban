@@ -1,5 +1,6 @@
 import { Component, OnInit, signal, inject } from '@angular/core';
 import { HealthService, HealthStatus } from '../../core/services/health.service';
+import { AuthService } from '../../core/services/auth.service';
 
 type CheckState = 'idle' | 'checking' | 'done';
 
@@ -12,6 +13,7 @@ type CheckState = 'idle' | 'checking' | 'done';
 })
 export class HomeComponent implements OnInit {
   private readonly healthService = inject(HealthService);
+  readonly authService = inject(AuthService);
 
   // Signals para el estado reactivo del componente
   checkState = signal<CheckState>('idle');
@@ -28,6 +30,15 @@ export class HomeComponent implements OnInit {
     this.healthService.checkHealth().subscribe(response => {
       this.backendStatus.set(response.status);
       this.checkState.set('done');
+    });
+  }
+
+  logout(): void {
+    this.authService.logout().subscribe({
+      error: () => {
+        // El servicio ya maneja la navegacion y limpieza del estado
+        // incluso en caso de error. No hay accion adicional aqui.
+      }
     });
   }
 

@@ -10,6 +10,8 @@
 # Solo afecta a la sesion de PowerShell en la que se ejecuta.
 
 $JDK_PATH = "C:\dev\tools\jdk-25"
+$SCRIPT_DIR = Split-Path -Parent $MyInvocation.MyCommand.Path
+$ENV_FILE = Join-Path $SCRIPT_DIR ".env"
 
 # Verificar que el JDK existe antes de modificar nada
 if (-not (Test-Path "$JDK_PATH\bin\java.exe")) {
@@ -22,9 +24,31 @@ if (-not (Test-Path "$JDK_PATH\bin\java.exe")) {
 $env:JAVA_HOME = $JDK_PATH
 $env:PATH = "$JDK_PATH\bin;$env:PATH"
 
+# Cargar variables del archivo .env (si existe)
+# Las variables del .env se establecen en la sesion actual.
+# Las lineas en blanco y los comentarios (#) se ignoran.
+if (Test-Path $ENV_FILE) {
+    Get-Content $ENV_FILE | ForEach-Object {
+        $line = $_.Trim()
+        if ($line -and -not $line.StartsWith('#')) {
+            $parts = $line.Split('=', 2)
+            if ($parts.Length -eq 2) {
+                $varName  = $parts[0].Trim()
+                $varValue = $parts[1].Trim()
+                Set-Item -Path "Env:$varName" -Value $varValue
+            }
+        }
+    }
+    Write-Host ".env cargado desde: $ENV_FILE" -ForegroundColor DarkGray
+} else {
+    Write-Warning ".env no encontrado en $ENV_FILE"
+    Write-Warning "Copia .env.example a .env y ajusta los valores antes de arrancar."
+}
+
 Write-Host ""
 Write-Host "=== Entorno Kanban activado ===" -ForegroundColor Cyan
-Write-Host "JAVA_HOME : $env:JAVA_HOME" -ForegroundColor Green
+Write-Host "JAVA_HOME  : $env:JAVA_HOME" -ForegroundColor Green
+Write-Host "SERVER_PORT: $env:SERVER_PORT" -ForegroundColor Green
 Write-Host ""
 
 # Mostrar versiones como verificacion

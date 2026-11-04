@@ -1,0 +1,124 @@
+import { Injectable, inject, signal, computed } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Observable, catchError, tap, throwError, of, map } from 'rxjs';
+import { Router } from '@angular/router';
+
+export interface User {
+  id: string;
+  username: string;
+  displayName: string;
+  role: 'ADMIN' | 'USER';
+  active: boolean;
+  createdAt: string;
+}
+
+export type AuthState = 'unknown' | 'authenticated' | 'unauthenticated';
+
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+
+  // Señales privadas — la fuente de verdad del estado de autenticación.
+  // 'unknown' significa que todavía no hemos comprobado si hay sesión activa
+  // (estado inicial al arrancar la aplicación).
+  private readonly _state = signal<AuthState>('unknown');
+  private readonly _user = signal<User | null>(null);
+  private readonly _loading = signal<boolean>(false);
+
+  // Señales públicas de solo lectura
+  readonly state = this._state.asReadonly();
+  readonly user = this._user.asReadonly();
+  readonly loading = this._loading.asReadonly();
+
+  // Señales derivadas (computed)
+  readonly isAuthenticated = computed(() => this._state() === 'authenticated');
+  readonly isUnknown = computed(() => this._state() === 'unknown');
+
+  /**
+   * Comprueba si existe una sesión activa en el servidor.
+   * Se llama al inicializar la aplicación.
+   * Distingue 401 (no autenticado) de errores de red o 5xx.
+   */
+  checkSession(): Observable<User | null> {
+    this._loading.set(true);
+    return this.http.get<User>('/api/auth/me', { withCredentials: true }).pipe(
+      tap(user => {
+        this._user.set(user);
+        this._state.set('authenticated');
+        this._loading.set(false);
+      }),
+      map(user => user),
+      catchError((error: HttpErrorResponse) => {
+        this._loading.set(false);
+        if (error.status === 401) {
+          // No hay sesión activa — estado normal, no un error
+          this._state.set('unauthenticated');
+          this._user.set(null);
+          return of(null);
+        }
+        // Error de red o del servidor (5xx, timeout...): establecemos 'unauthenticated'.
+        // Consecuencia: si el servidor falla al arrancar la app, el usuario ve la pantalla
+        // de login. Es una decisión conservadora que se puede revisar si el equipo prefiere
+        // mostrar una pantalla de error en lugar de redirigir al login en estos casos.
+        this._state.set('unauthenticated');
+        this._user.set(null);
+        return of(null);
+      })
+    );
+  }
+
+  /**
+   * Inicia sesión con usuario y contraseña.
+   * Spring Security regenera la sesión tras el login,
+   * por lo que la cookie XSRF-TOKEN también se renueva.
+   */
+  login(username: string, password: string): Observable<User> {
+    this._loading.set(true);
+    return this.http.post<User>(
+      '/api/auth/login',
+      { username, password },
+      { withCredentials: true }
+    ).pipe(
+      tap(user => {
+        this._user.set(user);
+        this._state.set('authenticated');
+        this._loading.set(false);
+      }),
+      catchError((error: HttpErrorResponse) => {
+        this._loading.set(false);
+        return throwError(() => error);
+      })
+    );
+  }
+
+  /**
+   * Cierra la sesión en el servidor y limpia el estado local.
+   * El token XSRF se envía automáticamente por Angular HttpClient
+   * leyendo la cookie XSRF-TOKEN.
+   */
+  logout(): Observable<void> {
+    this._loading.set(true);
+    return this.http.post<void>(
+      '/api/auth/logout',
+      {},
+      { withCredentials: true }
+    ).pipe(
+      tap(() => {
+        this._user.set(null);
+        this._state.set('unauthenticated');
+        this._loading.set(false);
+        this.router.navigate(['/login']);
+      }),
+      catchError((error: HttpErrorResponse) => {
+        this._loading.set(false);
+        // Aunque el logout falle en el servidor, limpiamos el estado local
+        // para no mantener al usuario en un estado autenticado incorrecto.
+        this._user.set(null);
+        this._state.set('unauthenticated');
+        this.router.navigate(['/login']);
+        return throwError(() => error);
+      })
+    );
+  }
+}

@@ -41,3 +41,8 @@ desktop.ini
 *.env
 .env.local
 secrets/
+
+# ===== Configuracion local del proxy de Angular (puerto personalizado) =====
+# Cada desarrollador puede crear proxy.conf.local.json con su puerto local.
+# Arrancar con: npm run start:local
+frontend/proxy.conf.local.json
