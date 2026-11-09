@@ -90,14 +90,23 @@ describe('LoginComponent', () => {
   });
 
   it('should show 401 error message on invalid credentials', () => {
-    const error = new HttpErrorResponse({ status: 401, statusText: 'Unauthorized' });
+    // El mock replica exactamente lo que devuelve el backend real:
+    // un 401 con body { code, message } definido en GlobalExceptionHandler.
+    const error = new HttpErrorResponse({
+      status: 401,
+      statusText: 'Unauthorized',
+      error: {
+        code: 'INVALID_CREDENTIALS',
+        message: 'El usuario o la contrase\u00f1a no son correctos.'
+      }
+    });
     loginFn.mockReturnValue(throwError(() => error));
 
     component.form.setValue({ username: 'bad', password: 'wrong' });
     component.onSubmit();
     fixture.detectChanges();
 
-    expect(component.errorMessage()).toContain('Credenciales incorrectas');
+    expect(component.errorMessage()).toContain('usuario o la contrase');
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.error-banner')).toBeTruthy();
   });

@@ -51,12 +51,14 @@ class AuthLoginTest {
                 .apply(springSecurity())
                 .build();
 
-        userRepository.save(new AppUser(
+        AppUser u = new AppUser(
                 USERNAME,
                 passwordEncoder.encode(PASSWORD),
                 "Test Login",
                 UserRole.USER
-        ));
+        );
+        u.setEmail(USERNAME + "@test.local");
+        userRepository.save(u);
     }
 
     @Test

@@ -1,7 +1,8 @@
-import { Routes } from '@angular/router';
+﻿import { Routes } from '@angular/router';
 import { HomeComponent } from './features/home/home';
 import { LoginComponent } from './features/auth/login/login';
 import { authGuard } from './core/guards/auth.guard';
+import { adminGuard } from './core/guards/admin.guard';
 
 export const routes: Routes = [
   {
@@ -13,6 +14,16 @@ export const routes: Routes = [
     path: 'login',
     component: LoginComponent
   },
+  {
+    path: 'admin/users',
+    loadComponent: () =>
+      import('./features/admin/users/user-list').then(m => m.UserListComponent),
+    canActivate: [adminGuard]
+  },
+  {
+    path: 'set-password',
+    loadComponent: () =>
+      import('./features/auth/set-password/set-password').then(m => m.SetPasswordComponent)
+  },
   { path: '**', redirectTo: '' }
 ];
-

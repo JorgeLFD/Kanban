@@ -32,11 +32,13 @@ class AppUserPersistenceTest {
                 "Persist Test",
                 UserRole.USER
         );
+        user.setEmail("persisttest@test.local");
         userRepository.save(user);
 
         Optional<AppUser> found = userRepository.findByUsername("persisttest");
         assertThat(found).isPresent();
         assertThat(found.get().getDisplayName()).isEqualTo("Persist Test");
+        assertThat(found.get().getEmail()).isEqualTo("persisttest@test.local");
         assertThat(found.get().getRole()).isEqualTo(UserRole.USER);
         assertThat(found.get().isActive()).isTrue();
         assertThat(found.get().getId()).isNotNull();
@@ -53,6 +55,7 @@ class AppUserPersistenceTest {
                 "Hash Test",
                 UserRole.USER
         );
+        user.setEmail("hashtest@test.local");
         userRepository.save(user);
 
         AppUser found = userRepository.findByUsername("hashtest").orElseThrow();
@@ -64,12 +67,14 @@ class AppUserPersistenceTest {
 
     @Test
     void usernameUnico_noPuedeExistirDuplicado() {
-        userRepository.save(new AppUser(
+        AppUser u = new AppUser(
                 "unicotest",
                 passwordEncoder.encode("pass"),
                 "Unico Test",
                 UserRole.USER
-        ));
+        );
+        u.setEmail("unicotest@test.local");
+        userRepository.save(u);
         // existsByUsername debe detectarlo antes de intentar insertar
         assertThat(userRepository.existsByUsername("unicotest")).isTrue();
         assertThat(userRepository.existsByUsername("noexiste")).isFalse();
@@ -84,18 +89,19 @@ class AppUserPersistenceTest {
         // y que el metodo distingue correctamente entre roles.
         assertThat(userRepository.existsByRole(UserRole.ADMIN)).isTrue();
 
-        // Verificar que un rol USER no existe todavia en este punto
-        // (AdminInitializer solo crea ADMIN)
-        assertThat(userRepository.existsByRole(UserRole.USER)).isFalse();
-
-        // Crear un usuario USER y verificar que existsByRole lo detecta
-        userRepository.save(new AppUser(
-                "adminroletest",
+        // No asumimos que no existen USERs: puede haber usuarios creados en
+        // sesiones de desarrollo anteriores. En su lugar, verificamos que el
+        // usuario USER que creamos nosotros es detectado correctamente.
+        AppUser u = new AppUser(
+                "roletest_" + System.currentTimeMillis(),
                 passwordEncoder.encode("adminpass"),
-                "Admin Role Test",
+                "Role Test",
                 UserRole.USER
-        ));
+        );
+        u.setEmail("roletest_" + System.currentTimeMillis() + "@test.local");
+        userRepository.save(u);
 
+        // Tras insertar un USER, existsByRole(USER) debe ser true
         assertThat(userRepository.existsByRole(UserRole.USER)).isTrue();
     }
 }

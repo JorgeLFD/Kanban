@@ -53,6 +53,15 @@
       letter-spacing: 0.05em;
     }
 
+    .nav-link {
+      font-size: 0.85rem;
+      color: #4a90e2;
+      text-decoration: none;
+      margin-top: 0.2rem;
+
+      &:hover { text-decoration: underline; }
+    }
+
     .logout-button {
       margin-top: 0.4rem;
       background: transparent;
@@ -77,73 +86,27 @@
   }
 }
 
-.status-card {
+.welcome-card {
   background: #fff;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   padding: 2rem 2.5rem;
   text-align: center;
   min-width: 300px;
+  max-width: 600px;
+  width: 100%;
 
   h2 {
-    font-size: 1.1rem;
+    font-size: 1.2rem;
     font-weight: 600;
-    color: #333;
-    margin: 0 0 1.5rem;
-  }
-}
-
-.status-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
-}
-
-.status-indicator {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background-color: #ccc;
-  flex-shrink: 0;
-
-  &.checking {
-    background-color: #f0a500;
-    animation: pulse 1s infinite;
+    color: #1a1a2e;
+    margin: 0 0 0.75rem;
   }
 
-  &.up {
-    background-color: #28a745;
-  }
-
-  &.down {
-    background-color: #dc3545;
-  }
-}
-
-.status-label {
-  font-size: 1rem;
-  color: #333;
-}
-
-.check-button {
-  background-color: #1a1a2e;
-  color: #fff;
-  border: none;
-  border-radius: 6px;
-  padding: 0.6rem 1.4rem;
-  font-size: 0.95rem;
-  cursor: pointer;
-  transition: background-color 0.2s;
-
-  &:hover:not(:disabled) {
-    background-color: #2d2d5e;
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
+  p {
+    font-size: 0.95rem;
+    color: #666;
+    margin: 0;
   }
 }
 

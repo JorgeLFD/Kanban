@@ -9,6 +9,9 @@
       <div class="user-info">
         <span class="user-name">{{ authService.user()!.displayName }}</span>
         <span class="user-role">{{ authService.user()!.role }}</span>
+        @if (authService.user()!.role === 'ADMIN') {
+          <a class="nav-link" routerLink="/admin/users">Administrar usuarios</a>
+        }
         <button class="logout-button"
                 (click)="logout()"
                 [disabled]="authService.loading()">
@@ -18,26 +21,12 @@
     }
   </header>
 
-  <section class="status-card">
-    <h2>Estado del sistema</h2>
-
-    <div class="status-row">
-      <span class="status-indicator"
-            [class.checking]="isChecking"
-            [class.up]="!isChecking && isUp"
-            [class.down]="!isChecking && !isUp && checkState() === 'done'">
-      </span>
-      <span class="status-label">{{ statusLabel }}</span>
-    </div>
-
-    <button class="check-button"
-            (click)="check()"
-            [disabled]="isChecking">
-      {{ isChecking ? 'Comprobando...' : 'Comprobar conexion' }}
-    </button>
+  <section class="welcome-card">
+    <h2>Bienvenido, {{ authService.user()?.displayName }}</h2>
+    <p>La aplicacion esta en construccion. Pronto podras gestionar tus tableros desde aqui.</p>
   </section>
 
   <footer class="home-footer">
-    <p>Hito 1b — Autenticacion integrada</p>
+    <p>Kanban &mdash; Gestion de tareas para equipos</p>
   </footer>
 </main>

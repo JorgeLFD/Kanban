@@ -54,12 +54,14 @@ class AuthSessionTest {
                 .apply(springSecurity())
                 .build();
 
-        userRepository.save(new AppUser(
+        AppUser u = new AppUser(
                 USERNAME,
                 passwordEncoder.encode(PASSWORD),
                 "Test Session",
                 UserRole.USER
-        ));
+        );
+        u.setEmail(USERNAME + "@test.local");
+        userRepository.save(u);
     }
 
     @Test

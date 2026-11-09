@@ -6,6 +6,44 @@ Cada entrada incluye: identificador, prioridad, estado y contexto suficiente par
 
 ---
 
+## Arquitectura funcional — Decisiones aprobadas
+
+### ARCH-001 — Separación entre roles globales y permisos por tablero
+
+**Estado:** Decisión aprobada. No implementar permisos por tablero hasta el hito correspondiente.
+**Aprobado en:** Hito 1c
+
+Los roles globales `ADMIN` y `USER` se usan exclusivamente para funciones de administración general. **No determinan los permisos dentro de un tablero.** Cualquier usuario autenticado podrá crear tableros. El creador será el propietario. El administrador global no es automáticamente propietario de todos los tableros.
+
+---
+
+### ARCH-002 — Modelo de permisos por tablero (diseño aprobado, implementación aplazada)
+
+**Estado:** Diseño aprobado. Implementar en el hito de tableros.
+**Aprobado en:** Hito 1c
+
+Perfiles iniciales (plantillas): `READER`, `BASIC`, `COLLABORATOR`, `CUSTOM`. Los permisos efectivos se almacenan de forma independiente del perfil usado como plantilla. Grupos de permisos: Tareas, Configuración, Colaboración, Administración. El backend siempre comprueba permisos.
+
+---
+
+### ARCH-003 — Sin entidad Team/Workspace en el MVP
+
+**Estado:** Decisión aprobada.
+**Aprobado en:** Hito 1c
+
+No se implementará una entidad `Team` ni `Workspace`. La colaboración se organiza directamente por tablero.
+
+---
+
+### ARCH-004 — Recuperación de contraseña por correo electrónico
+
+**Estado:** Diseño aprobado. Implementar cuando se integre el servicio de correo.
+**Aprobado en:** Hito 1c
+
+Mismo mecanismo que el token de invitación (SEC-003): token aleatorio seguro, hash almacenado, caducidad 24h, uso único. El envío real de correos queda fuera del MVP.
+
+---
+
 ## Seguridad
 
 ### SEC-001 — Configuración segura de cookies en producción
@@ -34,23 +72,36 @@ Actualmente el proyecto solo se ejecuta en local (HTTP). Las cookies de sesión 
 ### SEC-002 — Invalidación de sesiones de usuarios desactivados
 
 **Prioridad:** Media
-**Estado:** Pendiente
+**Estado:** Parcialmente implementado en Hito 1c.
 **Identificado en:** Hito 1a — Auditoría de seguridad
 
 **Contexto:**
-Con la implementación actual de sesiones HTTP de servidor, si un administrador desactiva la cuenta de un usuario que ya tiene una sesión activa, esa sesión sigue siendo válida hasta que expire o el usuario haga logout manualmente. Spring Security no invalida automáticamente sesiones existentes cuando cambia el estado del usuario en la base de datos.
+Con sesiones HTTP de servidor, si un administrador desactiva una cuenta con sesión activa, esa sesión sigue siendo válida hasta que expire o el usuario haga logout.
 
-**Alternativas a evaluar cuando se implemente la gestión de usuarios (Hito futuro de administración de usuarios):**
+**Decisión adoptada en Hito 1c:**
+Se implementó la comprobación en cada petición: `KanbanUserDetailsService.loadUserByUsername()` consulta la BD en cada petición autenticada. Spring Security refresca el `UserDetails` por sesión, por lo que un usuario desactivado será rechazado en la siguiente petición tras la desactivación.
 
-1. **Comprobación en cada petición:** implementar un filtro o interceptor que compruebe `active=true` en cada petición autenticada consultando la base de datos. Simple pero añade una consulta por petición.
-2. **Invalidación explícita:** cuando el administrador desactive un usuario, invalidar su sesión activa buscándola en el registro de sesiones del servidor.
-3. **Spring Session con almacenamiento en PostgreSQL:** permite gestionar sesiones de forma centralizada e invalidarlas por usuario. Introduce una dependencia adicional; evaluar si el equipo y el despliegue lo justifican.
+**Limitación conocida:** La ventana de vulnerabilidad depende del ciclo de refresco de sesión. Para invalidación inmediata en producción con múltiples instancias, evaluar Spring Session con PostgreSQL.
 
-**Archivos afectados:**
-- `backend/src/main/java/com/kanban/auth/service/KanbanUserDetailsService.java`
-- Posiblemente un nuevo filtro o `HandlerInterceptor`
+**Acción pendiente:** Evaluar Spring Session cuando se diseñe el entorno de producción.
 
-**Acción:** No adoptar todavía Spring Session ni introducir complejidad innecesaria. Elegir la solución más adecuada al diseñar la gestión de usuarios.
+---
+
+### SEC-003 — Token de invitación para establecimiento de contraseña inicial
+
+**Prioridad:** Alta
+**Estado:** Implementado en Hito 1c.
+**Identificado en:** Hito 1c — Gestión de usuarios
+
+**Mecanismo:**
+- El administrador crea un usuario. El sistema genera un token aleatorio (32 bytes, `SecureRandom`, Base64 URL-safe).
+- Solo se almacena el hash BCrypt del token (`invitation_token_hash`).
+- El token tiene caducidad (`invitation_token_expires_at`, 72h por defecto).
+- Uso único: se invalida tras el primer uso.
+- Endpoint `POST /api/auth/set-password` acepta token + nueva contraseña.
+- El token en texto plano **nunca se registra en logs**.
+- Durante el MVP: el administrador copia el token de la respuesta `201 Created` y lo entrega al usuario por un canal seguro fuera de banda.
+- Este mismo mecanismo se reutilizará para la recuperación de contraseña (ARCH-004) cuando se integre el correo electrónico.
 
 ---
 

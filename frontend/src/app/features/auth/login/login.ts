@@ -8,6 +8,7 @@ import {
 import { Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AuthService } from '../../../core/services/auth.service';
+import { ApiErrorService } from '../../../core/services/api-error.service';
 
 @Component({
   selector: 'app-login',
@@ -20,6 +21,7 @@ export class LoginComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly apiError = inject(ApiErrorService);
 
   // Estado del componente mediante Signals
   readonly loading = signal(false);
@@ -51,14 +53,7 @@ export class LoginComponent {
       },
       error: (err: HttpErrorResponse) => {
         this.loading.set(false);
-        if (err.status === 401) {
-          // No distinguimos entre usuario inexistente y contraseña incorrecta
-          this.errorMessage.set('Credenciales incorrectas. Comprueba tu usuario y contraseña.');
-        } else if (err.status === 0) {
-          this.errorMessage.set('No se puede conectar con el servidor. Verifica tu conexión.');
-        } else {
-          this.errorMessage.set('Se ha producido un error inesperado. Inténtalo de nuevo.');
-        }
+        this.errorMessage.set(this.apiError.getMessage(err));
       }
     });
   }

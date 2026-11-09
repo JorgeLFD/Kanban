@@ -14,6 +14,8 @@ import org.springframework.security.authentication.dao.DaoAuthenticationProvider
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -75,6 +77,26 @@ public class SecurityConfig {
     }
 
     /**
+     * Registro de sesiones activas.
+     * Permite a UserService invalidar las sesiones de un usuario cuando
+     * su cuenta es desactivada.
+     *
+     * SessionRegistryImpl mantiene el registro en memoria. Es suficiente
+     * para un monolito con una sola instancia. Si en el futuro se despliegan
+     * multiples instancias, habra que sustituirlo por una implementacion
+     * distribuida (Spring Session + Redis, por ejemplo).
+     *
+     * Para que el registro se actualice automaticamente, Spring Security
+     * necesita que la gestion de sesiones use maximumSessions() con este
+     * SessionRegistry, o que se registre HttpSessionEventPublisher en el
+     * contenedor de servlets.
+     */
+    @Bean
+    public SessionRegistry sessionRegistry() {
+        return new SessionRegistryImpl();
+    }
+
+    /**
      * Cadena de filtros de seguridad principal.
      *
      * CSRF — configuracion SPA oficial (Spring Security 7.x):
@@ -132,6 +154,9 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                 // Login: publico (es el punto de entrada)
                 .requestMatchers("/api/auth/login").permitAll()
+                // Establecer contrasena con token de invitacion: publico
+                // El usuario todavia no esta autenticado cuando accede por primera vez
+                .requestMatchers("/api/users/set-password").permitAll()
                 // Todo lo demas requiere autenticacion
                 .anyRequest().authenticated()
             )

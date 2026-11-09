@@ -80,7 +80,9 @@ info:
     version: 0.0.1
 
 server:
-  port: 8080
+  # Puerto leido de la variable de entorno SERVER_PORT (definida en .env).
+  # Por defecto 8080 si no se define — en desarrollo local usamos 8091.
+  port: ${SERVER_PORT:8080}
 
 # =============================================================================
 # Inicializacion del administrador inicial (AdminInitializer)
