@@ -70,6 +70,20 @@ copy .env.example .env
 # Edita .env con tus credenciales de desarrollo (nunca versiones .env)
 ```
 
+En el primer arranque, si no existe ningun administrador, define tambien
+`ADMIN_EMAIL` con un correo valido y unico. Las variables del administrador
+inicial son:
+
+```text
+ADMIN_USERNAME
+ADMIN_PASSWORD
+ADMIN_EMAIL
+ADMIN_DISPLAY_NAME (opcional)
+```
+
+Si falta `ADMIN_EMAIL` o no es valido, el backend detiene el arranque para
+evitar una instalacion nueva sin administrador.
+
 ### 2. Levantar PostgreSQL
 
 ```powershell

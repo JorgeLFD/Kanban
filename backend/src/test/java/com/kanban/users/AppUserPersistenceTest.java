@@ -30,9 +30,9 @@ class AppUserPersistenceTest {
                 "persisttest",
                 passwordEncoder.encode("segura123"),
                 "Persist Test",
-                UserRole.USER
+                UserRole.USER,
+                "persisttest@test.local"
         );
-        user.setEmail("persisttest@test.local");
         userRepository.save(user);
 
         Optional<AppUser> found = userRepository.findByUsername("persisttest");
@@ -53,9 +53,9 @@ class AppUserPersistenceTest {
                 "hashtest",
                 passwordEncoder.encode(rawPassword),
                 "Hash Test",
-                UserRole.USER
+                UserRole.USER,
+                "hashtest@test.local"
         );
-        user.setEmail("hashtest@test.local");
         userRepository.save(user);
 
         AppUser found = userRepository.findByUsername("hashtest").orElseThrow();
@@ -71,9 +71,9 @@ class AppUserPersistenceTest {
                 "unicotest",
                 passwordEncoder.encode("pass"),
                 "Unico Test",
-                UserRole.USER
+                UserRole.USER,
+                "unicotest@test.local"
         );
-        u.setEmail("unicotest@test.local");
         userRepository.save(u);
         // existsByUsername debe detectarlo antes de intentar insertar
         assertThat(userRepository.existsByUsername("unicotest")).isTrue();
@@ -96,9 +96,9 @@ class AppUserPersistenceTest {
                 "roletest_" + System.currentTimeMillis(),
                 passwordEncoder.encode("adminpass"),
                 "Role Test",
-                UserRole.USER
+                UserRole.USER,
+                "roletest_" + System.currentTimeMillis() + "@test.local"
         );
-        u.setEmail("roletest_" + System.currentTimeMillis() + "@test.local");
         userRepository.save(u);
 
         // Tras insertar un USER, existsByRole(USER) debe ser true

@@ -19,9 +19,8 @@ import java.util.UUID;
  * - @Enumerated(EnumType.STRING): almacena "ADMIN" o "USER" en la BD.
  * - password_hash y invitation_token_hash nunca se devuelven en las
  *   respuestas de la API (los DTOs de respuesta no incluyen esos campos).
- * - El constructor de 4 parametros se mantiene para compatibilidad con
- *   AdminInitializer y tests existentes; el constructor de 5 parametros
- *   incluye email para nuevos usuarios.
+ * - El constructor protegido sin argumentos se reserva para JPA; las nuevas
+ *   instancias se crean mediante el constructor con email o newUser().
  * - invitation_token_hash: hash BCrypt del token de invitacion.
  *   NULL cuando no hay invitacion pendiente.
  * - invitation_token_expires_at: caducidad del token.
@@ -94,18 +93,14 @@ public class AppUser {
         // Requerido por JPA
     }
 
-    /**
-     * Constructor legado (sin email). Usado por AdminInitializer y tests existentes.
-     * El email queda como null; debe actualizarse antes de persistir en produccion.
-     * En los tests se acepta porque la validacion de Bean Validation no se ejecuta
-     * automaticamente al persistir via JPA (requiere un Validator explícito).
-     */
-    public AppUser(String username, String passwordHash, String displayName, UserRole role) {
+    public AppUser(String username, String passwordHash, String displayName,
+                   UserRole role, String email) {
         this.username = username;
         this.passwordHash = passwordHash;
         this.displayName = displayName;
         this.role = role;
         this.active = true;
+        this.email = email;
     }
 
     /**

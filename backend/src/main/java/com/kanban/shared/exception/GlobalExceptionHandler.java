@@ -66,19 +66,18 @@ public class GlobalExceptionHandler {
                         "Error de integridad de datos."));
     }
 
-    /**
-     * AccessDeniedException y AuthenticationException son de Spring Security.
-     * Si las capturamos aqui y devolvemos 500, Spring Security no puede
-     * procesarlas correctamente (403/401). Hay que relanzarlas.
-     */
     @ExceptionHandler(AccessDeniedException.class)
-    public void handleAccessDenied(AccessDeniedException ex) throws AccessDeniedException {
-        throw ex;
+    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ErrorResponse.of(ErrorCode.INSUFFICIENT_PERMISSIONS,
+                        messageFor(ErrorCode.INSUFFICIENT_PERMISSIONS)));
     }
 
     @ExceptionHandler(AuthenticationException.class)
-    public void handleAuthentication(AuthenticationException ex) throws AuthenticationException {
-        throw ex;
+    public ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(ErrorResponse.of(ErrorCode.AUTHENTICATION_REQUIRED,
+                        messageFor(ErrorCode.AUTHENTICATION_REQUIRED)));
     }
 
     @ExceptionHandler(Exception.class)
@@ -93,6 +92,9 @@ public class GlobalExceptionHandler {
         return switch (code) {
             case INVALID_CREDENTIALS     -> "El usuario o la contrasena no son correctos.";
             case ACCOUNT_DISABLED        -> "Tu cuenta esta desactivada. Contacta con el administrador.";
+            case AUTHENTICATION_REQUIRED -> "Es necesario iniciar sesion para acceder a este recurso.";
+            case INSUFFICIENT_PERMISSIONS -> "No tienes permisos suficientes para realizar esta operacion.";
+            case CSRF_TOKEN_INVALID      -> "La solicitud no contiene un token CSRF valido.";
             case USERNAME_ALREADY_EXISTS -> "Ya existe un usuario con ese nombre de usuario.";
             case EMAIL_ALREADY_EXISTS    -> "Ya existe un usuario con ese correo electronico.";
             case USER_NOT_FOUND          -> "El usuario no existe.";

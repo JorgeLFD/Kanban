@@ -21,6 +21,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.bind.annotation.*;
 
@@ -36,11 +37,14 @@ public class AuthController {
 
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
+    private final SessionRegistry sessionRegistry;
 
     public AuthController(AuthenticationManager authenticationManager,
-                          UserRepository userRepository) {
+                          UserRepository userRepository,
+                          SessionRegistry sessionRegistry) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
+        this.sessionRegistry = sessionRegistry;
     }
 
     /**
@@ -62,8 +66,11 @@ public class AuthController {
             SecurityContext context = SecurityContextHolder.createEmptyContext();
             context.setAuthentication(authentication);
             SecurityContextHolder.setContext(context);
-            new HttpSessionSecurityContextRepository()
-                    .saveContext(context, httpRequest, httpResponse);
+            httpRequest.getSession(true);
+            httpRequest.changeSessionId();
+            new HttpSessionSecurityContextRepository().saveContext(context, httpRequest, httpResponse);
+            sessionRegistry.registerNewSession(
+                    httpRequest.getSession(false).getId(), authentication.getPrincipal());
 
             AppUser appUser = userRepository.findByUsername(authentication.getName())
                     .orElseThrow(() -> new IllegalStateException(

@@ -55,9 +55,9 @@ class AuthLoginTest {
                 USERNAME,
                 passwordEncoder.encode(PASSWORD),
                 "Test Login",
-                UserRole.USER
+                UserRole.USER,
+                USERNAME + "@test.local"
         );
-        u.setEmail(USERNAME + "@test.local");
         userRepository.save(u);
     }
 
@@ -115,7 +115,10 @@ class AuthLoginTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 Map.of("username", USERNAME, "password", PASSWORD))))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.code").value("CSRF_TOKEN_INVALID"))
+                .andExpect(jsonPath("$.message").isNotEmpty());
     }
 
     @Test

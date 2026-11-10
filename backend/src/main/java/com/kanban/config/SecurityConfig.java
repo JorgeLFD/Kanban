@@ -1,6 +1,10 @@
 package com.kanban.config;
 
 import com.kanban.auth.service.KanbanUserDetailsService;
+import com.kanban.shared.exception.ErrorCode;
+import com.kanban.shared.exception.ErrorResponse;
+import com.kanban.shared.exception.GlobalExceptionHandler;
+import com.kanban.users.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,10 +23,13 @@ import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.DeferredCsrfToken;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 import java.io.IOException;
 
 /**
@@ -48,9 +55,12 @@ import java.io.IOException;
 public class SecurityConfig {
 
     private final KanbanUserDetailsService userDetailsService;
+    private final UserRepository userRepository;
 
-    public SecurityConfig(KanbanUserDetailsService userDetailsService) {
+    public SecurityConfig(KanbanUserDetailsService userDetailsService,
+                          UserRepository userRepository) {
         this.userDetailsService = userDetailsService;
+        this.userRepository = userRepository;
     }
 
     /**
@@ -96,6 +106,35 @@ public class SecurityConfig {
         return new SessionRegistryImpl();
     }
 
+    @Bean
+    public HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
+    }
+
+    @Bean
+    public AuthenticationEntryPoint authenticationEntryPoint(tools.jackson.databind.ObjectMapper objectMapper) {
+        return (request, response, ex) -> {
+            response.setStatus(HttpStatus.UNAUTHORIZED.value());
+            response.setContentType("application/json");
+            objectMapper.writeValue(response.getWriter(), ErrorResponse.of(
+                    ErrorCode.AUTHENTICATION_REQUIRED,
+                    GlobalExceptionHandler.messageFor(ErrorCode.AUTHENTICATION_REQUIRED)));
+        };
+    }
+
+    @Bean
+    public AccessDeniedHandler accessDeniedHandler(tools.jackson.databind.ObjectMapper objectMapper) {
+        return (request, response, ex) -> {
+            ErrorCode code = ex instanceof CsrfException
+                    ? ErrorCode.CSRF_TOKEN_INVALID
+                    : ErrorCode.INSUFFICIENT_PERMISSIONS;
+            response.setStatus(HttpStatus.FORBIDDEN.value());
+            response.setContentType("application/json");
+            objectMapper.writeValue(response.getWriter(), ErrorResponse.of(
+                    code, GlobalExceptionHandler.messageFor(code)));
+        };
+    }
+
     /**
      * Cadena de filtros de seguridad principal.
      *
@@ -118,7 +157,11 @@ public class SecurityConfig {
      *   para integraciones SPA.
      */
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            AuthenticationEntryPoint authenticationEntryPoint,
+            AccessDeniedHandler accessDeniedHandler,
+            ActiveUserFilter activeUserFilter) throws Exception {
 
         // Repositorio compartido entre la configuracion CSRF y el filtro.
         // Usar la misma instancia garantiza que el filtro accede al mismo
@@ -147,6 +190,7 @@ public class SecurityConfig {
             // Escribe proactivamente la cookie XSRF-TOKEN en cada respuesta.
             // Necesario para que Angular disponga del token desde la primera peticion.
             .addFilterAfter(new CsrfCookieFilter(csrfRepo), CsrfFilter.class)
+            .addFilterAfter(activeUserFilter, CsrfFilter.class)
 
             // Autorizacion de endpoints
             .authorizeHttpRequests(auth -> auth
@@ -164,7 +208,8 @@ public class SecurityConfig {
             // Punto de entrada: devolver 401 en lugar de redirigir a /login
             // Esto es correcto para una API REST consumida por Angular
             .exceptionHandling(ex -> ex
-                .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                .authenticationEntryPoint(authenticationEntryPoint)
+                .accessDeniedHandler(accessDeniedHandler)
             )
 
             // Gestion de sesion
@@ -176,6 +221,50 @@ public class SecurityConfig {
             );
 
         return http.build();
+    }
+
+    @Bean
+    public ActiveUserFilter activeUserFilter(AuthenticationEntryPoint authenticationEntryPoint,
+                                             SessionRegistry sessionRegistry) {
+        return new ActiveUserFilter(userRepository, sessionRegistry, authenticationEntryPoint);
+    }
+
+    static final class ActiveUserFilter extends OncePerRequestFilter {
+        private final UserRepository userRepository;
+        private final SessionRegistry sessionRegistry;
+        private final AuthenticationEntryPoint entryPoint;
+
+        ActiveUserFilter(UserRepository userRepository, SessionRegistry sessionRegistry,
+                         AuthenticationEntryPoint entryPoint) {
+            this.userRepository = userRepository;
+            this.sessionRegistry = sessionRegistry;
+            this.entryPoint = entryPoint;
+        }
+
+        @Override
+        protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
+                                        FilterChain filterChain) throws ServletException, IOException {
+            var authentication = org.springframework.security.core.context.SecurityContextHolder
+                    .getContext().getAuthentication();
+            if (request.getSession(false) != null
+                    && sessionRegistry.getSessionInformation(request.getSession(false).getId()) != null
+                    && authentication != null && authentication.isAuthenticated()
+                    && !(authentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken)) {
+                boolean active = userRepository.findByUsername(authentication.getName())
+                        .map(user -> user.isActive())
+                        .orElse(false);
+                if (!active) {
+                    var session = request.getSession(false);
+                    if (session != null) session.invalidate();
+                    org.springframework.security.core.context.SecurityContextHolder.clearContext();
+                    entryPoint.commence(request, response,
+                            new org.springframework.security.authentication.AuthenticationServiceException(
+                                    "Cuenta desactivada"));
+                    return;
+                }
+            }
+            filterChain.doFilter(request, response);
+        }
     }
 
     /**

@@ -56,13 +56,18 @@ class UserControllerAuthTest {
     @WithMockUser(roles = "USER")
     void listUsers_comUser_devuelve403() throws Exception {
         mockMvc.perform(get("/api/users"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.code").value("INSUFFICIENT_PERMISSIONS"))
+                .andExpect(jsonPath("$.message").isNotEmpty());
     }
 
     @Test
     void listUsers_sinAutenticar_devuelve401() throws Exception {
         mockMvc.perform(get("/api/users"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
     }
 
     // --- POST /api/users: solo ADMIN ---

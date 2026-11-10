@@ -94,5 +94,6 @@ server:
 # Variables necesarias (definir en .env antes del primer arranque):
 #   ADMIN_USERNAME      — nombre de usuario del primer administrador
 #   ADMIN_PASSWORD      — contrasena del primer administrador
+#   ADMIN_EMAIL         — correo electronico valido y unico del primer administrador
 #   ADMIN_DISPLAY_NAME  — nombre visible (opcional; usa ADMIN_USERNAME si no se define)
 # =============================================================================

@@ -22,8 +22,11 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 /**
  * Pruebas de sesion: /me y /logout.
@@ -58,16 +61,19 @@ class AuthSessionTest {
                 USERNAME,
                 passwordEncoder.encode(PASSWORD),
                 "Test Session",
-                UserRole.USER
+                UserRole.USER,
+                USERNAME + "@test.local"
         );
-        u.setEmail(USERNAME + "@test.local");
         userRepository.save(u);
     }
 
     @Test
     void me_sinSesion_devuelve401() throws Exception {
         mockMvc.perform(get("/api/auth/me"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"))
+                .andExpect(jsonPath("$.message").isNotEmpty());
     }
 
     @Test
@@ -130,5 +136,40 @@ class AuthSessionTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.passwordHash").doesNotExist())
                 .andExpect(jsonPath("$.password").doesNotExist());
+    }
+
+    @Test
+    void sesionExistente_dejaDeAccederTrasDesactivarUsuario() throws Exception {
+        AppUser admin = new AppUser("sessionadmin", passwordEncoder.encode("adminpass"),
+                "Session Admin", UserRole.ADMIN, "sessionadmin@test.local");
+        userRepository.save(admin);
+
+        MvcResult userLogin = mockMvc.perform(post("/api/auth/login")
+                        .with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                Map.of("username", USERNAME, "password", PASSWORD))))
+                .andExpect(status().isOk()).andReturn();
+        org.springframework.mock.web.MockHttpSession userSession =
+                (org.springframework.mock.web.MockHttpSession) userLogin.getRequest().getSession();
+
+        mockMvc.perform(get("/api/auth/me").session(userSession))
+                .andExpect(status().isOk());
+
+        MvcResult adminLogin = mockMvc.perform(post("/api/auth/login")
+                        .with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                Map.of("username", "sessionadmin", "password", "adminpass"))))
+                .andExpect(status().isOk()).andReturn();
+        org.springframework.mock.web.MockHttpSession adminSession =
+                (org.springframework.mock.web.MockHttpSession) adminLogin.getRequest().getSession();
+
+        AppUser target = userRepository.findByUsername(USERNAME).orElseThrow();
+        mockMvc.perform(put("/api/users/" + target.getId() + "/active")
+                        .with(csrf()).session(adminSession).param("value", "false"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/auth/me").session(userSession))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
     }
 }

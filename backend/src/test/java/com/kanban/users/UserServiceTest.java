@@ -273,7 +273,6 @@ class UserServiceTest {
     // -------------------------------------------------------------------------
 
     private AppUser usuario(String username, String email, UserRole role) {
-        AppUser u = new AppUser(username, email, username + " Display", role);
-        return u;
+        return new AppUser(username, null, username + " Display", role, email);
     }
 }
