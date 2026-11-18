@@ -25,7 +25,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(KanbanException.class)
     public ResponseEntity<ErrorResponse> handleKanban(KanbanException ex) {
         return ResponseEntity.status(ex.getStatus())
-                .body(ErrorResponse.of(ex.getCode(), messageFor(ex.getCode())));
+                .body(ErrorResponse.of(ex.getCode(), messageFor(ex.getCode()), ex.getConflictingCodes()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -104,6 +104,23 @@ public class GlobalExceptionHandler {
             case INVITATION_TOKEN_INVALID -> "El enlace de invitacion no es valido.";
             case INVITATION_TOKEN_EXPIRED -> "El enlace de invitacion ha caducado. Solicita uno nuevo al administrador.";
             case INVITATION_TOKEN_USED   -> "Este enlace de invitacion ya ha sido utilizado.";
+            case BOARD_NOT_FOUND         -> "El tablero no existe o no esta disponible.";
+            case BOARD_NAME_REQUIRED     -> "El nombre del tablero es obligatorio.";
+            case BOARD_ARCHIVED          -> "El tablero esta archivado y es de solo lectura.";
+            case BOARD_ALREADY_ARCHIVED  -> "El tablero ya esta archivado.";
+            case BOARD_ALREADY_ACTIVE    -> "El tablero ya esta activo.";
+            case RESOURCE_VERSION_CONFLICT -> "El recurso ha sido modificado por otro usuario. Recarga los datos e intentalo de nuevo.";
+            case COLUMN_NOT_FOUND          -> "La columna no existe o no esta disponible.";
+            case COLUMN_NAME_REQUIRED      -> "El nombre de la columna es obligatorio.";
+            case COLUMN_ARCHIVED           -> "La columna esta archivada.";
+            case COLUMN_ALREADY_ARCHIVED   -> "La columna ya esta archivada.";
+            case COLUMN_ALREADY_ACTIVE     -> "La columna ya esta activa.";
+            case SWIMLANE_NOT_FOUND        -> "El swimlane no existe o no esta disponible.";
+            case SWIMLANE_NAME_REQUIRED    -> "El nombre del swimlane es obligatorio.";
+            case WIP_LIMIT_EXCEEDED        -> "El limite WIP de la columna se excederia.";
+            case WIP_LIMIT_BELOW_CURRENT   -> "El limite WIP no puede ser inferior al uso actual.";
+            case TASK_CODE_ALREADY_EXISTS  -> "Ya existe una tarea activa con ese codigo.";
+            case INVALID_OPERATION         -> "La operacion no es valida para el estado actual.";
             case VALIDATION_ERROR        -> "Los datos introducidos no son validos.";
             case INTERNAL_ERROR          -> "Se ha producido un error inesperado. Intentalo de nuevo.";
         };

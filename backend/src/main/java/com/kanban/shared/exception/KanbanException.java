@@ -1,6 +1,7 @@
 package com.kanban.shared.exception;
 
 import org.springframework.http.HttpStatus;
+import java.util.List;
 
 /**
  * Excepcion de dominio de la aplicacion Kanban.
@@ -15,11 +16,17 @@ public class KanbanException extends RuntimeException {
 
     private final ErrorCode code;
     private final HttpStatus status;
+    private final List<String> conflictingCodes;
 
     public KanbanException(ErrorCode code, HttpStatus status) {
+        this(code, status, null);
+    }
+
+    public KanbanException(ErrorCode code, HttpStatus status, List<String> conflictingCodes) {
         super(code.name());
         this.code = code;
         this.status = status;
+        this.conflictingCodes = conflictingCodes;
     }
 
     public ErrorCode getCode() {
@@ -28,6 +35,14 @@ public class KanbanException extends RuntimeException {
 
     public HttpStatus getStatus() {
         return status;
+    }
+
+    public List<String> getConflictingCodes() {
+        return conflictingCodes;
+    }
+
+    public static KanbanException conflict(ErrorCode code, List<String> conflictingCodes) {
+        return new KanbanException(code, HttpStatus.CONFLICT, conflictingCodes);
     }
 
     // Metodos de fabrica para los casos mas frecuentes
