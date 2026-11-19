@@ -8,11 +8,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import com.kanban.users.entity.AppUser;
+import com.kanban.users.entity.UserRole;
+import com.kanban.users.repository.UserRepository;
+
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -40,6 +46,12 @@ class KanbanApplicationTests {
     @Autowired
     private WebApplicationContext context;
 
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -53,13 +65,26 @@ class KanbanApplicationTests {
                 .build();
     }
 
-    private static final String ADMIN_USER  = "admin";
-    private static final String ADMIN_PASS  = "admin123";
+    private static final String TEST_PASSWORD = "kanban-application-test-password";
+    private String testUsername;
     private static final String LOGIN_URL   = "/api/auth/login";
     private static final String LOGOUT_URL  = "/api/auth/logout";
     private static final String ME_URL      = "/api/auth/me";
-    private static final String LOGIN_BODY  =
-            "{\"username\":\"" + ADMIN_USER + "\",\"password\":\"" + ADMIN_PASS + "\"}";
+    private String loginBody() {
+        return "{\"username\":\"" + testUsername
+                + "\",\"password\":\"" + TEST_PASSWORD + "\"}";
+    }
+
+    @BeforeEach
+    void createIsolatedAuthenticationUser() {
+        testUsername = "kanban-app-" + UUID.randomUUID().toString().replace("-", "");
+        userRepository.save(new AppUser(
+                testUsername,
+                passwordEncoder.encode(TEST_PASSWORD),
+                "Kanban Application Test",
+                UserRole.USER,
+                testUsername + "@test.local"));
+    }
 
     @Test
     @DisplayName("El contexto de Spring arranca correctamente")
@@ -85,7 +110,7 @@ class KanbanApplicationTests {
             // El contrato de seguridad relevante es que la peticion es rechazada.
             mockMvc.perform(post(LOGIN_URL)
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(LOGIN_BODY))
+                            .content(loginBody()))
                     .andExpect(status().isForbidden());
         }
 
@@ -97,9 +122,8 @@ class KanbanApplicationTests {
             // podria devolver 401 segun la configuracion del ExceptionTranslationFilter.
             mockMvc.perform(post(LOGIN_URL)
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(LOGIN_BODY)
-                            .header("X-XSRF-TOKEN", "token-invalido")
-                            .cookie(new jakarta.servlet.http.Cookie("XSRF-TOKEN", "token-invalido")))
+                            .content(loginBody())
+                            .with(csrf().useInvalidToken()))
                     .andExpect(status().isForbidden());
         }
 
@@ -108,7 +132,7 @@ class KanbanApplicationTests {
         void loginConTokenCorrectoDevuelve200() throws Exception {
             mockMvc.perform(post(LOGIN_URL)
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(LOGIN_BODY)
+                            .content(loginBody())
                             .with(csrf()))
                     .andExpect(status().isOk());
         }
@@ -128,7 +152,7 @@ class KanbanApplicationTests {
         void login() throws Exception {
             MvcResult result = mockMvc.perform(post(LOGIN_URL)
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(LOGIN_BODY)
+                            .content(loginBody())
                             .with(csrf()))
                     .andExpect(status().isOk())
                     .andReturn();
@@ -177,7 +201,7 @@ class KanbanApplicationTests {
         void trasLoginSeRenovaCookieCsrf() throws Exception {
             MvcResult result = mockMvc.perform(post(LOGIN_URL)
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(LOGIN_BODY)
+                            .content(loginBody())
                             .with(csrf()))
                     .andExpect(status().isOk())
                     .andReturn();
@@ -189,7 +213,7 @@ class KanbanApplicationTests {
         void trasLogoutSeRenovaCookieCsrf() throws Exception {
             MvcResult loginResult = mockMvc.perform(post(LOGIN_URL)
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(LOGIN_BODY)
+                            .content(loginBody())
                             .with(csrf()))
                     .andExpect(status().isOk())
                     .andReturn();
@@ -211,7 +235,7 @@ class KanbanApplicationTests {
             // un token valido internamente). Obtenemos la sesion autenticada.
             MvcResult loginResult = mockMvc.perform(post(LOGIN_URL)
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(LOGIN_BODY)
+                            .content(loginBody())
                             .with(csrf()))
                     .andExpect(status().isOk())
                     .andReturn();
