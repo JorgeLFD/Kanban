@@ -1,0 +1,44 @@
+package com.kanban.boards.entity;
+
+import jakarta.persistence.*;
+import java.time.Instant;
+import java.util.UUID;
+
+@Entity
+@Table(name = "task")
+public class Task {
+    @Id @GeneratedValue(strategy = GenerationType.UUID) private UUID id;
+    @Column(name = "board_id", nullable = false, updatable = false) private UUID boardId;
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "board_id", insertable = false, updatable = false) private Board board;
+    @Column(name = "column_id", nullable = false) private UUID columnId;
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "column_id", insertable = false, updatable = false) private BoardColumn column;
+    @Column(name = "swimlane_id") private UUID swimlaneId;
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumns({
+            @JoinColumn(name = "swimlane_id", referencedColumnName = "id", insertable = false, updatable = false),
+            @JoinColumn(name = "board_id", referencedColumnName = "board_id", insertable = false, updatable = false)
+    }) private Swimlane swimlane;
+    @Column(nullable = false, length = 64) private String code;
+    @Column(nullable = false, length = 255) private String title;
+    @Column(nullable = false) private long position;
+    @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
+    @Column(name = "updated_at", nullable = false) private Instant updatedAt;
+    @Column(name = "archived_at") private Instant archivedAt;
+    @Enumerated(EnumType.STRING) @Column(name = "archive_origin", length = 30) private ArchiveOrigin archiveOrigin;
+    @Version @Column(nullable = false) private long version;
+    protected Task() { }
+    public Task(UUID boardId, UUID columnId, UUID swimlaneId, String code, String title, long position) {
+        this.boardId = boardId; this.columnId = columnId; this.swimlaneId = swimlaneId; this.code = code; this.title = title; this.position = position;
+    }
+    @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
+    @PreUpdate void onUpdate() { updatedAt = Instant.now(); }
+    public UUID getId() { return id; } public UUID getBoardId() { return boardId; } public UUID getColumnId() { return columnId; }
+    public UUID getSwimlaneId() { return swimlaneId; } public void setSwimlaneId(UUID swimlaneId) { this.swimlaneId = swimlaneId; }
+    public void clearSwimlane() { this.swimlaneId = null; this.swimlane = null; }
+    public String getCode() { return code; } public void setCode(String code) { this.code = code; }
+    public String getTitle() { return title; } public void setTitle(String title) { this.title = title; }
+    public long getPosition() { return position; } public void setPosition(long position) { this.position = position; }
+    public Instant getCreatedAt() { return createdAt; } public Instant getUpdatedAt() { return updatedAt; }
+    public Instant getArchivedAt() { return archivedAt; } public void setArchivedAt(Instant archivedAt) { this.archivedAt = archivedAt; }
+    public ArchiveOrigin getArchiveOrigin() { return archiveOrigin; } public void setArchiveOrigin(ArchiveOrigin archiveOrigin) { this.archiveOrigin = archiveOrigin; }
+    public long getVersion() { return version; }
+}
