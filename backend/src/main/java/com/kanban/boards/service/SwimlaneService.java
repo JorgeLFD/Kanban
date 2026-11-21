@@ -119,7 +119,7 @@ public class SwimlaneService {
 
         affected.stream().filter(t -> swimlaneId.equals(t.getSwimlaneId())).forEach(Task::clearSwimlane);
         activeByColumn.values().forEach(tasks -> {
-            for (int i = 0; i < tasks.size(); i++) tasks.get(i).setPosition(i);
+            for (int i = 0; i < tasks.size(); i++) tasks.get(i).setPosition((long) i);
         });
         swimlaneRepository.delete(lane);
         entityManager.flush();

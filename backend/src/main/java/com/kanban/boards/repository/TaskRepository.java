@@ -14,8 +14,12 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
     @Query("select t from Task t where t.columnId = :columnId order by t.id")
     List<Task> findByColumnIdForUpdate(@Param("columnId") UUID columnId);
     long countByColumnIdAndArchivedAtIsNull(UUID columnId);
-    @Query("select t from Task t where t.columnId = :columnId and t.archivedAt is null")
+    @Query("select t from Task t where t.columnId = :columnId and t.archivedAt is null order by t.position, t.id")
     List<Task> findActiveByColumnId(@Param("columnId") UUID columnId);
+    @Query("select t from Task t where t.columnId = :columnId and t.archivedAt is not null order by t.archivedPosition, t.id")
+    List<Task> findArchivedByColumnId(@Param("columnId") UUID columnId);
+    @Query("select t from Task t where t.boardId = :boardId and t.archivedAt is null order by t.columnId, t.position, t.id")
+    List<Task> findActiveByBoardId(@Param("boardId") UUID boardId);
     @Query("select t.code from Task t where t.columnId = :columnId and t.archivedAt is null")
     List<String> findActiveCodesByColumnId(@Param("columnId") UUID columnId);
     @Query("select t.code from Task t where t.boardId = :boardId and t.archivedAt is null")

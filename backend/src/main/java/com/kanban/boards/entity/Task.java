@@ -19,7 +19,8 @@ public class Task {
     }) private Swimlane swimlane;
     @Column(nullable = false, length = 64) private String code;
     @Column(nullable = false, length = 255) private String title;
-    @Column(nullable = false) private long position;
+    @Column private Long position;
+    @Column(name = "archived_position") private Long archivedPosition;
     @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
     @Column(name = "updated_at", nullable = false) private Instant updatedAt;
     @Column(name = "archived_at") private Instant archivedAt;
@@ -36,7 +37,8 @@ public class Task {
     public void clearSwimlane() { this.swimlaneId = null; this.swimlane = null; }
     public String getCode() { return code; } public void setCode(String code) { this.code = code; }
     public String getTitle() { return title; } public void setTitle(String title) { this.title = title; }
-    public long getPosition() { return position; } public void setPosition(long position) { this.position = position; }
+    public Long getPosition() { return position; } public void setPosition(Long position) { this.position = position; }
+    public Long getArchivedPosition() { return archivedPosition; } public void setArchivedPosition(Long archivedPosition) { this.archivedPosition = archivedPosition; }
     public Instant getCreatedAt() { return createdAt; } public Instant getUpdatedAt() { return updatedAt; }
     public Instant getArchivedAt() { return archivedAt; } public void setArchivedAt(Instant archivedAt) { this.archivedAt = archivedAt; }
     public ArchiveOrigin getArchiveOrigin() { return archiveOrigin; } public void setArchiveOrigin(ArchiveOrigin archiveOrigin) { this.archiveOrigin = archiveOrigin; }

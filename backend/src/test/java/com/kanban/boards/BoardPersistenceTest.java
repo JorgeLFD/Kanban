@@ -10,7 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.test.context.transaction.TestTransaction;
 import jakarta.persistence.EntityManager;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,8 +55,8 @@ class BoardPersistenceTest {
         BoardColumn column = columnRepository.saveAndFlush(new BoardColumn(board.getId(), "Todo", 0));
         taskRepository.saveAndFlush(new Task(board.getId(), column.getId(), null, "ABC-1", "First", 0));
 
-        assertThatThrownBy(() -> taskRepository.saveAndFlush(
-                new Task(board.getId(), column.getId(), null, " abc-1 ", "Duplicate", 1)))
+        Task duplicate = new Task(board.getId(), column.getId(), null, " abc-1 ", "Duplicate", 1);
+        assertThatThrownBy(() -> taskRepository.saveAndFlush(duplicate))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
