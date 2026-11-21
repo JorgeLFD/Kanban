@@ -108,7 +108,37 @@ public class AdminInitializer implements ApplicationRunner {
     }
 
     private static boolean isValidEmail(String email) {
-        return email.length() <= 255
-                && email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+        if (email.length() > 255) {
+            return false;
+        }
+
+        int atIndex = email.indexOf('@');
+        if (atIndex <= 0 || atIndex != email.lastIndexOf('@')) {
+            return false;
+        }
+
+        int domainStart = atIndex + 1;
+        int dotIndex = email.indexOf('.', domainStart + 1);
+        if (dotIndex <= domainStart || dotIndex >= email.length() - 1) {
+            return false;
+        }
+
+        for (int i = 0; i < email.length(); i++) {
+            char character = email.charAt(i);
+            if (isRegexWhitespace(character)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static boolean isRegexWhitespace(char character) {
+        return character == ' '
+                || character == '\t'
+                || character == '\n'
+                || character == '\u000B'
+                || character == '\f'
+                || character == '\r';
     }
 }

@@ -39,6 +39,7 @@ public class UserService {
     private static final Logger log = LoggerFactory.getLogger(UserService.class);
     private static final int TOKEN_BYTES = 32;
     private static final long TOKEN_TTL_HOURS = 72;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -165,13 +166,13 @@ public class UserService {
 
     private static String generateSecureToken() {
         byte[] bytes = new byte[TOKEN_BYTES];
-        new SecureRandom().nextBytes(bytes);
+        SECURE_RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private void expireUserSessions(String username) {
         sessionRegistry.getAllPrincipals().stream()
-                .filter(p -> p instanceof UserDetails)
+                .filter(UserDetails.class::isInstance)
                 .map(p -> (UserDetails) p)
                 .filter(u -> u.getUsername().equals(username))
                 .flatMap(u -> sessionRegistry.getAllSessions(u, false).stream())

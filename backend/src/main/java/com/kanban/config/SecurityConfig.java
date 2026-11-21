@@ -4,6 +4,7 @@ import com.kanban.auth.service.KanbanUserDetailsService;
 import com.kanban.shared.exception.ErrorCode;
 import com.kanban.shared.exception.ErrorResponse;
 import com.kanban.shared.exception.GlobalExceptionHandler;
+import com.kanban.users.entity.AppUser;
 import com.kanban.users.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -27,7 +28,6 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CsrfFilter;
-import org.springframework.security.web.csrf.DeferredCsrfToken;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 import java.io.IOException;
@@ -161,7 +161,7 @@ public class SecurityConfig {
             HttpSecurity http,
             AuthenticationEntryPoint authenticationEntryPoint,
             AccessDeniedHandler accessDeniedHandler,
-            ActiveUserFilter activeUserFilter) throws Exception {
+            ActiveUserFilter activeUserFilter) {
 
         // Repositorio compartido entre la configuracion CSRF y el filtro.
         // Usar la misma instancia garantiza que el filtro accede al mismo
@@ -201,7 +201,7 @@ public class SecurityConfig {
                 // Establecer contrasena con token de invitacion: publico
                 // El usuario todavia no esta autenticado cuando accede por primera vez
                 .requestMatchers("/api/users/set-password").permitAll()
-                // Todo lo demas requiere autenticacion
+                // El resto de endpoints requiere autenticacion
                 .anyRequest().authenticated()
             )
 
@@ -251,7 +251,7 @@ public class SecurityConfig {
                     && authentication != null && authentication.isAuthenticated()
                     && !(authentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken)) {
                 boolean active = userRepository.findByUsername(authentication.getName())
-                        .map(user -> user.isActive())
+                        .map(AppUser::isActive)
                         .orElse(false);
                 if (!active) {
                     var session = request.getSession(false);

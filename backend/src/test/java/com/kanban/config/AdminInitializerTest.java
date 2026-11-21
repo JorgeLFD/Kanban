@@ -44,9 +44,10 @@ class AdminInitializerTest {
     void faltaEmail_fallaConMensajeClaro() {
         when(userRepository.existsByRole(UserRole.ADMIN)).thenReturn(false);
 
-        assertThatThrownBy(() -> new AdminInitializer(userRepository, passwordEncoder,
-                "admin", "secret", "", "Administrador")
-                .run(new DefaultApplicationArguments()))
+        AdminInitializer initializer = new AdminInitializer(userRepository, passwordEncoder,
+                "admin", "secret", "", "Administrador");
+        DefaultApplicationArguments arguments = new DefaultApplicationArguments();
+        assertThatThrownBy(() -> initializer.run(arguments))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("ADMIN_EMAIL");
 
@@ -57,11 +58,83 @@ class AdminInitializerTest {
     void emailInvalido_fallaConMensajeClaro() {
         when(userRepository.existsByRole(UserRole.ADMIN)).thenReturn(false);
 
-        assertThatThrownBy(() -> new AdminInitializer(userRepository, passwordEncoder,
-                "admin", "secret", "no-es-email", "Administrador")
-                .run(new DefaultApplicationArguments()))
+        AdminInitializer initializer = new AdminInitializer(userRepository, passwordEncoder,
+                "admin", "secret", "no-es-email", "Administrador");
+        DefaultApplicationArguments arguments = new DefaultApplicationArguments();
+        assertThatThrownBy(() -> initializer.run(arguments))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("ADMIN_EMAIL");
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void emailValidoEnLimiteDe255Caracteres_seAcepta() {
+        when(userRepository.existsByRole(UserRole.ADMIN)).thenReturn(false);
+        when(passwordEncoder.encode("secret")).thenReturn("hashed");
+        String email = "a".repeat(64) + "@" + "b".repeat(188) + ".c";
+
+        new AdminInitializer(userRepository, passwordEncoder,
+                "admin", "secret", email, "Administrador")
+                .run(new DefaultApplicationArguments());
+
+        ArgumentCaptor<AppUser> captor = ArgumentCaptor.forClass(AppUser.class);
+        verify(userRepository).save(captor.capture());
+        assertThat(captor.getValue().getEmail()).isEqualTo(email);
+        assertThat(email).hasSize(255);
+    }
+
+    @Test
+    void emailConPuntosAdicionalesEnDominio_conservaComportamientoOriginal() {
+        when(userRepository.existsByRole(UserRole.ADMIN)).thenReturn(false);
+        when(passwordEncoder.encode("secret")).thenReturn("hashed");
+
+        for (String email : new String[]{"admin@..com", "admin@example..com", "admin@example.."}) {
+            new AdminInitializer(userRepository, passwordEncoder,
+                    "admin", "secret", email, "Administrador")
+                    .run(new DefaultApplicationArguments());
+        }
+
+        verify(userRepository, times(3)).save(any(AppUser.class));
+    }
+
+    @Test
+    void emailDe256Caracteres_seRechaza() {
+        when(userRepository.existsByRole(UserRole.ADMIN)).thenReturn(false);
+        String email = "a".repeat(64) + "@" + "b".repeat(188) + ".cc";
+
+        AdminInitializer initializer = new AdminInitializer(userRepository, passwordEncoder,
+                "admin", "secret", email, "Administrador");
+        DefaultApplicationArguments arguments = new DefaultApplicationArguments();
+
+        assertThat(email).hasSize(256);
+        assertThatThrownBy(() -> initializer.run(arguments))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ADMIN_EMAIL");
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void emailConEstructuraInvalida_seRechaza() {
+        when(userRepository.existsByRole(UserRole.ADMIN)).thenReturn(false);
+
+        for (String email : new String[]{
+                "@example.com",
+                "admin@.com",
+                "admin@example.",
+                "admin@@example.com",
+                "admin example.com",
+                "admin@example.com extra"
+        }) {
+            AdminInitializer initializer = new AdminInitializer(userRepository, passwordEncoder,
+                    "admin", "secret", email, "Administrador");
+            DefaultApplicationArguments arguments = new DefaultApplicationArguments();
+
+            assertThatThrownBy(() -> initializer.run(arguments))
+                    .as("email=%s", email)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("ADMIN_EMAIL");
+        }
 
         verify(userRepository, never()).save(any());
     }

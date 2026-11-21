@@ -76,14 +76,14 @@ public class AuthController {
                     .orElseThrow(() -> new IllegalStateException(
                             "Usuario autenticado no encontrado: " + authentication.getName()));
             return ResponseEntity.ok(UserResponse.from(appUser));
-        } catch (DisabledException ex) {
+        } catch (DisabledException _) {
             // Las credenciales eran correctas pero la cuenta esta desactivada.
             // Podemos revelar este motivo especifico porque el usuario ya ha
             // demostrado conocer la contrasena correcta.
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ErrorResponse.of(ErrorCode.ACCOUNT_DISABLED,
                             GlobalExceptionHandler.messageFor(ErrorCode.ACCOUNT_DISABLED)));
-        } catch (AuthenticationException ex) {
+        } catch (AuthenticationException _) {
             // Credenciales incorrectas u otro error de autenticacion.
             // Mensaje generico para no revelar si el usuario existe.
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
