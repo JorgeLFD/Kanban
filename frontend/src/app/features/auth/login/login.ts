@@ -49,7 +49,13 @@ export class LoginComponent {
     this.authService.login(username, password).subscribe({
       next: () => {
         this.loading.set(false);
-        this.router.navigate(['/']);
+        this.router.navigate(['/']).then(navigated => {
+          if (!navigated) {
+            this.errorMessage.set('La sesión se inició, pero no se pudo abrir la página principal.');
+          }
+        }, () => {
+          this.errorMessage.set('La sesión se inició, pero no se pudo abrir la página principal.');
+        });
       },
       error: (err: HttpErrorResponse) => {
         this.loading.set(false);

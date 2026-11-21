@@ -16,9 +16,9 @@ import { firstValueFrom } from 'rxjs';
  *   comprobación.
  *
  * Usamos firstValueFrom para convertir el Observable en una Promise,
- * que es lo que APP_INITIALIZER espera (o una función que devuelva Promise).
+ * que es lo que provideAppInitializer espera.
  */
-export function sessionInitializer(): () => Promise<unknown> {
+export function sessionInitializer(): Promise<unknown> {
   const authService = inject(AuthService);
-  return () => firstValueFrom(authService.checkSession());
+  return firstValueFrom(authService.checkSession());
 }

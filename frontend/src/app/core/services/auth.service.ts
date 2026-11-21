@@ -108,7 +108,7 @@ export class AuthService {
         this._user.set(null);
         this._state.set('unauthenticated');
         this._loading.set(false);
-        this.router.navigate(['/login']);
+        this.navigateToLogin();
       }),
       catchError((error: HttpErrorResponse) => {
         this._loading.set(false);
@@ -116,9 +116,25 @@ export class AuthService {
         // para no mantener al usuario en un estado autenticado incorrecto.
         this._user.set(null);
         this._state.set('unauthenticated');
-        this.router.navigate(['/login']);
+        this.navigateToLogin();
         return throwError(() => error);
       })
     );
+  }
+
+  /**
+   * La navegación es posterior a la operación de autenticación y no debe
+   * cambiar su resultado. Se consume tanto el resultado booleano como el
+   * rechazo de la promesa para evitar promesas no gestionadas.
+   */
+  private navigateToLogin(): void {
+    this.router.navigate(['/login']).then(navigated => {
+      if (!navigated) {
+        // La operación de logout ya terminó; una navegación cancelada no
+        // debe convertirla en un error ni restaurar la sesión local.
+      }
+    }, () => {
+      // Un fallo de navegación no debe ocultar el resultado del logout.
+    });
   }
 }

@@ -32,30 +32,30 @@
       <form [formGroup]="form" (ngSubmit)="submit()">
         @if (!editingUser()) {
           <div class="form-group">
-            <label>Nombre de usuario</label>
-            <input formControlName="username" type="text" placeholder="usuario" />
+            <label for="admin-user-username">Nombre de usuario</label>
+            <input id="admin-user-username" formControlName="username" type="text" placeholder="usuario" />
             @if (form.get('username')!.touched && form.get('username')!.invalid) {
               <span class="field-error">Minimo 3 caracteres, maximo 50.</span>
             }
           </div>
         }
         <div class="form-group">
-          <label>Correo electronico</label>
-          <input formControlName="email" type="email" placeholder="usuario@empresa.com" />
+          <label for="admin-user-email">Correo electronico</label>
+          <input id="admin-user-email" formControlName="email" type="email" placeholder="usuario@empresa.com" />
           @if (form.get('email')!.touched && form.get('email')!.invalid) {
             <span class="field-error">Introduce un correo valido.</span>
           }
         </div>
         <div class="form-group">
-          <label>Nombre visible</label>
-          <input formControlName="displayName" type="text" placeholder="Nombre Apellido" />
+          <label for="admin-user-display-name">Nombre visible</label>
+          <input id="admin-user-display-name" formControlName="displayName" type="text" placeholder="Nombre Apellido" />
           @if (form.get('displayName')!.touched && form.get('displayName')!.invalid) {
             <span class="field-error">Campo obligatorio.</span>
           }
         </div>
         <div class="form-group">
-          <label>Rol</label>
-          <select formControlName="role">
+          <label for="admin-user-role">Rol</label>
+          <select id="admin-user-role" formControlName="role">
             <option value="USER">Usuario</option>
             <option value="ADMIN">Administrador</option>
           </select>

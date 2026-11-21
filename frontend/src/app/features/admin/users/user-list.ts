@@ -135,6 +135,13 @@ export class UserListComponent implements OnInit {
 
   copyToken(): void {
     const token = this.invitationToken();
-    if (token) navigator.clipboard.writeText(token);
+    if (!token) return;
+
+    this.error.set(null);
+    navigator.clipboard.writeText(token).then(() => {
+      this.successMsg.set('Token copiado al portapapeles.');
+    }, () => {
+      this.error.set('No se pudo copiar el token. Cópialo manualmente.');
+    });
   }
 }

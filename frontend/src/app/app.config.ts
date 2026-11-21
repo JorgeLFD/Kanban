@@ -1,7 +1,7 @@
 import {
   ApplicationConfig,
   provideBrowserGlobalErrorListeners,
-  APP_INITIALIZER
+  provideAppInitializer
 } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import {
@@ -29,14 +29,10 @@ export const appConfig: ApplicationConfig = {
         headerName: 'X-XSRF-TOKEN'
       })
     ),
-    // APP_INITIALIZER ejecuta sessionInitializer() antes de renderizar
+    // provideAppInitializer ejecuta sessionInitializer antes de renderizar
     // cualquier componente. Garantiza que el estado de autenticación
     // está resuelto cuando el guard evalúa si permitir el acceso.
-    {
-      provide: APP_INITIALIZER,
-      useFactory: sessionInitializer,
-      multi: true
-    }
+    provideAppInitializer(sessionInitializer)
   ]
 };
 
