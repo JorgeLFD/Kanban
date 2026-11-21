@@ -54,6 +54,7 @@ class BoardConcurrencyIntegrationTest {
         AtomicReference<Throwable> childFailure = new AtomicReference<>();
         AtomicReference<Throwable> lifecycleFailure = new AtomicReference<>();
         AtomicReference<Integer> childPid = new AtomicReference<>();
+        AtomicReference<Integer> lifecyclePid = new AtomicReference<>();
 
         Future<?> child = executor.submit(() -> {
             try {
@@ -73,6 +74,7 @@ class BoardConcurrencyIntegrationTest {
                 await(shareAcquired);
                 tx.executeWithoutResult(status -> {
                     users.findByUsername(fixture.username()).orElseThrow();
+                    lifecyclePid.set(jdbc.queryForObject("select pg_backend_pid()", Integer.class));
                     lifecycleReady.countDown();
                     boardService.archive(fixture.boardId(), 0, principal.build());
                 });
@@ -83,11 +85,12 @@ class BoardConcurrencyIntegrationTest {
 
         await(shareAcquired);
         await(lifecycleReady);
-        awaitLockObservation("board_coordination", 2, Duration.ofSeconds(10));
-        List<Map<String, Object>> beforeRelease = lockSnapshot(fixture.boardId());
-        assertThat(beforeRelease).anyMatch(row -> String.valueOf(row.get("query")).toLowerCase(Locale.ROOT).contains("board_coordination"));
-        assertThat(beforeRelease).anyMatch(row -> "Lock".equals(row.get("wait_event_type"))
-                || "transactionid".equals(row.get("wait_event")));
+        awaitLockObservation(fixture.boardId(), childPid.get(), lifecyclePid.get(), Duration.ofSeconds(10));
+        List<Map<String, Object>> beforeRelease = lockSnapshot(fixture.boardId(), childPid.get(), lifecyclePid.get());
+        assertThat(beforeRelease).anyMatch(row -> Objects.equals(row.get("blocked_pid"), lifecyclePid.get())
+                && Objects.equals(row.get("blocking_pid"), childPid.get()));
+        assertThat(beforeRelease).anyMatch(row -> "transactionid".equals(row.get("locktype"))
+                && Boolean.FALSE.equals(row.get("waiting_granted")));
         assertThat(childPid).hasValueSatisfying(pid -> assertThat(pid).isPositive());
 
         releaseShare.countDown();
@@ -197,25 +200,66 @@ class BoardConcurrencyIntegrationTest {
             coordination.saveAndFlush(new BoardCoordination(board));
             members.saveAndFlush(new BoardMember(board, owner));
             List<UUID> ids = new ArrayList<>();
-            for (int i = 0; i < columnCount; i++) ids.add(columns.saveAndFlush(new BoardColumn(board.getId(), "C" + i, i)).getId());
+            for (int i = 0; i < columnCount; i++) {
+                ids.add(columns.saveAndFlush(new BoardColumn(board.getId(), "C" + i, i)).getId());
+            }
             return new Fixture(owner.getUsername(), board.getId(), ids);
         });
     }
 
-    private int backendPid() {
-        return jdbc.queryForObject("select pg_backend_pid()", Integer.class);
+    private List<Map<String, Object>> lockSnapshot(UUID boardId, int childPid, int lifecyclePid) {
+        return jdbc.queryForList("""
+                with expected as (
+                    select ?::uuid as board_id, ?::integer as child_pid,
+                           ?::integer as lifecycle_pid
+                )
+                select waiting.pid as blocked_pid, holder.pid as blocking_pid,
+                       waiting.locktype, waiting.transactionid,
+                       waiting.granted as waiting_granted,
+                       holder.granted as holder_granted,
+                       blocked.wait_event_type, blocked.wait_event,
+                       child.state as child_state, lifecycle.state as lifecycle_state
+                from expected e
+                join pg_locks waiting on waiting.pid = e.lifecycle_pid
+                    and waiting.locktype = 'transactionid'
+                    and waiting.mode = 'ShareLock'
+                    and not waiting.granted
+                join pg_locks holder on holder.pid = e.child_pid
+                    and holder.locktype = 'transactionid'
+                    and holder.mode = 'ExclusiveLock'
+                    and holder.transactionid = waiting.transactionid
+                    and holder.granted
+                join pg_stat_activity blocked on blocked.pid = waiting.pid
+                join pg_stat_activity child on child.pid = e.child_pid
+                join pg_stat_activity lifecycle on lifecycle.pid = e.lifecycle_pid
+                where e.child_pid = any(pg_blocking_pids(waiting.pid))
+                  and exists (
+                      select 1 from board_coordination bc where bc.board_id = e.board_id
+                  )
+                  and exists (
+                      select 1 from pg_locks l
+                      where l.pid = e.child_pid
+                        and l.relation = 'board_coordination'::regclass
+                        and l.mode = 'RowShareLock'
+                        and l.granted
+                  )
+                  and exists (
+                      select 1 from pg_locks l
+                      where l.pid = e.lifecycle_pid
+                        and l.relation = 'board_coordination'::regclass
+                        and l.mode = 'RowShareLock'
+                        and l.granted
+                  )
+                """, boardId, childPid, lifecyclePid);
     }
 
-    private List<Map<String, Object>> lockSnapshot(UUID relationId) {
-        return jdbc.queryForList("""
-                select a.pid, a.wait_event_type, a.wait_event, a.state, a.query,
-                       a.xact_start, pg_blocking_pids(a.pid) as blocking_pids
-                from pg_stat_activity a
-                where a.pid <> pg_backend_pid()
-                  and (a.wait_event_type = 'Lock' or a.wait_event = 'transactionid'
-                       or a.query ilike '%board_coordination%'
-                       or a.query ilike '%board_column%')
-                """);
+    private void awaitLockObservation(UUID boardId, int childPid, int lifecyclePid, Duration timeout) {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        while (System.nanoTime() < deadline) {
+            if (!lockSnapshot(boardId, childPid, lifecyclePid).isEmpty()) return;
+            Thread.yield();
+        }
+        throw new AssertionError("No se observó la espera PostgreSQL en pg_locks/pg_stat_activity para board_coordination");
     }
 
     private void awaitLockObservation(String relation, int minimumParticipants, Duration timeout) {
@@ -230,8 +274,16 @@ class BoardConcurrencyIntegrationTest {
                            or query ilike '%board_coordination%'
                            or query ilike '%board_column%')
                     """);
-            if (rows.stream().anyMatch(row -> "Lock".equals(row.get("wait_event_type"))
-                    || "transactionid".equals(row.get("wait_event")))) return;
+            long participants = rows.stream()
+                    .filter(row -> String.valueOf(row.get("query"))
+                            .toLowerCase(Locale.ROOT)
+                            .contains(relation.toLowerCase(Locale.ROOT)))
+                    .count();
+            if (participants >= minimumParticipants && rows.stream().anyMatch(row ->
+                    "Lock".equals(row.get("wait_event_type"))
+                            || "transactionid".equals(row.get("wait_event")))) {
+                return;
+            }
             Thread.yield();
         }
         throw new AssertionError("No se observó la espera PostgreSQL en pg_locks/pg_stat_activity para " + relation);

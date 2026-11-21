@@ -1,7 +1,6 @@
 package com.kanban.boards.repository;
 
 import com.kanban.boards.entity.BoardCoordination;
-import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import java.util.*;
