@@ -46,3 +46,12 @@ secrets/
 # Cada desarrollador puede crear proxy.conf.local.json con su puerto local.
 # Arrancar con: npm run start:local
 frontend/proxy.conf.local.json
+
+# ===== SonarQube local =====
+sonarqube/.env
+sonarqube/*.token
+sonarqube/.scannerwork/
+sonarqube/reports/
+frontend/.scannerwork/
+.sonarlint/
+backend/.sonar/
