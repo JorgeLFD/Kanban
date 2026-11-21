@@ -1,0 +1,30 @@
+name: kanban-sonarqube
+
+services:
+  sonarqube:
+    image: sonarqube@sha256:65541accbdb92e27fe770fc6ba99988a3dd5a0c71ffafd67f88abfad366996fa
+    container_name: kanban-sonarqube
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - kanban_sonarqube_data:/opt/sonarqube/data
+      - kanban_sonarqube_extensions:/opt/sonarqube/extensions
+      - kanban_sonarqube_logs:/opt/sonarqube/logs
+      - kanban_sonarqube_temp:/opt/sonarqube/temp
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://localhost:9000/api/system/status | grep -q 'UP'"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+
+volumes:
+  kanban_sonarqube_data:
+    name: kanban_sonarqube_data
+  kanban_sonarqube_extensions:
+    name: kanban_sonarqube_extensions
+  kanban_sonarqube_logs:
+    name: kanban_sonarqube_logs
+  kanban_sonarqube_temp:
+    name: kanban_sonarqube_temp
