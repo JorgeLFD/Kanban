@@ -2,8 +2,6 @@ package com.kanban.test;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ConfigurableApplicationContext;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.context.ContextCustomizer;
@@ -58,6 +56,29 @@ class TestDatabaseGuardContextCustomizerFactoryTest {
     }
 
     @Test
+    void perfilDiagAuthEsRechazado() {
+        MockEnvironment environment = environmentWith(
+                "jdbc:postgresql://localhost:5432/kanban_test",
+                "jdbc:postgresql://localhost:5432/kanban_test");
+        environment.setActiveProfiles("test", "diag-auth");
+
+        assertThatThrownBy(() -> TestDatabaseGuard.verify(environment))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("exactamente 'test'");
+    }
+
+    @Test
+    void ausenciaDelPerfilTestEsRechazada() {
+        MockEnvironment environment = environmentWith(
+                "jdbc:postgresql://localhost:5432/kanban_test",
+                "jdbc:postgresql://localhost:5432/kanban_test");
+
+        assertThatThrownBy(() -> TestDatabaseGuard.verify(environment))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("exactamente 'test'");
+    }
+
+    @Test
     void factoryGlobalEstaRegistradoEnSpringFactories() {
         assertThat(getClass().getClassLoader()
                 .getResourceAsStream("META-INF/spring.factories"))
@@ -65,7 +86,7 @@ class TestDatabaseGuardContextCustomizerFactoryTest {
     }
 
     @Test
-    void integracionSpringTestConKanbanTestPuedeInicializarse() throws Exception {
+    void integracionSpringTestConKanbanTestPuedeInicializarse() {
         ConfigurableApplicationContext context = loadContext(AllowedSpringTest.class);
         assertThat(context.isActive()).isTrue();
     }
@@ -99,12 +120,17 @@ class TestDatabaseGuardContextCustomizerFactoryTest {
     }
 
     private GenericApplicationContext contextWith(String datasourceUrl, String flywayUrl) {
-        MockEnvironment environment = new MockEnvironment()
-                .withProperty("spring.datasource.url", datasourceUrl)
-                .withProperty("spring.flyway.url", flywayUrl);
+        MockEnvironment environment = environmentWith(datasourceUrl, flywayUrl);
+        environment.setActiveProfiles("test");
         GenericApplicationContext context = new GenericApplicationContext();
         context.setEnvironment(environment);
         return context;
+    }
+
+    private MockEnvironment environmentWith(String datasourceUrl, String flywayUrl) {
+        return new MockEnvironment()
+                .withProperty("spring.datasource.url", datasourceUrl)
+                .withProperty("spring.flyway.url", flywayUrl);
     }
 
     private void customize(ConfigurableApplicationContext context) {
@@ -112,7 +138,7 @@ class TestDatabaseGuardContextCustomizerFactoryTest {
         customizer.customizeContext(context, null);
     }
 
-    private ConfigurableApplicationContext loadContext(Class<?> testClass) throws Exception {
+    private ConfigurableApplicationContext loadContext(Class<?> testClass) {
         TestContextManager manager = new TestContextManager(testClass);
         return (ConfigurableApplicationContext) manager.getTestContext().getApplicationContext();
     }

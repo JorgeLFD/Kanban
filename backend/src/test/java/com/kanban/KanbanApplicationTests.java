@@ -53,9 +53,19 @@ class KanbanApplicationTests {
     private PasswordEncoder passwordEncoder;
 
     private MockMvc mockMvc;
+    private static final String TEST_PASSWORD = "kanban-application-test-password";
+    private String testUsername;
+    private static final String LOGIN_URL = "/api/auth/login";
+    private static final String LOGOUT_URL = "/api/auth/logout";
+    private static final String ME_URL = "/api/auth/me";
+
+    private String loginBody() {
+        return "{\"username\":\"" + testUsername
+                + "\",\"password\":\"" + TEST_PASSWORD + "\"}";
+    }
 
     @BeforeEach
-    void setupMockMvc() {
+    void setUp() {
         // En Spring Boot 4.x, @AutoConfigureMockMvc fue eliminado.
         // MockMvc se construye manualmente aplicando la cadena de filtros real
         // de Spring Security mediante SecurityMockMvcConfigurers.springSecurity().
@@ -63,20 +73,6 @@ class KanbanApplicationTests {
                 .webAppContextSetup(context)
                 .apply(SecurityMockMvcConfigurers.springSecurity())
                 .build();
-    }
-
-    private static final String TEST_PASSWORD = "kanban-application-test-password";
-    private String testUsername;
-    private static final String LOGIN_URL   = "/api/auth/login";
-    private static final String LOGOUT_URL  = "/api/auth/logout";
-    private static final String ME_URL      = "/api/auth/me";
-    private String loginBody() {
-        return "{\"username\":\"" + testUsername
-                + "\",\"password\":\"" + TEST_PASSWORD + "\"}";
-    }
-
-    @BeforeEach
-    void createIsolatedAuthenticationUser() {
         testUsername = "kanban-app-" + UUID.randomUUID().toString().replace("-", "");
         userRepository.save(new AppUser(
                 testUsername,

@@ -5,6 +5,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.env.ConfigurableEnvironment;
 
 import java.net.URI;
+import java.util.Set;
 
 /**
  * Impide que los tests de integracion arranquen contra una base distinta de
@@ -19,12 +20,14 @@ public final class TestDatabaseGuard {
     }
 
     public static void verify(ConfigurableEnvironment environment) {
-        verifyDatabase("spring.datasource.url", environment.getProperty("spring.datasource.url"));
-
-        String flywayUrl = environment.getProperty("spring.flyway.url");
-        if (flywayUrl != null && !flywayUrl.isBlank()) {
-            verifyDatabase("spring.flyway.url", flywayUrl);
+        Set<String> activeProfiles = Set.of(environment.getActiveProfiles());
+        if (!activeProfiles.equals(Set.of("test"))) {
+            throw new IllegalStateException("Proteccion de tests: combinacion de perfiles no autorizada: "
+                    + activeProfiles + ". Se requiere exactamente 'test'.");
         }
+
+        verifyDatabase("spring.datasource.url", environment.getProperty("spring.datasource.url"));
+        verifyDatabase("spring.flyway.url", environment.getProperty("spring.flyway.url"));
     }
 
     private static void verifyDatabase(String property, String url) {

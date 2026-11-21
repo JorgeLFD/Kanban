@@ -17,7 +17,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.core.userdetails.User;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -34,8 +33,9 @@ class BoardServiceUnitTest {
         AppUser admin = new AppUser("admin-test", "hash", "Admin", UserRole.ADMIN, "admin-test@test.local");
         when(userRepository.findByUsername("admin-test")).thenReturn(java.util.Optional.of(admin));
 
-        assertThatThrownBy(() -> service.create(
-                new CreateBoardRequest("Board", null), User.withUsername("admin-test").password("x").roles("ADMIN").build()))
+        CreateBoardRequest request = new CreateBoardRequest("Board", null);
+        var principal = User.withUsername("admin-test").password("x").roles("ADMIN").build();
+        assertThatThrownBy(() -> service.create(request, principal))
                 .isInstanceOf(KanbanException.class)
                 .extracting(e -> ((KanbanException) e).getCode()).isEqualTo(ErrorCode.INSUFFICIENT_PERMISSIONS);
         verifyNoInteractions(boardRepository, coordinationRepository, memberRepository);
@@ -46,8 +46,9 @@ class BoardServiceUnitTest {
         AppUser user = new AppUser("user-test", "hash", "User", UserRole.USER, "user-test@test.local");
         when(userRepository.findByUsername("user-test")).thenReturn(java.util.Optional.of(user));
 
-        assertThatThrownBy(() -> service.create(
-                new CreateBoardRequest("  ", null), User.withUsername("user-test").password("x").roles("USER").build()))
+        CreateBoardRequest request = new CreateBoardRequest("  ", null);
+        var principal = User.withUsername("user-test").password("x").roles("USER").build();
+        assertThatThrownBy(() -> service.create(request, principal))
                 .isInstanceOf(KanbanException.class)
                 .extracting(e -> ((KanbanException) e).getCode()).isEqualTo(ErrorCode.BOARD_NAME_REQUIRED);
         verifyNoInteractions(boardRepository, coordinationRepository, memberRepository);
