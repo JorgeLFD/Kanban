@@ -47,7 +47,7 @@ public class SwimlaneService {
     }
 
     public List<SwimlaneResponse> list(UUID boardId, UserDetails principal) {
-        Board board = access.lockAndAuthorize(boardId, principal, false);
+        access.lockAndAuthorize(boardId, principal, false);
         boolean readOnly = principal != null && principal.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
         return swimlaneRepository.findByBoardIdOrderByPosition(boardId).stream()
@@ -135,7 +135,17 @@ public class SwimlaneService {
         board.setUpdatedAt(updated);
         return SwimlaneResponse.from(lane, false);
     }
-    private static String name(String value) { if (value == null || value.trim().isEmpty()) throw KanbanException.badRequest(ErrorCode.SWIMLANE_NAME_REQUIRED); return value.trim(); }
-    private static void checkVersion(long actual, long expected) { if (expected < 0 || actual != expected) throw KanbanException.conflict(ErrorCode.RESOURCE_VERSION_CONFLICT); }
+    private static String name(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            throw KanbanException.badRequest(ErrorCode.SWIMLANE_NAME_REQUIRED);
+        }
+        return value.trim();
+    }
+
+    private static void checkVersion(long actual, long expected) {
+        if (expected < 0 || actual != expected) {
+            throw KanbanException.conflict(ErrorCode.RESOURCE_VERSION_CONFLICT);
+        }
+    }
     private KanbanException notFound() { return KanbanException.notFound(ErrorCode.SWIMLANE_NOT_FOUND); }
 }

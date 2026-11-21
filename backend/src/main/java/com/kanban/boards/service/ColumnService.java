@@ -33,11 +33,11 @@ public class ColumnService {
     }
 
     public List<ColumnResponse> list(UUID boardId, UserDetails principal, boolean archived) {
-        Board board = access.lockAndAuthorize(boardId, principal, false);
+        access.lockAndAuthorize(boardId, principal, false);
         List<BoardColumn> columns = archived
                 ? columnRepository.findByBoardIdAndArchivedAtIsNotNullOrderByPosition(boardId)
                 : columnRepository.findByBoardIdAndArchivedAtIsNullOrderByPosition(boardId);
-        boolean readOnly = isReadOnly(principal, board);
+        boolean readOnly = isReadOnly(principal);
         return columns.stream().map(c -> response(c, readOnly, null)).toList();
     }
 
@@ -151,8 +151,17 @@ public class ColumnService {
     private ColumnResponse response(BoardColumn c, boolean readOnly, String warning) {
         return ColumnResponse.from(c, taskRepository.countByColumnIdAndArchivedAtIsNull(c.getId()), readOnly, warning);
     }
-    private boolean isReadOnly(UserDetails p, Board b) { return p != null && p.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")); }
-    private static String name(String value) { if (value == null || value.trim().isEmpty()) throw KanbanException.badRequest(ErrorCode.COLUMN_NAME_REQUIRED); return value.trim(); }
+    private boolean isReadOnly(UserDetails p) {
+        return p != null && p.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+    }
+
+    private static String name(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            throw KanbanException.badRequest(ErrorCode.COLUMN_NAME_REQUIRED);
+        }
+        return value.trim();
+    }
     private static String normalizeCode(String code) { return code.trim().toLowerCase(Locale.ROOT); }
     private static String warning(Integer limit, long count) { return limit != null && count > limit ? "WIP_LIMIT_EXCEEDED" : null; }
     private static void checkVersion(long actual, long expected) { if (expected < 0 || actual != expected) throw KanbanException.conflict(ErrorCode.RESOURCE_VERSION_CONFLICT); }

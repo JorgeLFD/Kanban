@@ -117,7 +117,7 @@ class ColumnSwimlaneIntegrationTest {
 
     @Test
     void swimlaneSeCreaReordenaYAlEliminarReasignaTareasAUnassigned() throws Exception {
-        String column = createColumn("Todo");
+        createColumn("Todo");
         String lane = mockMvc.perform(post("/api/boards/" + board.getId() + "/swimlanes").with(user(owner)).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Backend\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
@@ -132,7 +132,7 @@ class ColumnSwimlaneIntegrationTest {
 
     @Test
     void eliminarSwimlaneNormalizaColisionesConUnassignedYConservaArchivadas() throws Exception {
-        String column = createColumn("Todo");
+        createColumn("Todo");
         UUID columnId = UUID.fromString(columnRepository.findAll().stream()
                 .filter(c -> c.getBoardId().equals(board.getId())).findFirst().orElseThrow().getId().toString());
         UUID firstLane = createSwimlane("Backend");
@@ -140,7 +140,7 @@ class ColumnSwimlaneIntegrationTest {
 
         Task laneOne = taskRepository.saveAndFlush(new Task(board.getId(), columnId, firstLane, "L1", "Lane one", 0));
         Task laneTwo = taskRepository.saveAndFlush(new Task(board.getId(), columnId, secondLane, "L2", "Lane two", 0));
-        Task unassigned = taskRepository.saveAndFlush(new Task(board.getId(), columnId, null, "U1", "Unassigned", 1));
+        taskRepository.saveAndFlush(new Task(board.getId(), columnId, null, "U1", "Unassigned", 1));
         Task archived = taskRepository.saveAndFlush(new Task(board.getId(), columnId, firstLane, "A1", "Archived", 2));
         archived.setArchivedAt(Instant.now());
         archived.setArchiveOrigin(ArchiveOrigin.INDIVIDUAL);
@@ -238,7 +238,7 @@ class ColumnSwimlaneIntegrationTest {
 
     @Test
     void adminSoloLeeYNoMiembroNoVeElementos() throws Exception {
-        String column = createColumn("Todo");
+        createColumn("Todo");
         mockMvc.perform(get("/api/boards/" + board.getId() + "/columns").with(user(admin)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].readOnly").value(true));
         mockMvc.perform(get("/api/boards/" + board.getId() + "/columns").with(user(other)))

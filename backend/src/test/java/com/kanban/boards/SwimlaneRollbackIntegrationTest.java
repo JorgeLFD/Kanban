@@ -3,7 +3,6 @@ package com.kanban.boards;
 import com.kanban.boards.entity.*;
 import com.kanban.boards.repository.*;
 import com.kanban.boards.service.SwimlaneService;
-import com.kanban.users.entity.*;
 import com.kanban.users.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
