@@ -142,3 +142,75 @@ Opciones a evaluar:
 - `dev-env.ps1` — posible extensión con parámetro de puerto
 
 **Acción:** No implementar ahora. Retomar cuando el conflicto de puertos se convierta en un problema recurrente o cuando se diseñe el entorno de desarrollo compartido para el equipo.
+
+---
+
+## Calidad y deuda técnica
+
+### QUAL-001 — Excepción aceptada para `java:S1452` en el login
+
+**Regla:** `java:S1452`
+**Ubicación:** `backend/src/main/java/com/kanban/auth/controller/AuthController.java`, método `login`
+**Estado:** Excepción aceptada. Mantener el código actual.
+
+**Comportamiento actual:** El método utiliza `ResponseEntity<?>` porque el endpoint devuelve `UserResponse` con HTTP 200 cuando el login es correcto y `ErrorResponse` con HTTP 401 cuando las credenciales son inválidas o la cuenta está desactivada.
+
+**Justificación técnica:** Angular espera `UserResponse` en las respuestas satisfactorias y procesa las respuestas de error mediante `HttpErrorResponse`. No existe una abstracción común natural entre ambos DTO. Crear una jerarquía o un DTO envolvente introduciría complejidad sin una mejora real para este contrato. Cambiar a `ResponseEntity<Object>` únicamente para cerrar la regla tampoco aporta una mejora significativa.
+
+**Decisión adoptada:** Aceptar la incidencia y mantener `ResponseEntity<?>`.
+
+**Por qué no se aplica una corrección:** La advertencia afecta a mantenibilidad/tipado, no es una vulnerabilidad de seguridad, y las alternativas consideradas empeorarían la claridad o añadirían complejidad artificial.
+
+**Revisar la decisión si:** El contrato HTTP del login se unifica en un único tipo de respuesta, cambian los DTO o consumidores, o aparece una necesidad real de una jerarquía/envoltorio común.
+
+---
+
+### QUAL-002 — Excepción aceptada para `java:S3330` en la cookie CSRF SPA
+
+**Regla:** `java:S3330` — vulnerabilidad de impacto `LOW` según SonarQube
+**Ubicación:** `backend/src/main/java/com/kanban/config/SecurityConfig.java`
+**Configuración:** `CookieCsrfTokenRepository.withHttpOnlyFalse()`
+**Estado:** Excepción aceptada. Mantener el código actual.
+
+**Comportamiento actual:** La cookie `XSRF-TOKEN` se crea con `HttpOnly=false` para que Angular pueda leerla y enviar su valor en la cabecera `X-XSRF-TOKEN`. El mecanismo utiliza el patrón SPA de Spring Security y coincide con la configuración XSRF nativa de Angular.
+
+**Justificación técnica:** Angular necesita leer la cookie para construir la cabecera CSRF. `XSRF-TOKEN` no contiene el identificador de sesión. La cookie de sesión `JSESSIONID` debe seguir protegida con `HttpOnly`. Activar `HttpOnly=true` sin rediseñar el mecanismo de distribución del token impediría que Angular enviase la cabecera y rompería las peticiones protegidas. No se ha identificado una alternativa más sencilla y segura que justifique cambiar ahora el mecanismo.
+
+**Decisión adoptada:** Aceptar la incidencia y mantener `HttpOnly=false` para `XSRF-TOKEN`.
+
+**Por qué no se aplica una corrección:** `HttpOnly=false` es un requisito del diseño SPA actual, no un atributo que pueda cambiarse de forma aislada sin romper la integración Angular–Spring Security. La configuración está justificada por ese diseño, pero la cookie no debe considerarse inocua ni se eliminan los riesgos de XSS: cualquier código JavaScript que se ejecute bajo el origen de la aplicación puede acceder a una cookie no `HttpOnly`. La protección frente a XSS sigue siendo necesaria.
+
+**Revisar la decisión si:** Se rediseña el mecanismo de distribución del token CSRF, cambia la integración frontend/backend, Angular deja de necesitar leer la cookie, o aparece una alternativa evaluada que mantenga la protección CSRF sin romper el flujo actual.
+
+**Endurecimiento pendiente antes de producción (separado de esta excepción):**
+
+- Verificar HTTPS obligatorio.
+- Revisar `Secure` y `SameSite` de las cookies.
+- Comprobar los valores efectivos de `Path` y `Domain`.
+- Revisar la configuración del reverse proxy y el esquema HTTPS reenviado.
+- Verificar que `JSESSIONID` mantiene `HttpOnly`.
+
+Esta revisión de producción no modifica la justificación de `S3330` ni debe confundirse con la aceptación de la incidencia.
+
+---
+
+### QUAL-003 — Incorporar cobertura JaCoCo al análisis SonarQube
+
+**Prioridad:** Media
+**Estado:** Pendiente. No implementar en esta tarea documental.
+
+**Contexto:** SonarQube muestra actualmente un 0 % de cobertura del backend porque todavía no se importa un informe JaCoCo. El Quality Gate falla por la condición de cobertura nueva del 80 %, no por bugs ni por nuevas incidencias.
+
+**Tarea pendiente:**
+
+- Incorporar el plugin JaCoCo a la configuración Maven del backend.
+- Generar informes de cobertura en formato XML.
+- Configurar el análisis SonarQube para importar el informe XML.
+- Comprobar que SonarQube muestra la cobertura real de las pruebas.
+- Revisar el Quality Gate cuando existan datos reales.
+
+La cobertura debe servir para conocer mejor qué código está probado y detectar carencias relevantes. No se debe perseguir artificialmente el 80 % ni añadir pruebas sin valor solo para satisfacer la condición.
+
+**Advertencia de ejecución:** Las pruebas de integración del backend utilizan la base persistente `kanban_test` y pueden modificar sus datos. No ejecutar `mvn clean verify` ni pruebas de integración para realizar esta tarea documental. La futura incorporación de JaCoCo debe planificarse teniendo en cuenta estos efectos sobre la base de datos.
+
+**Revisar la tarea si:** Cambian el flujo de análisis SonarQube, la estrategia de ejecución de pruebas o el aislamiento/persistencia de la base de datos de integración.

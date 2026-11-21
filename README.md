@@ -58,6 +58,34 @@ Extensiones incluidas:
 - `esbenp.prettier-vscode` — formateo de codigo
 - `ms-azuretools.vscode-docker` — gestion de contenedores
 
+### 4. Herramientas de desarrollo y calidad
+
+El proyecto utiliza dos niveles complementarios de análisis de calidad:
+
+- **SonarQube for IDE en VS Code:** análisis durante el desarrollo y detección temprana de problemas en los archivos que se están editando.
+- **SonarQube Community local en Docker:** análisis completos del backend y del frontend, revisión global de incidencias, medidas y **Quality Gate**. No es una dependencia de ejecución de Kanban ni un servicio necesario para desplegar la aplicación.
+
+La configuración y los scripts del análisis están en [`sonarqube/`](sonarqube/), con las instrucciones operativas detalladas en [`sonarqube/README.md`](sonarqube/README.md). Los proyectos analizados son:
+
+- `kanban-backend`, mediante el plugin Maven de SonarQube y [`sonarqube/analyze-backend.ps1`](sonarqube/analyze-backend.ps1).
+- `kanban-frontend`, mediante el escáner oficial y [`sonarqube/analyze-frontend.ps1`](sonarqube/analyze-frontend.ps1), con propiedades en `frontend/sonar-project.properties`.
+
+Para analizar ambos proyectos se puede utilizar [`sonarqube/analyze-all.ps1`](sonarqube/analyze-all.ps1). El análisis local complementa la revisión del IDE: no sustituye la revisión técnica ni convierte todos los avisos en cambios obligatorios.
+
+#### Convención de calidad y revisión
+
+El proceso acordado es:
+
+1. Cline implementa cambios acotados.
+2. SonarQube for IDE ayuda a revisar el código durante el desarrollo.
+3. Se revisan los hallazgos y se distingue entre bugs, vulnerabilidades y code smells.
+4. Se corrigen los problemas reales.
+5. Los avisos justificados se documentan y se aceptan conscientemente.
+6. Se ejecutan las pruebas adecuadas.
+7. SonarQube local permite realizar la revisión global.
+
+El principio del proyecto es no modificar buen código ni introducir abstracciones innecesarias únicamente para reducir el número de avisos. La calidad, la seguridad, la claridad y la mantenibilidad prevalecen sobre cerrar mecánicamente todas las reglas. Las decisiones de deuda técnica y las excepciones aceptadas se registran en [`docs/TECHNICAL_BACKLOG.md`](docs/TECHNICAL_BACKLOG.md).
+
 ---
 
 ## Levantar el entorno de desarrollo
