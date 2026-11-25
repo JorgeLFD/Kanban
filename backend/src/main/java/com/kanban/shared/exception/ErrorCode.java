@@ -48,6 +48,7 @@ public enum ErrorCode {
     WIP_LIMIT_EXCEEDED,
     WIP_LIMIT_BELOW_CURRENT,
     TASK_CODE_ALREADY_EXISTS,
+    TASK_NOT_FOUND,
     INVALID_OPERATION,
 
     // Errores tecnicos

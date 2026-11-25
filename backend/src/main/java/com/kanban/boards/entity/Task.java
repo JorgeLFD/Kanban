@@ -1,7 +1,9 @@
 package com.kanban.boards.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.OptimisticLock;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 @Entity
@@ -19,10 +21,11 @@ public class Task {
     }) private Swimlane swimlane;
     @Column(nullable = false, length = 64) private String code;
     @Column(nullable = false, length = 255) private String title;
-    @Column private Long position;
+    @OptimisticLock(excluded = true) @Column private Long position;
     @Column(name = "archived_position") private Long archivedPosition;
     @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
-    @Column(name = "updated_at", nullable = false) private Instant updatedAt;
+    // H21: excluido del bloqueo optimista; solo cambia con el contenido de la tarea, no al renumerar.
+    @OptimisticLock(excluded = true) @Column(name = "updated_at", nullable = false) private Instant updatedAt;
     @Column(name = "archived_at") private Instant archivedAt;
     @Enumerated(EnumType.STRING) @Column(name = "archive_origin", length = 30) private ArchiveOrigin archiveOrigin;
     @Version @Column(nullable = false) private long version;
@@ -31,16 +34,16 @@ public class Task {
         this.boardId = boardId; this.columnId = columnId; this.swimlaneId = swimlaneId; this.code = code; this.title = title; this.position = position;
     }
     @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
-    @PreUpdate void onUpdate() { updatedAt = Instant.now(); }
+    private void touch() { updatedAt = Instant.now(); }
     public UUID getId() { return id; } public UUID getBoardId() { return boardId; } public UUID getColumnId() { return columnId; }
-    public UUID getSwimlaneId() { return swimlaneId; } public void setSwimlaneId(UUID swimlaneId) { this.swimlaneId = swimlaneId; }
-    public void clearSwimlane() { this.swimlaneId = null; this.swimlane = null; }
-    public String getCode() { return code; } public void setCode(String code) { this.code = code; }
-    public String getTitle() { return title; } public void setTitle(String title) { this.title = title; }
+    public UUID getSwimlaneId() { return swimlaneId; } public void setSwimlaneId(UUID swimlaneId) { if (!Objects.equals(this.swimlaneId, swimlaneId)) touch(); this.swimlaneId = swimlaneId; }
+    public void clearSwimlane() { if (swimlaneId != null) touch(); this.swimlaneId = null; this.swimlane = null; }
+    public String getCode() { return code; } public void setCode(String code) { if (!Objects.equals(this.code, code)) touch(); this.code = code; }
+    public String getTitle() { return title; } public void setTitle(String title) { if (!Objects.equals(this.title, title)) touch(); this.title = title; }
     public Long getPosition() { return position; } public void setPosition(Long position) { this.position = position; }
     public Long getArchivedPosition() { return archivedPosition; } public void setArchivedPosition(Long archivedPosition) { this.archivedPosition = archivedPosition; }
     public Instant getCreatedAt() { return createdAt; } public Instant getUpdatedAt() { return updatedAt; }
-    public Instant getArchivedAt() { return archivedAt; } public void setArchivedAt(Instant archivedAt) { this.archivedAt = archivedAt; }
+    public Instant getArchivedAt() { return archivedAt; } public void setArchivedAt(Instant archivedAt) { if (!Objects.equals(this.archivedAt, archivedAt)) touch(); this.archivedAt = archivedAt; }
     public ArchiveOrigin getArchiveOrigin() { return archiveOrigin; } public void setArchiveOrigin(ArchiveOrigin archiveOrigin) { this.archiveOrigin = archiveOrigin; }
     public long getVersion() { return version; }
 }

@@ -106,7 +106,7 @@ public class BoardService {
     private Board lockForModification(UUID id, AppUser user) {
         if (user.getRole() != UserRole.USER) throw KanbanException.forbidden(ErrorCode.INSUFFICIENT_PERMISSIONS);
         coordinationRepository.findByBoardIdForUpdate(id).orElseThrow(this::notFound);
-        Board board = boardRepository.findByIdForUpdate(id).orElseThrow(this::notFound);
+        Board board = boardRepository.findById(id).orElseThrow(this::notFound);
         if (!board.getOwnerId().equals(user.getId())) throw notFound();
         return board;
     }

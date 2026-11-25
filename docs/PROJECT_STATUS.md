@@ -1,0 +1,180 @@
+# Estado del proyecto Kanban
+
+> Registro operativo principal para recuperar el contexto entre sesiones. Se mantiene breve: los diseños, decisiones y evidencias detalladas permanecen en sus documentos de referencia.
+
+## A. Estado general
+
+- **Proyecto:** Kanban, aplicación web de gestión de tableros para equipos de 5–15 usuarios.
+- **Objetivo actual:** completar el Hito 2a, Incremento 4: ciclo de vida de tareas, WIP, archivado/restauración, concurrencia y sincronización en tiempo real.
+- **Hito e incremento:** Hito 2a — Incremento 4, diseño técnico Rev18.
+- **Estado general:** **EN DESARROLLO — UC-01 IMPLEMENTADA Y PROBADA (123/123 backend, 27/27 frontend), CONSOLIDADA EN LOCAL, NO PUBLICADA**. El incremento 4 sigue abierto.
+- **Último commit local conocido:** `029911f0c17c022ad7ed761a7aae90c65e33e35f` — `docs: record November 2026 regression validation`.
+- **Última actualización del registro:** 25/11/2026.
+- **Modelo de trabajo:** [`ADR-002`](ADR-002-modelo-de-trabajo.md), vigente desde el 25/11/2026. Claude implementa el núcleo y sus pruebas, Cline hace las tareas mecánicas con prompts cortos, y se trabaja una unidad por sesión.
+
+## Siguiente sesión — empezar aquí
+
+**Estado:** UC-01 terminada y probada el 25/11/2026 (ver «UC-01 — cierre» en §B). Commit autorizado por el PO y hecho en `fix/uc-01-coordinacion-tablero` (`fix: board-level write coordination and UC-01 corrective unit`). No publicado: el push y la fusión en `master` necesitan autorización.
+
+1. Pendiente de decisión del PO: push de la rama y fusión en `master`. `.clinerules/` sigue fuera del commit, sin versionar.
+2. Siguiente unidad: **UC-02** (Testcontainers + CI; resuelve también H16 y H17). Después, el corte vertical (ADR-001 D5).
+3. Leer este archivo, `ADR-001` y `ADR-002`. No hace falta releer la auditoría ni los prompts de `docs/cline/`.
+
+## B. Situación actual
+
+### Terminado en código
+
+- Modelo base de tableros, columnas, swimlanes, coordinación y `Task`.
+- Persistencia y migraciones Flyway V5–V9, incluida la posición archivada y las restricciones de posición activa.
+- Operaciones principales de tableros, columnas y swimlanes, con DTOs, controladores, autorización y versionado optimista.
+- Parte del archivado/restauración de columnas y swimlanes, WIP de columna y rollback atómico en los escenarios ya cubiertos.
+- Pruebas escritas de persistencia, integración y servicios para la base anterior.
+
+### Implementado pero todavía no validado para el estado actual
+
+- Las garantías completas de transacción y concurrencia de Rev18: el Bloque 1 corrigió el uso de `@Lock(PESSIMISTIC_WRITE)` en `BoardColumn`, la selección SHARE/UPDATE de coordinación y el orden de locks de eliminación de swimlane; la validación completa sigue pendiente.
+- La conformidad completa de archivado/restauración de columnas y swimlanes con todos los algoritmos y revalidaciones de Rev18.
+- La regresión ejecutada el 21/11/2026 fue sobre el estado `c909c312...`; no se han ejecutado pruebas después de los commits posteriores hasta el HEAD actual.
+
+### Pendiente
+
+- Backend completo de tareas: crear, consultar, editar, mover, reordenar, archivar, restaurar, eliminar y buscar.
+- Aplicación de WIP, unicidad, posiciones, permisos, versionado y errores funcionales a todas las operaciones de tareas.
+- Ajuste y verificación del protocolo de locks y revalidaciones aprobado en Rev18.
+- Batería específica de concurrencia de tareas con PostgreSQL real.
+- Eventos `AFTER_COMMIT`, contrato de eventos y WebSocket/STOMP.
+- Frontend del dominio Kanban, incluida la alternativa móvil, errores, WIP y sincronización.
+- Validación final del incremento y pruebas manuales responsive.
+
+### Bloque 1 — estado específico
+
+- **Análisis estático:** cerrado.
+- **Diseño técnico:** documentado en [`hito-2a-incremento-4-bloque-1-diseno-tecnico.md`](hito-2a-incremento-4-bloque-1-diseno-tecnico.md).
+- **Implementación:** terminada para las cuatro lecturas REST: listado y detalle activo, listado y detalle archivado, con filtros, autorización, proyección con joins y ordenación contractual.
+- **Locks corregidos:** `BoardChildAccessService` selecciona `FOR SHARE`/`FOR UPDATE`; `BoardColumnRepository` utiliza `SELECT ... FOR UPDATE`; la eliminación de swimlane adquiere primero swimlane y después columnas.
+- **Corrección de autorización WIP implementada:** se añadió `CoordinationLock.SHARE/UPDATE` y `lockAndAuthorize` separa el lock de coordinación del nivel de autorización. `configureWip` usa `FOR SHARE` con autorización completa de escritura; conserva el bloqueo `BoardColumn FOR UPDATE`. Las comprobaciones de USER, propietario y tablero archivado siguen centralizadas y sin cambios semánticos.
+- **Pruebas añadidas:** `TaskServiceTest` cubre combinación inválida de filtros, pertenencia de columna, conversión de archivado, detalle no disponible y listas vacías. Quedan pendientes pruebas de integración de endpoints, autorización USER/ADMIN, ordenación real, ausencia de N+1 y concurrencia/locks con PostgreSQL.
+- **Pruebas ejecutadas:** ninguna.
+- **Validación:** pendiente.
+- **Consolidación y publicación:** pendientes.
+- **Decisión de ordenación:** «Sin asignar» (`swimlaneId = null`) aparece siempre al final de los swimlanes nombrados de su columna.
+- **Próximo paso:** revisar y validar el Bloque 1 con la infraestructura de pruebas autorizada; no iniciar el Bloque 2.
+- **Auditoría técnica 24/11/2026:** [`AUDITORIA-2026-11-24.md`](AUDITORIA-2026-11-24.md). Identifica defectos que afectan al Bloque 1 y al código previo (H1: lecturas con `FOR SHARE` dentro de transacciones `readOnly`, muy probable fallo real; H2–H4 y H8, desviaciones confirmadas) y decisiones pendientes del Product Owner. Hasta resolverlas, el Bloque 1 no debe consolidarse.
+- **H18 — desviación nueva (24/11/2026, deducida del código, pendiente de verificar con UC1-13):** los parámetros obligatorios ausentes y los tipos inválidos caen en el manejador genérico y responden 500 en vez de 400. Incluida en UC-01 §2.2.
+- **Decisiones del Product Owner (24/11/2026):** aprobada la [`ADR-001`](ADR-001-coordinacion-por-tablero.md):
+  - coordinación `FOR UPDATE` por tablero en todas las escrituras y lecturas sin locks;
+  - `position` fuera de `@Version`;
+  - `TASK_NOT_FOUND`;
+  - borrado con `expectedTaskCount`;
+  - prioridad de corte vertical tras la corrección;
+  - la columna restaurada vuelve al principio (D6).
+- **Siguiente unidad:** UC-01, según [`cline/UC-01-unidad-correctiva-incremento-4.md`](cline/UC-01-unidad-correctiva-incremento-4.md). Próximo paso: Fase 2 (implementación), autorizada el 25/11/2026; en curso hasta la PARADA 2. Después vendrán UC-02 (Testcontainers + CI) y el corte vertical (crear/editar/mover/archivar tareas + pantalla de tablero).
+- **H16 (confirmado el 25/11/2026 por las líneas `DIAG`):** `backend/src/test/resources/application.yml` sustituye al `application.yml` principal en el classpath de pruebas, porque Spring carga el primero que encuentra. Por eso las pruebas no usan `open-in-view: false`, `ddl-auto: validate` ni el `lock_timeout` del principal. Indicio: el informe de condiciones de la ejecución del 24/11 registra `spring.jpa.open-in-view=true` como «matched», lo que suele significar que la propiedad no estaba definida. La Fase 1 lo confirma o lo descarta con las líneas `DIAG`. Tratamiento provisional: UC-01 §2.0. La solución de fondo se evaluará en UC-02.
+- **H17 (confirmado por lectura del código):** `TestDatabaseGuard` valida el nombre de la base (`kanban_test`), no el host ni el puerto. El aislamiento de una ejecución depende de que las URL de prueba se sobrescriban bien. Mitigación en UC-01, Fase 0: usuario `kanban_uc01` que solo existe en el contenedor temporal, variables `SPRING_*` y comprobación de migraciones tras la ejecución. Corrección de fondo: pendiente de decisión.
+- **UC-01 (25/11/2026):** implementación local completada, pendiente de revisión y no validada. En UC-01c se ejecutó el Paso 1: `BoardConcurrencyIntegrationTest` no contenía métodos `@Test` y comprobaba el protocolo antiguo de locks de columnas, por lo que se eliminó sin tocar producción; UC1-01–03 quedan sustituidas por la futura `BoardCoordinationIntegrationTest`.
+- **Pruebas UC-01c (25/11/2026):** `mvnw -o -q test-compile` superado. `BoardDeletionIntegrationTest` se ejecutó dos veces en PostgreSQL temporal aislado; primera ejecución: 3 tests, 2 fallos (UC1-04/05 por aserción incorrecta sobre eliminación de tareas; UC1-06 pasó). Segunda ejecución tras corregir la expectativa a reasignación `unassigned`: 3 tests, 1 fallo (UC1-04: versión esperada `0`, observada `2`). Se activó la PARADA 2.A; UC1-05–13 y las suites completas quedaron omitidas. Bloque B ejecutado tras ambas ejecuciones y dejó limpios los recursos etiquetados. No se declara validación.
+- **H21 (diagnóstico de la consultoría, 25/11/2026):** el fallo de UC1-04 es real y se debe al diseño, no a la prueba. `Task.position` está excluida del bloqueo optimista, pero el `@PreUpdate` de `Task` modifica `updatedAt`, que sí cuenta. En Hibernate 7.4.13 el `@PreUpdate` se ejecuta antes de decidir la versión, así que cualquier renumeración incrementa `version` (0 → 2 con la posición temporal y la definitiva). D2 queda aplicada a medias.
+  - Corrección propuesta, pendiente de decisión: excluir `Task.updatedAt` del bloqueo optimista, como en `Board`, y actualizarlo solo cuando cambie el contenido de la tarea, no al renumerar.
+  - Además, UC1-04 y UC1-05 no cubren lo que pide la tabla: faltan S0/S1 en UC1-04 y la comprobación de `position = null` y `archivedPosition` en UC1-05.
+
+- **UC-01 — cierre (25/11/2026, Claude):**
+  - **H21 corregido:** `Task.updatedAt` lleva `@OptimisticLock(excluded = true)`. Se eliminó el `@PreUpdate`; `updatedAt` solo cambia cuando cambian `code`, `title`, `swimlaneId` o `archivedAt`, no al renumerar.
+  - **Pruebas UC1-01 a UC1-13 completas:** `BoardCoordinationIntegrationTest` (UC1-01–03, nueva), `BoardDeletionIntegrationTest` (UC1-04–06, ampliada con S0/S1, `position = null`, `archivedPosition` y borrado de columna con recuento correcto), `ColumnLifecycleIntegrationTest` (UC1-07–09, nueva), `BoardErrorContractIntegrationTest` (UC1-11 con tablero real del mismo usuario; UC1-12 con tablero archivado).
+  - **Pruebas antiguas ajustadas al contrato vigente:** `TaskServiceTest` (`TASK_NOT_FOUND`, D3), `ColumnRestoreIntegrationTest` (posición normalizada a 0 al restaurar en grupo vacío), `SwimlaneRollbackIntegrationTest` (archivada con `position = null` y `archived_position`, como exige V9).
+  - **Ejecución:** contenedor temporal `kanban-uc01-pg` (127.0.0.1:55432), 9 migraciones aplicadas allí. `mvnw -o test`: **123 tests, 0 fallos, BUILD SUCCESS**. Segunda ejecución de `BoardCoordinationIntegrationTest`: 3/3. UC1-03: el `lock_timeout` expiró a los 5123 ms. Vitest: **27/27 en 5 suites**. Bloque B ejecutado y verificado: sin recursos `kanban.uc01`; `kanban-postgres` y `kanban-sonarqube` intactos.
+  - **Estado:** implementado, probado y consolidado en commit local. No publicado.
+
+### En curso
+
+- Implantación del sistema permanente de continuidad del desarrollo: este registro, sus reglas de mantenimiento y su enlace desde el README.
+
+### Bloqueos
+
+- **UC-01, Fase 1 (intento 1, 24/11/2026): no concluyente.** `BoardReadHttpIntegrationTest` se creó y compila, pero no ejecutó ningún endpoint: PostgreSQL rechazó la autenticación del usuario `kanban` en `kanban_test` (SQLSTATE 28P01). Causa: credenciales del proceso de prueba, no código. No se crearon ni modificaron datos en `kanban_test`.
+- **UC-01, Fase 1 (intento 2, 25/11/2026): H1 reproducido.** Ejecutada en el contenedor temporal `kanban-uc01-pg` (127.0.0.1:55432); Flyway aplicó 9 migraciones allí. `BoardReadHttpIntegrationTest`: `Tests run: 4, Failures: 3, Errors: 0`. Las tres pruebas de lectura recibieron 500 (esperaban 200, 200 y 404). El log registra `ERROR: cannot execute SELECT FOR SHARE in a read-only transaction` con `SQLState: 25006`. El USER no miembro también recibe 500, porque el lock se toma antes de comprobar la pertenencia. Evidencia: `backend/target/surefire-reports/TEST-com.kanban.boards.BoardReadHttpIntegrationTest.xml`.
+- **H16 confirmado (25/11/2026):** `DIAG application.yml=…/target/test-classes/application.yml`, y `open-in-view`, `ddl-auto` y `connection-init-sql` salen `null` en las pruebas.
+- **Pendiente de verificar:** la salida del Bloque B (limpieza del contenedor temporal). Cline afirma que se hizo, pero no la adjuntó, y Docker no estaba en marcha al revisarlo.
+- **Estado de la Fase 2:** autorizada por el Product Owner el 25/11/2026. Condición: antes de empezar, Cline ejecuta el Bloque B y adjunta su salida.
+- **Revisión de la consultoría de la PARADA 2 (25/11/2026): UC-01 no aceptada.** El código compila entero, incluidas las pruebas (`mvnw -o test-compile`), pero:
+  - H2 sigue sin corregir: `SwimlaneService.delete` todavía intercala las tareas.
+  - Al eliminar una columna o un swimlane no se renumeran los restantes.
+  - `restore` pierde el aviso WIP en la respuesta.
+  - Los listados hacen una consulta por elemento, en lugar de una agregada.
+  - No existe ninguna prueba UC1-01 a UC1-13.
+  - Las pruebas adaptadas de concurrencia ya no prueban nada, y `SwimlaneRollbackIntegrationTest` usa un recuento que impide llegar al rollback.
+  - No se ha ejecutado la suite de backend después de la Fase 2.
+- **Cierre:** [`cline/UC-01b-cierre-unidad-correctiva.md`](cline/UC-01b-cierre-unidad-correctiva.md). Entregado a Cline el 25/11/2026.
+- **UC-01b, resultado (25/11/2026, revisado por la consultoría):**
+  - Correcciones A.1–A.10 aplicadas y revisadas en el código. H2 queda corregido (prefijo + sufijo).
+  - `GlobalExceptionHandlerTest` (UC1-10) y `BoardErrorContractIntegrationTest` (UC1-11, UC1-13 y UC1-12 parcial) creados.
+  - Compila entero, incluidas las pruebas.
+  - Faltan UC1-01 a UC1-09 y el caso de tablero archivado de UC1-12.
+  - No se ha ejecutado ninguna suite de backend.
+- **Continuación:** [`cline/UC-01c-pruebas-y-ejecucion.md`](cline/UC-01c-pruebas-y-ejecucion.md). Entregado a Cline el 25/11/2026.
+- **Comprobación directa en PostgreSQL (24/11/2026):** `SELECT … FOR SHARE` dentro de `BEGIN READ ONLY` devuelve `25006`. Consulta de solo lectura sobre la base `kanban_test` persistente, sin escrituras. Confirma el mecanismo de H1 en el motor. Falta reproducirlo desde la aplicación: lo hará la Fase 1 del reintento.
+
+## C. Hoja de ruta inmediata
+
+1. **Implementación del Bloque 1 del backend de tareas**, conforme al diseño documentado en [`hito-2a-incremento-4-bloque-1-diseno-tecnico.md`](hito-2a-incremento-4-bloque-1-diseno-tecnico.md), una vez autorizada. Incluye las lecturas REST, consultas, DTO, autorización de lectura y correcciones transversales de locks previstas, pero no declara implementadas ni validadas las operaciones mutacionales posteriores.
+2. **Pruebas de integración acompañando cada bloque del backend de tareas**, cubriendo las reglas funcionales implementadas en ese bloque. No se pospone la integración hasta el final de toda la unidad.
+3. **Pruebas específicas de concurrencia con PostgreSQL real**, una vez disponibles los bloques funcionales necesarios, para verificar el comportamiento real de locks, WIP, posiciones, código, rollback y restauraciones.
+4. **Corrección dentro del trabajo correspondiente de las desviaciones respecto a Rev18**, cuando el análisis o las pruebas las identifiquen. No se debe implementar primero sobre un protocolo incorrecto ni convertir estas correcciones en una refactorización desconectada.
+5. **Eventos `AFTER_COMMIT` y WebSocket/STOMP**, después de estabilizar las operaciones REST y sus transacciones.
+6. **Frontend Kanban y pruebas manuales responsive**, después de estabilizar REST, eventos y contrato de sincronización.
+7. **Informe de cierre del incremento**, con pruebas ejecutadas, evidencias, limitaciones y estado publicado.
+
+Para deuda técnica que no sea necesaria para cerrar este incremento, consultar [`TECHNICAL_BACKLOG.md`](TECHNICAL_BACKLOG.md).
+
+## D. Siguiente paso concreto
+
+### Unidad recomendada: backend completo de operaciones de tareas
+
+- **Objetivo:** implementar el contrato REST y el servicio de aplicación del ciclo de vida mínimo de `Task` definido por la especificación y Rev18.
+- **Incluye:** DTOs, respuestas, consultas, creación, consulta activa/archivada, edición, movimiento, reordenación, archivado, restauración, eliminación, búsqueda, autorización, versionado, unicidad, posiciones, WIP y locks/revalidaciones aprobados. Se dividirá internamente en bloques manejables definidos durante el análisis y planificación de esta unidad; cada bloque deberá fijar antes de implementarse su objetivo y alcance, dependencias, operaciones incluidas, criterios de aceptación y pruebas correspondientes.
+- **Queda fuera:** WebSocket/STOMP, frontend, nuevas funcionalidades fuera de Hito 2a, rediseño de las decisiones aprobadas y cambios de infraestructura no imprescindibles.
+- **Dependencias:** entidades, repositorios y migraciones existentes; decisiones de [`hito-2a-especificacion-funcional-v0.4.md`](hito-2a-especificacion-funcional-v0.4.md) y [`hito-2a-incremento-4-diseno-tecnico-rev-18.md`](hito-2a-incremento-4-diseno-tecnico-rev-18.md).
+- **Terminada cuando:** existan los endpoints y servicio completos, las reglas funcionales y de autorización estén cubiertas, el protocolo de locks de Rev18 se aplique desde el inicio de cada operación, las desviaciones existentes se hayan corregido dentro del trabajo afectado, se traduzcan los conflictos previstos y cada bloque disponga de sus pruebas de integración. La batería específica de concurrencia con PostgreSQL real deberá ejecutarse y registrarse antes de considerar validado el resultado. Implementado no significa validado hasta ejecutar y registrar esas pruebas.
+
+## E. Decisiones y referencias
+
+- La autoridad funcional es [`hito-2a-especificacion-funcional-v0.4.md`](hito-2a-especificacion-funcional-v0.4.md), estado aprobada.
+- La referencia técnica definitiva del Incremento 4 es [`hito-2a-incremento-4-diseno-tecnico-rev-18.md`](hito-2a-incremento-4-diseno-tecnico-rev-18.md), estado aprobada.
+- Las decisiones y deudas técnicas no específicas del cierre inmediato están en [`TECHNICAL_BACKLOG.md`](TECHNICAL_BACKLOG.md).
+- La evidencia de regresión de noviembre de 2026 está en [`regression-validation-november-2026.md`](regression-validation-november-2026.md).
+- La auditoría estática del Incremento 4 realizada antes de este registro es la base del estado inicial; no se repite aquí ni se sustituye la documentación técnica.
+
+## F. Validación y calidad
+
+### Última ejecución registrada
+
+- **Informe:** [`regression-validation-november-2026.md`](regression-validation-november-2026.md).
+- **Fecha:** 21/11/2026.
+- **Estado probado:** `c909c3128fc3cf93db9fed39f6be987bbd909aec`, con los cambios locales indicados en el informe.
+- **Entorno:** Java 25.0.5.0.3, Maven 3.8.6, Node.js 24.22.1, Vitest 5.1.0, PostgreSQL temporal 16.15.
+- **Comandos registrados:** `mvn test` con datasource/Flyway temporales y `npm test -- --no-watch`.
+- **Backend:** 104/104 pruebas superadas en la validación final; `BUILD SUCCESS`.
+- **Frontend:** 27/27 pruebas superadas en 5/5 suites; resultado correcto.
+- **Evidencia adicional:** la ejecución dirigida de concurrencia registrada en el informe pasó cinco veces; la batería completa posterior obtuvo 3/3 en `BoardConcurrencyIntegrationTest`.
+
+### Distinción de estados
+
+- **Pruebas escritas:** existen para la base de tableros, columnas, swimlanes, persistencia y algunos escenarios de rollback/concurrencia.
+- **Pruebas ejecutadas:** las descritas arriba, sobre `c909c312...` y no sobre el HEAD actual.
+- **Pruebas superadas:** 104 backend y 27 frontend en la validación final documentada.
+- **Pendiente de validar:** el HEAD actual; el ciclo de vida de tareas, su concurrencia completa, eventos/WebSocket, frontend Kanban y las pruebas manuales responsive.
+- **Pendiente específico de la corrección WIP:** revisar y probar la combinación `board_coordination FOR SHARE` + autorización de escritura en `configureWip`, incluidos USER propietario, USER no propietario, ADMIN y tablero archivado. No se ejecutaron validaciones en esta sesión.
+
+No se debe marcar una capacidad como validada solo porque exista código o una prueba escrita.
+
+## G. Estado Git
+
+- **Rama:** `fix/uc-01-coordinacion-tablero`, sin commit. Contiene el commit de UC-01 (25/11/2026), no publicado.
+- **Rama de trabajo UC-01:** `fix/uc-01-coordinacion-tablero`, creada desde `029911f` el 24/11/2026. Sin commits. Los cambios locales anteriores se conservan sin commit.
+- **Último commit publicado en `origin/master`:** `029911f0c17c022ad7ed761a7aae90c65e33e35f` — `docs: record November 2026 regression validation`.
+- **Fecha de la última comprobación de publicación:** 21/11/2026. La consulta de solo lectura confirma que `origin/master` y `HEAD` local apuntan al mismo commit (`0` commits de diferencia en ambos sentidos).
+- **HEAD local actual:** `029911f0c17c022ad7ed761a7aae90c65e33f`.
+- **Diferencias locales pendientes:** existen cambios locales fuera del commit publicado: `README.md`, los dos cambios que deben preservarse y los archivos de continuidad no consolidados. No se afirma que estos cambios estén publicados.
+- **Cambios locales que deben preservarse:**
+  - `backend/src/main/java/com/kanban/boards/entity/BoardMemberId.java`
+  - `backend/src/test/resources/application-diag-auth.yml`
+- No se incluyen secretos ni credenciales.

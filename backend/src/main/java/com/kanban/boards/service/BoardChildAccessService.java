@@ -11,6 +11,7 @@ import com.kanban.users.entity.UserRole;
 import com.kanban.users.repository.UserRepository;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
+import jakarta.persistence.EntityManager;
 
 import java.util.UUID;
 
@@ -20,27 +21,48 @@ public class BoardChildAccessService {
     private final BoardCoordinationRepository coordinationRepository;
     private final BoardMemberRepository memberRepository;
     private final UserRepository userRepository;
+    private final EntityManager entityManager;
 
     public BoardChildAccessService(BoardRepository boardRepository, BoardCoordinationRepository coordinationRepository,
-                                   BoardMemberRepository memberRepository, UserRepository userRepository) {
+                                   BoardMemberRepository memberRepository, UserRepository userRepository, EntityManager entityManager) {
         this.boardRepository = boardRepository;
         this.coordinationRepository = coordinationRepository;
         this.memberRepository = memberRepository;
         this.userRepository = userRepository;
+        this.entityManager = entityManager;
     }
 
-    public Board lockAndAuthorize(UUID boardId, UserDetails principal, boolean write) {
+    public Board authorizeRead(UUID boardId, UserDetails principal) {
         AppUser user = user(principal);
-        coordinationRepository.findByBoardIdForShare(boardId).orElseThrow(this::notFound);
         Board board = boardRepository.findById(boardId).orElseThrow(this::notFound);
         if (user.getRole() != UserRole.ADMIN && !memberRepository.existsByIdBoardIdAndIdUserId(boardId, user.getId())) {
             throw notFound();
         }
-        if (write && (user.getRole() != UserRole.USER || !board.getOwnerId().equals(user.getId()))) {
+        return board;
+    }
+
+    public Board lockForWrite(UUID boardId, UserDetails principal) {
+        coordinationRepository.findByBoardIdForUpdate(boardId).orElseThrow(this::notFound);
+        AppUser user = user(principal);
+        Board board = boardRepository.findById(boardId).orElseThrow(this::notFound);
+        if (user.getRole() != UserRole.ADMIN && !memberRepository.existsByIdBoardIdAndIdUserId(boardId, user.getId())) {
+            throw notFound();
+        }
+        if (user.getRole() != UserRole.USER || !board.getOwnerId().equals(user.getId())) {
             throw KanbanException.forbidden(ErrorCode.INSUFFICIENT_PERMISSIONS);
         }
-        if (write && board.getArchivedAt() != null) throw KanbanException.conflict(ErrorCode.BOARD_ARCHIVED);
+        if (board.getArchivedAt() != null) throw KanbanException.conflict(ErrorCode.BOARD_ARCHIVED);
         return board;
+    }
+
+    public void finishWrite(Board board) {
+        entityManager.flush();
+        board.setUpdatedAt(boardRepository.touchUpdatedAt(board.getId()));
+    }
+
+    public boolean isReadOnly(UserDetails principal) {
+        return principal != null && principal.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
     }
 
     private AppUser user(UserDetails principal) {

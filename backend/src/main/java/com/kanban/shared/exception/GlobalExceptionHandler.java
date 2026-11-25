@@ -4,13 +4,21 @@ import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import jakarta.persistence.LockTimeoutException;
+import jakarta.persistence.OptimisticLockException;
+import jakarta.persistence.PessimisticLockException;
 
 /**
  * Manejador global de excepciones.
@@ -48,8 +56,17 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrity(DataIntegrityViolationException ex) {
-        String msg = ex.getMessage() != null ? ex.getMessage().toLowerCase() : "";
         log.warn("DataIntegrityViolationException: {}", ex.getMessage());
+        org.hibernate.exception.ConstraintViolationException constraint = constraint(ex);
+        String name = constraint == null ? null : constraint.getConstraintName();
+        if ("ux_task_active_code".equals(name)) return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.of(ErrorCode.TASK_CODE_ALREADY_EXISTS, messageFor(ErrorCode.TASK_CODE_ALREADY_EXISTS)));
+        if ("ux_task_active_position".equals(name)) {
+            log.error("Violacion interna de posicion activa", ex);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ErrorResponse.of(ErrorCode.INTERNAL_ERROR, messageFor(ErrorCode.INTERNAL_ERROR)));
+        }
+        String msg = ex.getMessage() != null ? ex.getMessage().toLowerCase() : "";
         if (msg.contains("uq_app_user_username") || msg.contains("app_user_username")) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(ErrorResponse.of(ErrorCode.USERNAME_ALREADY_EXISTS,
@@ -64,6 +81,25 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ErrorResponse.of(ErrorCode.INTERNAL_ERROR,
                         "Error de integridad de datos."));
+    }
+
+    @ExceptionHandler({ObjectOptimisticLockingFailureException.class, OptimisticLockException.class})
+    public ResponseEntity<ErrorResponse> handleOptimistic(Exception ex) { return conflict(); }
+
+    @ExceptionHandler({PessimisticLockingFailureException.class, PessimisticLockException.class, LockTimeoutException.class})
+    public ResponseEntity<ErrorResponse> handlePessimistic(Exception ex) { log.warn("Conflicto de lock", ex); return conflict(); }
+
+    @ExceptionHandler({MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class, HttpMessageNotReadableException.class})
+    public ResponseEntity<ErrorResponse> handleMalformed(Exception ex) {
+        return ResponseEntity.badRequest().body(ErrorResponse.of(ErrorCode.VALIDATION_ERROR, messageFor(ErrorCode.VALIDATION_ERROR)));
+    }
+
+    private ResponseEntity<ErrorResponse> conflict() { return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(ErrorResponse.of(ErrorCode.RESOURCE_VERSION_CONFLICT, messageFor(ErrorCode.RESOURCE_VERSION_CONFLICT))); }
+
+    private org.hibernate.exception.ConstraintViolationException constraint(Throwable ex) {
+        while (ex != null) { if (ex instanceof org.hibernate.exception.ConstraintViolationException c) return c; ex = ex.getCause(); }
+        return null;
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -120,6 +156,7 @@ public class GlobalExceptionHandler {
             case WIP_LIMIT_EXCEEDED        -> "El limite WIP de la columna se excederia.";
             case WIP_LIMIT_BELOW_CURRENT   -> "El limite WIP no puede ser inferior al uso actual.";
             case TASK_CODE_ALREADY_EXISTS  -> "Ya existe una tarea activa con ese codigo.";
+            case TASK_NOT_FOUND            -> "La tarea no existe o no esta disponible.";
             case INVALID_OPERATION         -> "La operacion no es valida para el estado actual.";
             case VALIDATION_ERROR        -> "Los datos introducidos no son validos.";
             case INTERNAL_ERROR          -> "Se ha producido un error inesperado. Intentalo de nuevo.";

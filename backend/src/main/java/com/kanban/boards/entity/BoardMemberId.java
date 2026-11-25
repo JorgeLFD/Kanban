@@ -11,6 +11,20 @@ public class BoardMemberId implements Serializable {
     protected BoardMemberId() { }
     public BoardMemberId(UUID boardId, UUID userId) { this.boardId = boardId; this.userId = userId; }
     public UUID getBoardId() { return boardId; } public UUID getUserId() { return userId; }
-    @Override public boolean equals(Object o) { if (this == o) return true; if (!(o instanceof BoardMemberId x)) return false; return java.util.Objects.equals(boardId, x.boardId) && java.util.Objects.equals(userId, x.userId); }
-    @Override public int hashCode() { return java.util.Objects.hash(boardId, userId); }
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (!(other instanceof BoardMemberId that)) {
+            return false;
+        }
+        return java.util.Objects.equals(boardId, that.boardId)
+                && java.util.Objects.equals(userId, that.userId);
+    }
+
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(boardId, userId);
+    }
 }

@@ -215,7 +215,10 @@ kanban/
 │   ├── extensions.json   # Extensiones recomendadas (versionado)
 │   └── settings.json     # Rutas locales de maquina (NO versionado)
 ├── docs/
+│   ├── PROJECT_STATUS.md     # Estado actual y siguiente trabajo
 │   └── TECHNICAL_BACKLOG.md  # Decisiones tecnicas pendientes
+├── .clinerules/
+│   └── project-continuity.md # Instrucciones de continuidad para Cline
 ├── compose.yaml          # PostgreSQL para desarrollo
 ├── .env.example          # Plantilla de variables de entorno (versionado)
 ├── .env                  # Credenciales locales (NO versionado)
@@ -274,3 +277,7 @@ Este ordenador comparte entorno con el proyecto corporativo DGPE, que usa Java 8
 
 Decisiones pendientes, limitaciones conocidas y mejoras identificadas durante el desarrollo:
 [`docs/TECHNICAL_BACKLOG.md`](docs/TECHNICAL_BACKLOG.md)
+
+## Estado actual del desarrollo
+
+Consulta [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) para conocer el estado actual, la validación registrada, los cambios locales que deben preservarse y el siguiente trabajo recomendado. Las instrucciones permanentes para mantener ese registro están en [`.clinerules/project-continuity.md`](.clinerules/project-continuity.md).

@@ -65,6 +65,7 @@ export class ApiErrorService {
       INVITATION_TOKEN_EXPIRED: 'El enlace de invitacion ha caducado. Solicita uno nuevo al administrador.',
       INVITATION_TOKEN_USED:    'Este enlace de invitacion ya ha sido utilizado.',
       VALIDATION_ERROR:         'Los datos introducidos no son validos.',
+      TASK_NOT_FOUND:           'La tarea no existe o no esta disponible.',
       INTERNAL_ERROR:           'Se ha producido un error inesperado. Intentalo de nuevo.',
     };
     return messages[code] ?? 'Se ha producido un error inesperado. Intentalo de nuevo.';

@@ -1,7 +1,6 @@
 package com.kanban.boards.repository;
 
 import com.kanban.boards.entity.Board;
-import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import java.util.*;
@@ -33,7 +32,4 @@ public interface BoardRepository extends JpaRepository<Board, UUID> {
     @Query(value = "UPDATE board SET updated_at = GREATEST(updated_at, clock_timestamp()) WHERE id = :id RETURNING updated_at", nativeQuery = true)
     Instant touchUpdatedAt(@Param("id") UUID id);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select b from Board b where b.id = :id")
-    Optional<Board> findByIdForUpdate(@Param("id") UUID id);
 }

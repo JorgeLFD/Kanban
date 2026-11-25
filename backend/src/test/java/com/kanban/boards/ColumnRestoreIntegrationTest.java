@@ -59,7 +59,9 @@ class ColumnRestoreIntegrationTest {
         assertThat(restoredColumnTask.getArchivedAt()).isNull();
         assertThat(restoredColumnTask.getArchiveOrigin()).isNull();
         assertThat(restoredColumnTask.getSwimlaneId()).isEqualTo(f.swimlaneId());
-        assertThat(restoredColumnTask.getPosition()).isEqualTo(4);
+        // El grupo destino estaba vacío: la restauración normaliza a 0..n-1.
+        assertThat(restoredColumnTask.getPosition()).isEqualTo(0);
+        assertThat(restoredColumnTask.getArchivedPosition()).isNull();
         assertThat(individual.getArchivedAt()).isNotNull();
         assertThat(individual.getArchiveOrigin()).isEqualTo(ArchiveOrigin.INDIVIDUAL);
         assertThat(individual.getSwimlaneId()).isNull();

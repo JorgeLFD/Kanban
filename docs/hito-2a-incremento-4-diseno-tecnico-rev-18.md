@@ -9,6 +9,13 @@
 **Estado:** APROBADA — REFERENCIA TÉCNICA DEFINITIVA  
 **Fecha de elaboración:** 17/11/2026
 
+> **Sustitución parcial (24/11/2026).** Desde el 24/11/2026 rige [`ADR-001-coordinacion-por-tablero.md`](ADR-001-coordinacion-por-tablero.md) para:
+> - el protocolo de coordinación y locks: §5 (primer párrafo), §7.1, §7.4–7.6 y los pasos de locks de §8–§10;
+> - el versionado de `position`: §7.2, último párrafo;
+> - el código de error de tarea inexistente: §6.6, que pasa a `TASK_NOT_FOUND`.
+>
+> Si hay contradicción, prevalece la ADR-001. El resto de este documento sigue vigente.
+
 > La especificación funcional v0.4 es la autoridad funcional y la Rev. 3.4 es la autoridad técnica. Esta auditoría global de cierre conserva las decisiones aprobadas, resuelve las contradicciones reales de orden de locks y separa con precisión el protocolo normativo del estado aún no implementado. No se ha implementado ninguna funcionalidad como parte de esta revisión.
 
 ---

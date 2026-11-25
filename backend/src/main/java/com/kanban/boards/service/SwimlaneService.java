@@ -8,6 +8,7 @@ import com.kanban.boards.repository.BoardRepository;
 import com.kanban.boards.repository.BoardColumnRepository;
 import com.kanban.boards.repository.SwimlaneRepository;
 import com.kanban.boards.repository.TaskRepository;
+import com.kanban.boards.repository.SwimlaneTaskCountProjection;
 import com.kanban.shared.exception.ErrorCode;
 import com.kanban.shared.exception.KanbanException;
 import jakarta.persistence.EntityManager;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -23,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
@@ -47,35 +50,36 @@ public class SwimlaneService {
     }
 
     public List<SwimlaneResponse> list(UUID boardId, UserDetails principal) {
-        access.lockAndAuthorize(boardId, principal, false);
-        boolean readOnly = principal != null && principal.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        access.authorizeRead(boardId, principal);
+        boolean readOnly = access.isReadOnly(principal);
+        Map<UUID, Long> counts = taskRepository.countBySwimlaneForBoard(boardId).stream()
+                .collect(Collectors.toMap(SwimlaneTaskCountProjection::getSwimlaneId, SwimlaneTaskCountProjection::getTaskCount));
         return swimlaneRepository.findByBoardIdOrderByPosition(boardId).stream()
-                .map(s -> SwimlaneResponse.from(s, readOnly)).toList();
+                .map(s -> SwimlaneResponse.from(s, readOnly, counts.getOrDefault(s.getId(), 0L))).toList();
     }
 
     @Transactional
     public SwimlaneResponse create(UUID boardId, CreateSwimlaneRequest request, UserDetails principal) {
-        Board board = access.lockAndAuthorize(boardId, principal, true);
-        List<Swimlane> lanes = swimlaneRepository.findForUpdate(boardId);
+        Board board = access.lockForWrite(boardId, principal);
+        List<Swimlane> lanes = swimlaneRepository.findForBoard(boardId);
         Swimlane lane = swimlaneRepository.save(new Swimlane(boardId, name(request.name()),
                 lanes.stream().mapToLong(Swimlane::getPosition).max().orElse(-1) + 1));
-        return finish(board, lane);
+        access.finishWrite(board); return SwimlaneResponse.from(lane, false, taskRepository.countBySwimlaneId(lane.getId()));
     }
 
     @Transactional
     public SwimlaneResponse rename(UUID boardId, UUID swimlaneId, UpdateSwimlaneRequest request, UserDetails principal) {
-        Board board = access.lockAndAuthorize(boardId, principal, true);
-        Swimlane lane = swimlaneRepository.findByIdAndBoardIdForUpdate(swimlaneId, boardId).orElseThrow(this::notFound);
+        Board board = access.lockForWrite(boardId, principal);
+        Swimlane lane = swimlaneRepository.findByIdAndBoardId(swimlaneId, boardId).orElseThrow(this::notFound);
         checkVersion(lane.getVersion(), request.expectedVersion());
         lane.setName(name(request.name()));
-        return finish(board, lane);
+        access.finishWrite(board); return SwimlaneResponse.from(lane, false, taskRepository.countBySwimlaneId(lane.getId()));
     }
 
     @Transactional
     public SwimlaneResponse reorder(UUID boardId, UUID swimlaneId, SwimlanePositionRequest request, UserDetails principal) {
-        Board board = access.lockAndAuthorize(boardId, principal, true);
-        List<Swimlane> lanes = swimlaneRepository.findForUpdate(boardId);
+        Board board = access.lockForWrite(boardId, principal);
+        List<Swimlane> lanes = swimlaneRepository.findForBoard(boardId);
         Swimlane target = lanes.stream().filter(s -> s.getId().equals(swimlaneId)).findFirst().orElseThrow(this::notFound);
         checkVersion(target.getVersion(), request.expectedVersion());
         int position = Math.min(request.position(), lanes.size() - 1);
@@ -83,15 +87,17 @@ public class SwimlaneService {
         lanes.add(position, target);
         for (int i = 0; i < lanes.size(); i++) lanes.get(i).setPosition(-1L - i);
         for (int i = 0; i < lanes.size(); i++) lanes.get(i).setPosition(i);
-        return finish(board, target);
+        access.finishWrite(board); return SwimlaneResponse.from(target, false, taskRepository.countBySwimlaneId(target.getId()));
     }
 
     @Transactional
-    public void delete(UUID boardId, UUID swimlaneId, UserDetails principal) {
-        Board board = access.lockAndAuthorize(boardId, principal, true);
-        columnRepository.findAllForUpdate(boardId);
-        Swimlane lane = swimlaneRepository.findByIdAndBoardIdForUpdate(swimlaneId, boardId).orElseThrow(this::notFound);
-        List<Task> allTasks = taskRepository.findByBoardIdForUpdate(boardId);
+    public void delete(UUID boardId, UUID swimlaneId, long expectedTaskCount, UserDetails principal) {
+        if (expectedTaskCount < 0) throw KanbanException.badRequest(ErrorCode.VALIDATION_ERROR);
+        Board board = access.lockForWrite(boardId, principal);
+        Swimlane lane = swimlaneRepository.findByIdAndBoardId(swimlaneId, boardId).orElseThrow(this::notFound);
+        List<Task> allTasks = taskRepository.findByBoardIdOrderByColumnIdAscPositionAscIdAsc(boardId);
+        long laneCount = allTasks.stream().filter(t -> swimlaneId.equals(t.getSwimlaneId())).count();
+        if (laneCount != expectedTaskCount) throw KanbanException.conflict(ErrorCode.RESOURCE_VERSION_CONFLICT);
         Set<UUID> affectedColumns = allTasks.stream()
                 .filter(t -> swimlaneId.equals(t.getSwimlaneId()))
                 .map(Task::getColumnId)
@@ -101,18 +107,18 @@ public class SwimlaneService {
                         && (swimlaneId.equals(t.getSwimlaneId()) || t.getSwimlaneId() == null))
                 .toList();
 
-        // The database uniqueness rule applies to the unassigned space of each
-        // column. Move the whole space to temporary negative positions before
-        // changing the swimlane FK; otherwise two lanes may collide at flush.
         Map<UUID, List<Task>> activeByColumn = new LinkedHashMap<>();
-        affected.stream()
-                .filter(t -> t.getArchivedAt() == null)
-                .sorted(Comparator.comparing(Task::getColumnId).thenComparing(Task::getId))
-                .forEach(t -> activeByColumn.computeIfAbsent(t.getColumnId(), ignored -> new java.util.ArrayList<>()).add(t));
+        affected.stream().filter(t -> t.getArchivedAt() == null)
+                .forEach(t -> activeByColumn.computeIfAbsent(t.getColumnId(), ignored -> new ArrayList<>()).add(t));
         activeByColumn.values().forEach(tasks -> {
-            tasks.sort(Comparator.comparingLong(Task::getPosition)
-                    .thenComparing(t -> t.getSwimlaneId() == null ? "" : t.getSwimlaneId().toString())
-                    .thenComparing(Task::getId));
+            List<Task> prefix = tasks.stream().filter(t -> t.getSwimlaneId() == null)
+                    .sorted(Comparator.comparing(Task::getPosition).thenComparing(Task::getId)).toList();
+            List<Task> suffix = tasks.stream().filter(t -> swimlaneId.equals(t.getSwimlaneId()))
+                    .sorted(Comparator.comparing(Task::getPosition).thenComparing(Task::getId)).toList();
+            List<Task> ordered = new ArrayList<>(prefix);
+            ordered.addAll(suffix);
+            tasks.clear();
+            tasks.addAll(ordered);
             for (int i = 0; i < tasks.size(); i++) tasks.get(i).setPosition(-1L - i);
         });
         entityManager.flush();
@@ -123,18 +129,12 @@ public class SwimlaneService {
         });
         swimlaneRepository.delete(lane);
         entityManager.flush();
-        boardRepository.findByIdForUpdate(boardId).orElseThrow(() -> KanbanException.notFound(ErrorCode.BOARD_NOT_FOUND));
-        Instant updated = boardRepository.touchUpdatedAt(boardId);
-        board.setUpdatedAt(updated);
+        List<Swimlane> remaining = swimlaneRepository.findForBoard(boardId).stream()
+                .sorted(Comparator.comparing(Swimlane::getPosition).thenComparing(Swimlane::getId)).toList();
+        for (int i = 0; i < remaining.size(); i++) remaining.get(i).setPosition(i);
+        access.finishWrite(board);
     }
 
-    private SwimlaneResponse finish(Board board, Swimlane lane) {
-        entityManager.flush();
-        boardRepository.findByIdForUpdate(board.getId()).orElseThrow(() -> KanbanException.notFound(ErrorCode.BOARD_NOT_FOUND));
-        Instant updated = boardRepository.touchUpdatedAt(board.getId());
-        board.setUpdatedAt(updated);
-        return SwimlaneResponse.from(lane, false);
-    }
     private static String name(String value) {
         if (value == null || value.trim().isEmpty()) {
             throw KanbanException.badRequest(ErrorCode.SWIMLANE_NAME_REQUIRED);
