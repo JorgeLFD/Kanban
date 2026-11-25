@@ -125,7 +125,7 @@ class ColumnSwimlaneIntegrationTest {
         BoardColumn columnEntity = columnRepository.findAll().stream().filter(c -> c.getBoardId().equals(board.getId())).findFirst().orElseThrow();
         Task task = taskRepository.saveAndFlush(new Task(board.getId(), columnEntity.getId(), laneId, "LANE-1", "Lane task", 0));
 
-        mockMvc.perform(delete("/api/boards/" + board.getId() + "/swimlanes/" + laneId).with(user(owner)).with(csrf()))
+        mockMvc.perform(delete("/api/boards/" + board.getId() + "/swimlanes/" + laneId).param("expectedTaskCount", "1").with(user(owner)).with(csrf()))
                 .andExpect(status().isNoContent());
         assertThat(taskRepository.findById(task.getId()).orElseThrow().getSwimlaneId()).isNull();
     }
@@ -147,10 +147,10 @@ class ColumnSwimlaneIntegrationTest {
         taskRepository.saveAndFlush(archived);
 
         mockMvc.perform(delete("/api/boards/" + board.getId() + "/swimlanes/" + firstLane)
-                        .with(user(owner)).with(csrf()))
+                        .param("expectedTaskCount", "2").with(user(owner)).with(csrf()))
                 .andExpect(status().isNoContent());
 
-        List<Task> result = taskRepository.findByBoardIdForUpdate(board.getId()).stream()
+        List<Task> result = taskRepository.findByBoardIdOrderByColumnIdAscPositionAscIdAsc(board.getId()).stream()
                 .sorted(java.util.Comparator.comparing(Task::getPosition).thenComparing(Task::getId)).toList();
         assertThat(result.stream().filter(t -> t.getArchivedAt() == null && t.getSwimlaneId() == null)
                 .map(Task::getPosition).toList()).containsExactly(0L, 1L);
@@ -170,10 +170,10 @@ class ColumnSwimlaneIntegrationTest {
     void eliminarSwimlaneVacioNoModificaTareas() throws Exception {
         UUID lane = createSwimlane("Empty");
         mockMvc.perform(delete("/api/boards/" + board.getId() + "/swimlanes/" + lane)
-                        .with(user(owner)).with(csrf()))
+                .param("expectedTaskCount", "0").with(user(owner)).with(csrf()))
                 .andExpect(status().isNoContent());
         assertThat(swimlaneRepository.findById(lane)).isEmpty();
-        assertThat(taskRepository.findByBoardIdForUpdate(board.getId())).isEmpty();
+        assertThat(taskRepository.findByBoardIdOrderByColumnIdAscPositionAscIdAsc(board.getId())).isEmpty();
     }
 
     @Test
@@ -188,7 +188,7 @@ class ColumnSwimlaneIntegrationTest {
         archived.setWipMode(WipMode.STRICT);
         columnRepository.saveAndFlush(archived);
         mockMvc.perform(post(path(columnId) + "/restore").param("expectedVersion", Long.toString(archived.getVersion()))
-                        .with(user(owner)).with(csrf()))
+                        .param("expectedTaskCount", "2").with(user(owner)).with(csrf()))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("WIP_LIMIT_EXCEEDED"));
         assertThat(columnRepository.findById(column.getId()).orElseThrow().getArchivedAt()).isNotNull();
         assertThat(taskRepository.findById(taskRepository.findAll().stream().filter(t -> t.getCode().equals("WIP-S")).findFirst().orElseThrow().getId()).orElseThrow().getArchivedAt()).isNotNull();
@@ -206,7 +206,7 @@ class ColumnSwimlaneIntegrationTest {
         archived.setWipMode(WipMode.FLEXIBLE);
         columnRepository.saveAndFlush(archived);
         mockMvc.perform(post(path(columnId) + "/restore").param("expectedVersion", Long.toString(archived.getVersion()))
-                        .with(user(owner)).with(csrf()))
+                        .param("expectedTaskCount", "0").with(user(owner)).with(csrf()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.warning").value("WIP_LIMIT_EXCEEDED"));
         assertThat(columnRepository.findById(column.getId()).orElseThrow().getArchivedAt()).isNull();
         assertThat(taskRepository.findAll().stream().filter(t -> t.getCode().equals("WIP-F")).findFirst().orElseThrow().getArchivedAt()).isNull();
@@ -250,7 +250,7 @@ class ColumnSwimlaneIntegrationTest {
         String column = createColumn("Only");
         BoardColumn entity = columnRepository.findAll().stream().filter(c -> c.getBoardId().equals(board.getId())).findFirst().orElseThrow();
         Task task = taskRepository.saveAndFlush(new Task(board.getId(), entity.getId(), null, "DEL-1", "Delete", 0));
-        mockMvc.perform(delete(path(column)).with(user(owner)).with(csrf())).andExpect(status().isNoContent());
+        mockMvc.perform(delete(path(column)).param("expectedTaskCount", "1").with(user(owner)).with(csrf())).andExpect(status().isNoContent());
         assertThat(taskRepository.findById(task.getId())).isEmpty();
         assertThat(columnRepository.findById(entity.getId())).isEmpty();
     }

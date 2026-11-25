@@ -50,7 +50,8 @@ public class ColumnController {
     @DeleteMapping("/{columnId}")
     @PreAuthorize("hasRole('USER')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable UUID boardId, @PathVariable UUID columnId, @AuthenticationPrincipal UserDetails principal) {
-        service.delete(boardId, columnId, principal);
+    public void delete(@PathVariable UUID boardId, @PathVariable UUID columnId, @RequestParam long expectedTaskCount,
+                       @AuthenticationPrincipal UserDetails principal) {
+        service.delete(boardId, columnId, expectedTaskCount, principal);
     }
 }

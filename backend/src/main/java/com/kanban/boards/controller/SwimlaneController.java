@@ -36,7 +36,8 @@ public class SwimlaneController {
     @DeleteMapping("/{swimlaneId}")
     @PreAuthorize("hasRole('USER')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable UUID boardId, @PathVariable UUID swimlaneId, @AuthenticationPrincipal UserDetails principal) {
-        service.delete(boardId, swimlaneId, principal);
+    public void delete(@PathVariable UUID boardId, @PathVariable UUID swimlaneId, @RequestParam long expectedTaskCount,
+                       @AuthenticationPrincipal UserDetails principal) {
+        service.delete(boardId, swimlaneId, expectedTaskCount, principal);
     }
 }

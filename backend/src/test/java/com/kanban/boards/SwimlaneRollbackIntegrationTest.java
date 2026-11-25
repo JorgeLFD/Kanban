@@ -55,7 +55,7 @@ class SwimlaneRollbackIntegrationTest {
             jdbc.update("INSERT INTO swimlane(id, board_id, name, position) VALUES (?, ?, ?, 0)", laneId, boardId, "Lane");
             jdbc.update("INSERT INTO task(id, board_id, column_id, swimlane_id, code, title, position) VALUES (?, ?, ?, ?, ?, ?, ?)",
                     activeId, boardId, columnId, laneId, "RB-A", "Active", 3);
-            jdbc.update("INSERT INTO task(id, board_id, column_id, swimlane_id, code, title, position, archived_at, archive_origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'INDIVIDUAL')",
+            jdbc.update("INSERT INTO task(id, board_id, column_id, swimlane_id, code, title, archived_position, archived_at, archive_origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'INDIVIDUAL')",
                     archivedId, boardId, columnId, laneId, "RB-X", "Archived", 7, java.sql.Timestamp.from(Instant.now()));
             return new Object[]{username, boardId, laneId, activeId, archivedId};
         });
@@ -65,7 +65,7 @@ class SwimlaneRollbackIntegrationTest {
         java.util.UUID activeId = (java.util.UUID) fixture[3];
         java.util.UUID archivedId = (java.util.UUID) fixture[4];
         assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
-            service.delete(boardId, laneId, User.withUsername(ownerUsername).roles("USER").password("x").build());
+        service.delete(boardId, laneId, 2, User.withUsername(ownerUsername).roles("USER").password("x").build());
             throw new DeliberateRollback();
         })).isInstanceOf(DeliberateRollback.class);
 
@@ -76,10 +76,12 @@ class SwimlaneRollbackIntegrationTest {
         assertThat(restoredActive.getSwimlaneId()).isEqualTo(laneId);
         assertThat(restoredActive.getPosition()).isEqualTo(3);
         assertThat(restoredArchived.getSwimlaneId()).isEqualTo(laneId);
-        assertThat(restoredArchived.getPosition()).isEqualTo(7);
+        assertThat(restoredArchived.getPosition()).isNull();
+        assertThat(restoredArchived.getArchivedPosition()).isEqualTo(7);
         assertThat(restoredArchived.getArchivedAt()).isNotNull();
         assertThat(restoredArchived.getArchiveOrigin()).isEqualTo(ArchiveOrigin.INDIVIDUAL);
-        assertThat(tasks.findAll().stream().noneMatch(t -> t.getPosition() < 0)).isTrue();
+        assertThat(tasks.findAll().stream().filter(t -> boardId.equals(t.getBoardId()))
+                .noneMatch(t -> t.getPosition() != null && t.getPosition() < 0)).isTrue();
     }
 
     static class DeliberateRollback extends RuntimeException { }

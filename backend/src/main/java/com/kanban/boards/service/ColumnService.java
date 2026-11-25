@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
@@ -33,38 +34,44 @@ public class ColumnService {
     }
 
     public List<ColumnResponse> list(UUID boardId, UserDetails principal, boolean archived) {
-        access.lockAndAuthorize(boardId, principal, false);
+        access.authorizeRead(boardId, principal);
         List<BoardColumn> columns = archived
                 ? columnRepository.findByBoardIdAndArchivedAtIsNotNullOrderByPosition(boardId)
                 : columnRepository.findByBoardIdAndArchivedAtIsNullOrderByPosition(boardId);
-        boolean readOnly = isReadOnly(principal);
-        return columns.stream().map(c -> response(c, readOnly, null)).toList();
+        boolean readOnly = access.isReadOnly(principal);
+        Map<UUID, ColumnTaskCountProjection> counts = taskRepository.countByColumnForBoard(boardId).stream()
+                .collect(Collectors.toMap(ColumnTaskCountProjection::getColumnId, c -> c));
+        return columns.stream().map(c -> {
+            ColumnTaskCountProjection count = counts.get(c.getId());
+            return ColumnResponse.from(c, count == null ? 0 : count.getActiveCount(), readOnly, null,
+                    count == null ? 0 : count.getTotalCount());
+        }).toList();
     }
 
     @Transactional
     public ColumnResponse create(UUID boardId, CreateColumnRequest request, UserDetails principal) {
-        Board board = access.lockAndAuthorize(boardId, principal, true);
+        Board board = access.lockForWrite(boardId, principal);
         String name = name(request.name());
-        List<BoardColumn> locked = columnRepository.findActiveForUpdate(boardId);
+        List<BoardColumn> locked = columnRepository.findByBoardIdAndArchivedAtIsNullOrderByPositionAscIdAsc(boardId);
         BoardColumn column = columnRepository.save(new BoardColumn(boardId, name,
                 locked.stream().mapToLong(BoardColumn::getPosition).max().orElse(-1) + 1));
-        return finish(board, column, null);
+        access.finishWrite(board); return response(column, false, null);
     }
 
     @Transactional
     public ColumnResponse rename(UUID boardId, UUID columnId, UpdateColumnRequest request, UserDetails principal) {
-        Board board = access.lockAndAuthorize(boardId, principal, true);
-        BoardColumn column = columnRepository.findByIdAndBoardIdForUpdate(columnId, boardId).orElseThrow(this::columnNotFound);
+        Board board = access.lockForWrite(boardId, principal);
+        BoardColumn column = columnRepository.findByIdAndBoardId(columnId, boardId).orElseThrow(this::columnNotFound);
         checkVersion(column.getVersion(), request.expectedVersion());
         if (column.getArchivedAt() != null) throw KanbanException.conflict(ErrorCode.COLUMN_ARCHIVED);
         column.setName(name(request.name()));
-        return finish(board, column, null);
+        access.finishWrite(board); return response(column, false, null);
     }
 
     @Transactional
     public ColumnResponse reorder(UUID boardId, UUID columnId, ColumnPositionRequest request, UserDetails principal) {
-        Board board = access.lockAndAuthorize(boardId, principal, true);
-        List<BoardColumn> columns = columnRepository.findActiveForUpdate(boardId);
+        Board board = access.lockForWrite(boardId, principal);
+        List<BoardColumn> columns = columnRepository.findByBoardIdAndArchivedAtIsNullOrderByPositionAscIdAsc(boardId);
         BoardColumn target = columns.stream().filter(c -> c.getId().equals(columnId)).findFirst().orElseThrow(this::columnNotFound);
         checkVersion(target.getVersion(), request.expectedVersion());
         int position = Math.min(request.position(), columns.size() - 1);
@@ -72,13 +79,13 @@ public class ColumnService {
         columns.add(position, target);
         for (int i = 0; i < columns.size(); i++) columns.get(i).setPosition(-1L - i);
         for (int i = 0; i < columns.size(); i++) columns.get(i).setPosition(i);
-        return finish(board, target, null);
+        access.finishWrite(board); return response(target, false, null);
     }
 
     @Transactional
     public ColumnResponse configureWip(UUID boardId, UUID columnId, ColumnWipRequest request, UserDetails principal) {
-        Board board = access.lockAndAuthorize(boardId, principal, true);
-        BoardColumn column = columnRepository.findByIdAndBoardIdForUpdate(columnId, boardId).orElseThrow(this::columnNotFound);
+        Board board = access.lockForWrite(boardId, principal);
+        BoardColumn column = columnRepository.findByIdAndBoardId(columnId, boardId).orElseThrow(this::columnNotFound);
         checkVersion(column.getVersion(), request.expectedVersion());
         if (column.getArchivedAt() != null) throw KanbanException.conflict(ErrorCode.COLUMN_ARCHIVED);
         long current = taskRepository.countByColumnIdAndArchivedAtIsNull(columnId);
@@ -86,74 +93,91 @@ public class ColumnService {
         column.setWipLimit(request.limit());
         column.setWipMode(request.mode());
         String warning = warning(column.getWipLimit(), current);
-        return finish(board, column, warning);
+        access.finishWrite(board); return response(column, false, warning);
     }
 
     @Transactional
     public ColumnResponse archive(UUID boardId, UUID columnId, long expectedVersion, UserDetails principal) {
-        Board board = access.lockAndAuthorize(boardId, principal, true);
-        BoardColumn column = columnRepository.findByIdAndBoardIdForUpdate(columnId, boardId).orElseThrow(this::columnNotFound);
+        Board board = access.lockForWrite(boardId, principal);
+        BoardColumn column = columnRepository.findByIdAndBoardId(columnId, boardId).orElseThrow(this::columnNotFound);
         checkVersion(column.getVersion(), expectedVersion);
         if (column.getArchivedAt() != null) throw KanbanException.conflict(ErrorCode.COLUMN_ALREADY_ARCHIVED);
-        List<Task> tasks = taskRepository.findByColumnIdForUpdate(columnId);
+        List<Task> tasks = taskRepository.findByColumnIdOrderByPositionAscIdAsc(columnId);
         Instant now = Instant.now();
-        column.setArchivedAt(now);
         tasks.stream().filter(t -> t.getArchivedAt() == null).forEach(t -> {
+            t.setArchivedPosition(t.getPosition());
             t.setArchivedAt(now);
             t.setArchiveOrigin(ArchiveOrigin.COLUMN);
+            t.setPosition(null);
         });
-        return finish(board, column, null);
+        column.setArchivedAt(now);
+        List<BoardColumn> active = columnRepository.findByBoardIdAndArchivedAtIsNullOrderByPositionAscIdAsc(boardId);
+        active.removeIf(c -> c.getId().equals(columnId));
+        for (int i = 0; i < active.size(); i++) active.get(i).setPosition(i);
+        access.finishWrite(board); return response(column, false, null);
     }
 
     @Transactional
     public ColumnResponse restore(UUID boardId, UUID columnId, long expectedVersion, UserDetails principal) {
-        Board board = access.lockAndAuthorize(boardId, principal, true);
-        BoardColumn column = columnRepository.findByIdAndBoardIdForUpdate(columnId, boardId).orElseThrow(this::columnNotFound);
+        Board board = access.lockForWrite(boardId, principal);
+        BoardColumn column = columnRepository.findByIdAndBoardId(columnId, boardId).orElseThrow(this::columnNotFound);
         checkVersion(column.getVersion(), expectedVersion);
         if (column.getArchivedAt() == null) throw KanbanException.conflict(ErrorCode.COLUMN_ALREADY_ACTIVE);
-        List<Task> tasks = taskRepository.findByColumnIdForUpdate(columnId);
+        List<Task> tasks = taskRepository.findForColumnRestoreForUpdate(boardId, columnId);
         List<Task> toRestore = tasks.stream().filter(t -> t.getArchiveOrigin() == ArchiveOrigin.COLUMN).toList();
         Set<String> activeCodes = new HashSet<>();
-        taskRepository.findActiveByBoardIdForUpdate(boardId).forEach(t -> activeCodes.add(normalizeCode(t.getCode())));
+        tasks.stream()
+                .filter(t -> t.getArchivedAt() == null)
+                .forEach(t -> activeCodes.add(normalizeCode(t.getCode())));
         List<String> conflicts = toRestore.stream().map(t -> normalizeCode(t.getCode()))
                 .filter(activeCodes::contains).distinct().toList();
         if (!conflicts.isEmpty()) throw KanbanException.conflict(ErrorCode.TASK_CODE_ALREADY_EXISTS, conflicts);
-        long current = taskRepository.countByColumnIdAndArchivedAtIsNull(columnId);
+        long current = tasks.stream()
+                .filter(t -> t.getArchivedAt() == null && columnId.equals(t.getColumnId()))
+                .count();
         long restored = toRestore.size();
         if (column.getWipMode() == WipMode.STRICT && column.getWipLimit() != null
                 && current + restored > column.getWipLimit()) {
             throw KanbanException.conflict(ErrorCode.WIP_LIMIT_EXCEEDED);
         }
+        List<BoardColumn> activeColumns = columnRepository.findByBoardIdAndArchivedAtIsNullOrderByPositionAscIdAsc(boardId);
+        activeColumns.removeIf(c -> c.getId().equals(columnId));
         column.setArchivedAt(null);
-        toRestore.forEach(t -> { t.setArchivedAt(null); t.setArchiveOrigin(null); });
+        List<BoardColumn> orderedColumns = new ArrayList<>(); orderedColumns.add(column); orderedColumns.addAll(activeColumns);
+        for (int i = 0; i < orderedColumns.size(); i++) orderedColumns.get(i).setPosition(i);
+        Map<UUID, List<Task>> byLane = new HashMap<>();
+        toRestore.forEach(t -> byLane.computeIfAbsent(t.getSwimlaneId(), ignored -> new ArrayList<>()).add(t));
+        byLane.values().forEach(group -> {
+            group.sort(Comparator.comparing((Task t) -> t.getArchivedPosition() != null ? t.getArchivedPosition() : t.getPosition())
+                    .thenComparing(Task::getId));
+            for (int i = 0; i < group.size(); i++) {
+                Task t = group.get(i); t.setPosition((long) i); t.setArchivedAt(null); t.setArchiveOrigin(null); t.setArchivedPosition(null);
+            }
+        });
         String warning = warning(column.getWipLimit(), current + restored);
-        return finish(board, column, warning);
+        access.finishWrite(board); return response(column, false, warning);
     }
 
     @Transactional
-    public void delete(UUID boardId, UUID columnId, UserDetails principal) {
-        Board board = access.lockAndAuthorize(boardId, principal, true);
-        BoardColumn column = columnRepository.findByIdAndBoardIdForUpdate(columnId, boardId).orElseThrow(this::columnNotFound);
-        List<Task> tasks = taskRepository.findByColumnIdForUpdate(columnId);
+    public void delete(UUID boardId, UUID columnId, long expectedTaskCount, UserDetails principal) {
+        if (expectedTaskCount < 0) throw KanbanException.badRequest(ErrorCode.VALIDATION_ERROR);
+        Board board = access.lockForWrite(boardId, principal);
+        BoardColumn column = columnRepository.findByIdAndBoardId(columnId, boardId).orElseThrow(this::columnNotFound);
+        List<Task> tasks = taskRepository.findByColumnIdOrderByPositionAscIdAsc(columnId);
+        if (tasks.size() != expectedTaskCount) throw KanbanException.conflict(ErrorCode.RESOURCE_VERSION_CONFLICT);
         taskRepository.deleteAll(tasks);
         columnRepository.delete(column);
-        finish(board, null, null);
-    }
-
-    private ColumnResponse finish(Board board, BoardColumn column, String warning) {
         entityManager.flush();
-        boardRepository.findByIdForUpdate(board.getId()).orElseThrow(() -> KanbanException.notFound(ErrorCode.BOARD_NOT_FOUND));
-        Instant updated = boardRepository.touchUpdatedAt(board.getId());
-        board.setUpdatedAt(updated);
-        return column == null ? null : response(column, false, warning);
+        if (column.getArchivedAt() == null) {
+            List<BoardColumn> active = columnRepository.findByBoardIdAndArchivedAtIsNullOrderByPositionAscIdAsc(boardId);
+            for (int i = 0; i < active.size(); i++) active.get(i).setPosition(i);
+        }
+        access.finishWrite(board);
     }
 
     private ColumnResponse response(BoardColumn c, boolean readOnly, String warning) {
-        return ColumnResponse.from(c, taskRepository.countByColumnIdAndArchivedAtIsNull(c.getId()), readOnly, warning);
-    }
-    private boolean isReadOnly(UserDetails p) {
-        return p != null && p.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        return ColumnResponse.from(c, taskRepository.countByColumnIdAndArchivedAtIsNull(c.getId()), readOnly, warning,
+                taskRepository.countByColumnId(c.getId()));
     }
 
     private static String name(String value) {
