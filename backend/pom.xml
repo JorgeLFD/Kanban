@@ -88,6 +88,14 @@
             <scope>test</scope>
         </dependency>
 
+        <!-- PostgreSQL efimero para las pruebas de integracion (UC-02).
+             La version la gestiona el BOM de Spring Boot. Requiere Docker. -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+
         <!-- Utilidades de test especificas de Spring Security (MockMvc + Security) -->
         <dependency>
             <groupId>org.springframework.security</groupId>

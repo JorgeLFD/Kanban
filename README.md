@@ -164,20 +164,20 @@ Ver [frontend/README.md](frontend/README.md) para documentacion especifica del f
 ## Ejecutar los tests del backend
 
 ```powershell
-# Requiere PostgreSQL corriendo (docker compose up -d)
-# Desde PowerShell externo: activa Java 25 y define las variables de conexion:
+# Requiere Docker en marcha. No hace falta docker compose ni variables de conexion.
 . .\dev-env.ps1
-$env:DB_HOST='localhost'; $env:DB_PORT='5432'; $env:DB_NAME='kanban'
-$env:DB_USER='kanban'; $env:DB_PASSWORD='tu_contrasena_local'
 cd backend
 .\mvnw.cmd clean test
 ```
 
-> **Nota:** `dev-env.ps1` activa Java 25 pero no carga las variables de conexion a la base
-> de datos. Estas deben definirse manualmente en la sesion o mediante la terminal integrada
-> de VS Code (que tiene `JAVA_HOME` preconfigurado pero tampoco carga `.env` automaticamente).
-> Docker Compose si lee `.env` para levantar PostgreSQL, pero ese archivo no lo hereda
-> el proceso Java ejecutado con Maven.
+> **Nota:** las pruebas arrancan su propio PostgreSQL 16 efimero con Testcontainers
+> (puerto aleatorio, sin volumenes) y lo eliminan al terminar. Una guarda
+> (`TestDatabaseGuard`) impide que un test se conecte a cualquier otra base, incluidas
+> la de desarrollo y `kanban_test`. Usan la configuracion principal de
+> `src/main/resources/application.yml`. Ver [ADR-003](docs/ADR-003-testcontainers-y-ci.md).
+>
+> El workflow de GitHub Actions (`.github/workflows/ci.yml`) ejecuta las pruebas del backend
+> y del frontend en cada PR y en cada push a `master`.
 
 ---
 

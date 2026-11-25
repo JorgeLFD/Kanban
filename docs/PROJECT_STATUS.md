@@ -7,18 +7,18 @@
 - **Proyecto:** Kanban, aplicación web de gestión de tableros para equipos de 5–15 usuarios.
 - **Objetivo actual:** completar el Hito 2a, Incremento 4: ciclo de vida de tareas, WIP, archivado/restauración, concurrencia y sincronización en tiempo real.
 - **Hito e incremento:** Hito 2a — Incremento 4, diseño técnico Rev18.
-- **Estado general:** **EN DESARROLLO — UC-01 IMPLEMENTADA Y PROBADA (123/123 backend, 27/27 frontend), CONSOLIDADA EN LOCAL, NO PUBLICADA**. El incremento 4 sigue abierto.
-- **Último commit local conocido:** `029911f0c17c022ad7ed761a7aae90c65e33e35f` — `docs: record November 2026 regression validation`.
+- **Estado general:** **EN DESARROLLO — UC-01 PUBLICADA EN `master`; UC-02 IMPLEMENTADA Y PROBADA EN LOCAL, SIN COMMIT** (125/125 backend con Testcontainers, 27/27 frontend). El incremento 4 sigue abierto.
+- **Último commit publicado:** `b6b6a04` en `master` (fusión del PR #1, UC-01).
 - **Última actualización del registro:** 25/11/2026.
 - **Modelo de trabajo:** [`ADR-002`](ADR-002-modelo-de-trabajo.md), vigente desde el 25/11/2026. Claude implementa el núcleo y sus pruebas, Cline hace las tareas mecánicas con prompts cortos, y se trabaja una unidad por sesión.
 
 ## Siguiente sesión — empezar aquí
 
-**Estado:** UC-01 terminada y probada el 25/11/2026 (ver «UC-01 — cierre» en §B). Commit autorizado por el PO y hecho en `fix/uc-01-coordinacion-tablero` (`fix: board-level write coordination and UC-01 corrective unit`). No publicado: el push y la fusión en `master` necesitan autorización.
+**Estado:** UC-02 implementada y probada en local el 25/11/2026 en la rama `feat/uc-02-testcontainers-ci` (ver «UC-02» en §B). Sin commit.
 
-1. Pendiente de decisión del PO: push de la rama y fusión en `master`. `.clinerules/` sigue fuera del commit, sin versionar.
-2. Siguiente unidad: **UC-02** (Testcontainers + CI; resuelve también H16 y H17). Después, el corte vertical (ADR-001 D5).
-3. Leer este archivo, `ADR-001` y `ADR-002`. No hace falta releer la auditoría ni los prompts de `docs/cline/`.
+1. Pendiente del PO: aprobar la [`ADR-003`](ADR-003-testcontainers-y-ci.md) y autorizar commit, push y PR. El primer run del workflow en GitHub es la validación de UC-02.
+2. Siguiente unidad: el **corte vertical** (ADR-001 D5): crear/editar/mover/archivar tareas + pantalla de tablero. Sus flujos críticos, con pruebas HTTP sin `@Transactional` (resto de H6).
+3. Leer este archivo, `ADR-001`, `ADR-002` y `ADR-003`. No hace falta releer la auditoría ni los prompts de `docs/cline/`.
 
 ## B. Situación actual
 
@@ -82,7 +82,16 @@
   - **Pruebas UC1-01 a UC1-13 completas:** `BoardCoordinationIntegrationTest` (UC1-01–03, nueva), `BoardDeletionIntegrationTest` (UC1-04–06, ampliada con S0/S1, `position = null`, `archivedPosition` y borrado de columna con recuento correcto), `ColumnLifecycleIntegrationTest` (UC1-07–09, nueva), `BoardErrorContractIntegrationTest` (UC1-11 con tablero real del mismo usuario; UC1-12 con tablero archivado).
   - **Pruebas antiguas ajustadas al contrato vigente:** `TaskServiceTest` (`TASK_NOT_FOUND`, D3), `ColumnRestoreIntegrationTest` (posición normalizada a 0 al restaurar en grupo vacío), `SwimlaneRollbackIntegrationTest` (archivada con `position = null` y `archived_position`, como exige V9).
   - **Ejecución:** contenedor temporal `kanban-uc01-pg` (127.0.0.1:55432), 9 migraciones aplicadas allí. `mvnw -o test`: **123 tests, 0 fallos, BUILD SUCCESS**. Segunda ejecución de `BoardCoordinationIntegrationTest`: 3/3. UC1-03: el `lock_timeout` expiró a los 5123 ms. Vitest: **27/27 en 5 suites**. Bloque B ejecutado y verificado: sin recursos `kanban.uc01`; `kanban-postgres` y `kanban-sonarqube` intactos.
-  - **Estado:** implementado, probado y consolidado en commit local. No publicado.
+  - **Estado:** implementado, probado y publicado en `master` (PR #1).
+
+- **UC-02 — Testcontainers + CI (25/11/2026, Claude):** [`ADR-003`](ADR-003-testcontainers-y-ci.md), propuesta.
+  - **Testcontainers 2.0.5** (BOM de Spring Boot): `PostgresTestContainer` arranca un `postgres:16` efímero por JVM (puerto aleatorio, sin volúmenes; Ryuk lo elimina al terminar).
+  - **H17 corregido:** `TestDatabaseGuardContextCustomizerFactory` inyecta la URL del contenedor y `TestDatabaseGuard` exige la URL JDBC completa, no solo el nombre de la base. `kanban_test` y la base de desarrollo quedan rechazadas.
+  - **H16 corregido:** eliminados `src/test/resources/application.yml` y `application-diag-auth.yml`. `TestConfigurationIntegrationTest` comprueba `open-in-view=false`, `ddl-auto=validate` y `SHOW lock_timeout = 5s`.
+  - **H7 corregido:** `.github/workflows/ci.yml` (backend con `./mvnw test` en Java 25; frontend con `npm ci` y `npm test -- --no-watch` en Node 24). `backend/mvnw` marcado como ejecutable en git.
+  - **H19 corregido:** el README ya no pide variables de conexión para las pruebas.
+  - **Ejecución local:** `mvnw -o test`: **125 tests, 0 fallos, BUILD SUCCESS**, sin variables `DB_*`, `SPRING_*` ni `ADMIN_*`. La guarda rechazó los dos contextos de prueba que apuntaban a `kanban_test` y `kanban`. Vitest: 27/27. Tras la ejecución no quedó ningún contenedor de Testcontainers; `kanban-postgres` y `kanban-sonarqube` intactos.
+  - **No verificado:** el workflow en GitHub Actions (no se ha ejecutado nunca).
 
 ### En curso
 
@@ -147,6 +156,10 @@ Para deuda técnica que no sea necesaria para cerrar este incremento, consultar 
 
 ### Última ejecución registrada
 
+- **UC-02 (25/11/2026), local, rama `feat/uc-02-testcontainers-ci` sin commit:** backend 125/125 con Testcontainers (`postgres:16`), frontend 27/27. Java 25, Node 24.22.1. La CI todavía no se ha ejecutado.
+
+### Ejecución de regresión de noviembre
+
 - **Informe:** [`regression-validation-november-2026.md`](regression-validation-november-2026.md).
 - **Fecha:** 21/11/2026.
 - **Estado probado:** `c909c3128fc3cf93db9fed39f6be987bbd909aec`, con los cambios locales indicados en el informe.
@@ -168,13 +181,9 @@ No se debe marcar una capacidad como validada solo porque exista código o una p
 
 ## G. Estado Git
 
-- **Rama:** `fix/uc-01-coordinacion-tablero`, sin commit. Contiene el commit de UC-01 (25/11/2026), no publicado.
-- **Rama de trabajo UC-01:** `fix/uc-01-coordinacion-tablero`, creada desde `029911f` el 24/11/2026. Sin commits. Los cambios locales anteriores se conservan sin commit.
-- **Último commit publicado en `origin/master`:** `029911f0c17c022ad7ed761a7aae90c65e33e35f` — `docs: record November 2026 regression validation`.
-- **Fecha de la última comprobación de publicación:** 21/11/2026. La consulta de solo lectura confirma que `origin/master` y `HEAD` local apuntan al mismo commit (`0` commits de diferencia en ambos sentidos).
-- **HEAD local actual:** `029911f0c17c022ad7ed761a7aae90c65e33f`.
-- **Diferencias locales pendientes:** existen cambios locales fuera del commit publicado: `README.md`, los dos cambios que deben preservarse y los archivos de continuidad no consolidados. No se afirma que estos cambios estén publicados.
-- **Cambios locales que deben preservarse:**
-  - `backend/src/main/java/com/kanban/boards/entity/BoardMemberId.java`
-  - `backend/src/test/resources/application-diag-auth.yml`
+- **Rama actual:** `feat/uc-02-testcontainers-ci`, creada desde `b6b6a04`. Cambios de UC-02 sin commit.
+- **Último commit publicado en `origin/master`:** `b6b6a04` — `Merge pull request #1 from JorgeLFD/fix/uc-01-coordinacion-tablero`, que incorpora `1a1af78` (`fix: board-level write coordination and UC-01 corrective unit`). Fusionado por el PO el 25/11/2026.
+- **Rama `fix/uc-01-coordinacion-tablero`:** fusionada; se puede borrar.
+- **Cambios locales sin versionar:** `.clinerules/`, que se ha dejado fuera de los commits a propósito.
+- **Autoría:** los commits y PR no llevan atribución a herramientas de IA.
 - No se incluyen secretos ni credenciales.

@@ -1,7 +1,0 @@
-# Configuracion temporal para el diagnostico aislado de autenticacion.
-# Debe activarse junto con el perfil test: test,diag-auth.
-spring:
-  datasource:
-    url: jdbc:postgresql://localhost:5432/kanban_auth_diag
-  flyway:
-    url: jdbc:postgresql://localhost:5432/kanban_auth_diag

@@ -211,6 +211,6 @@ Esta revisión de producción no modifica la justificación de `S3330` ni debe c
 
 La cobertura debe servir para conocer mejor qué código está probado y detectar carencias relevantes. No se debe perseguir artificialmente el 80 % ni añadir pruebas sin valor solo para satisfacer la condición.
 
-**Advertencia de ejecución:** Las pruebas de integración del backend utilizan la base persistente `kanban_test` y pueden modificar sus datos. No ejecutar `mvn clean verify` ni pruebas de integración para realizar esta tarea documental. La futura incorporación de JaCoCo debe planificarse teniendo en cuenta estos efectos sobre la base de datos.
+**Nota (UC-02, 25/11/2026):** las pruebas de integración ya no usan la base persistente `kanban_test`: arrancan un PostgreSQL efímero con Testcontainers ([ADR-003](ADR-003-testcontainers-y-ci.md)). JaCoCo puede añadirse sin riesgo para ninguna base de datos.
 
 **Revisar la tarea si:** Cambian el flujo de análisis SonarQube, la estrategia de ejecución de pruebas o el aislamiento/persistencia de la base de datos de integración.
