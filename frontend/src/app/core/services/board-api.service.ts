@@ -105,12 +105,39 @@ export class BoardApiService {
     return this.http.post<ColumnResponse>(`${this.base}/${boardId}/columns`, { name });
   }
 
+  updateColumn(boardId: string, column: ColumnResponse, name: string): Observable<ColumnResponse> {
+    return this.http.put<ColumnResponse>(`${this.base}/${boardId}/columns/${column.id}`, {
+      name,
+      expectedVersion: column.version
+    });
+  }
+
+  configureColumnWip(boardId: string, column: ColumnResponse, limit: number | null, mode: WipMode): Observable<ColumnResponse> {
+    return this.http.put<ColumnResponse>(`${this.base}/${boardId}/columns/${column.id}/wip`, {
+      limit,
+      mode,
+      expectedVersion: column.version
+    });
+  }
+
+  archiveColumn(boardId: string, column: ColumnResponse): Observable<ColumnResponse> {
+    return this.http.post<ColumnResponse>(`${this.base}/${boardId}/columns/${column.id}/archive`, null,
+      { params: { expectedVersion: String(column.version) } });
+  }
+
   listSwimlanes(boardId: string): Observable<SwimlaneResponse[]> {
     return this.http.get<SwimlaneResponse[]>(`${this.base}/${boardId}/swimlanes`);
   }
 
   createSwimlane(boardId: string, name: string): Observable<SwimlaneResponse> {
     return this.http.post<SwimlaneResponse>(`${this.base}/${boardId}/swimlanes`, { name });
+  }
+
+  updateSwimlane(boardId: string, swimlane: SwimlaneResponse, name: string): Observable<SwimlaneResponse> {
+    return this.http.put<SwimlaneResponse>(`${this.base}/${boardId}/swimlanes/${swimlane.id}`, {
+      name,
+      expectedVersion: swimlane.version
+    });
   }
 
   listTasks(boardId: string): Observable<TaskResponse[]> {

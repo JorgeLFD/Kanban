@@ -47,6 +47,8 @@
               {{ wipLabel(column) }}
             </span>
             @if (canEdit()) {
+              <button class="btn-icon" type="button" (click)="openColumnSettings(column)"
+                      [attr.aria-label]="'Ajustes de ' + column.name" title="Ajustes de columna">⋯</button>
               <button class="btn-icon" type="button" (click)="openCreate(column.id)"
                       [attr.aria-label]="'Nueva tarea en ' + column.name" title="Nueva tarea">+</button>
             }
@@ -55,7 +57,13 @@
 
         @for (row of rows(); track row.id) {
           @if (row.name) {
-            <div class="row-title" [style.grid-column]="'1 / -1'">{{ row.name }}</div>
+            <div class="row-title" [style.grid-column]="'1 / -1'">
+              <span>{{ row.name }}</span>
+              @if (canEdit() && row.id !== null) {
+                <button class="btn-icon" type="button" (click)="openSwimlaneSettings(swimlanes().find(lane => lane.id === row.id)!)"
+                        [attr.aria-label]="'Ajustes de ' + row.name" title="Ajustes de swimlane">⋯</button>
+              }
+            </div>
           }
           @for (column of sortedColumns(); track column.id) {
             <div class="cell">
@@ -127,6 +135,48 @@
           </button>
         </div>
       </form>
+    </div>
+  }
+
+  @if (boardElementForm(); as current) {
+    <div class="dialog-backdrop" (click)="closeBoardElementForm()"></div>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="board-element-form-title">
+      <h2 id="board-element-form-title">{{ current.mode === 'column' ? 'Ajustar columna' : 'Renombrar swimlane' }}</h2>
+      @if (current.mode === 'column') {
+        <form [formGroup]="columnSettingsForm" (ngSubmit)="submitColumnSettings()">
+          <div class="form-group">
+            <label for="column-name">Nombre</label>
+            <input id="column-name" formControlName="name" maxlength="255" autocomplete="off" />
+          </div>
+          <div class="form-group">
+            <label for="column-wip-limit">Limite WIP</label>
+            <input id="column-wip-limit" type="number" min="0" step="1" formControlName="wipLimit" placeholder="Sin limite" />
+          </div>
+          <div class="form-group">
+            <label for="column-wip-mode">Modo</label>
+            <select id="column-wip-mode" formControlName="wipMode">
+              <option value="FLEXIBLE">Flexible</option>
+              <option value="STRICT">Estricto</option>
+            </select>
+          </div>
+          <div class="dialog-actions">
+            <button class="btn archive-dialog" type="button" (click)="archiveColumn()" [disabled]="busy()">Archivar columna</button>
+            <button class="btn" type="button" (click)="closeBoardElementForm()">Cancelar</button>
+            <button class="btn btn-primary" type="submit" [disabled]="busy()">Guardar</button>
+          </div>
+        </form>
+      } @else {
+        <form [formGroup]="swimlaneSettingsForm" (ngSubmit)="submitSwimlaneSettings()">
+          <div class="form-group">
+            <label for="swimlane-name">Nombre</label>
+            <input id="swimlane-name" formControlName="name" maxlength="255" autocomplete="off" />
+          </div>
+          <div class="dialog-actions">
+            <button class="btn" type="button" (click)="closeBoardElementForm()">Cancelar</button>
+            <button class="btn btn-primary" type="submit" [disabled]="busy()">Guardar</button>
+          </div>
+        </form>
+      }
     </div>
   }
 </div>

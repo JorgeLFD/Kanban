@@ -2,7 +2,7 @@ import { Component, OnInit, computed, inject, input, signal } from '@angular/cor
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, forkJoin } from 'rxjs';
+import { Observable, forkJoin, switchMap } from 'rxjs';
 import {
   BoardApiService,
   BoardResponse,
@@ -17,6 +17,7 @@ import { BoardRow, MoveDirection, boardRows, groupKey, groupTasks, moveTarget } 
 
 /** Formulario abierto: alta desde el + de una columna, o edicion de una tarea. */
 type TaskForm = { mode: 'create'; columnId: string } | { mode: 'edit'; task: TaskResponse };
+type BoardElementForm = { mode: 'column'; column: ColumnResponse } | { mode: 'swimlane'; swimlane: SwimlaneResponse };
 
 /** Codigos que indican que la vista local esta desfasada: se recarga el tablero (Rev18 §12.4). */
 const STALE_CODES = ['RESOURCE_VERSION_CONFLICT', 'TASK_NOT_FOUND', 'COLUMN_NOT_FOUND', 'SWIMLANE_NOT_FOUND', 'COLUMN_ARCHIVED'];
@@ -46,6 +47,7 @@ export class BoardPageComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
   readonly taskForm = signal<TaskForm | null>(null);
+  readonly boardElementForm = signal<BoardElementForm | null>(null);
 
   readonly groups = computed(() => groupTasks(this.tasks()));
   readonly rows = computed<BoardRow[]>(() => boardRows(this.swimlanes(), this.tasks()));
@@ -64,6 +66,13 @@ export class BoardPageComponent implements OnInit {
   // y el navegador lo envia de forma nativa, recargando la pagina.
   readonly columnForm = this.fb.nonNullable.group({ name: ['', [Validators.required, Validators.maxLength(255)]] });
   readonly swimlaneForm = this.fb.nonNullable.group({ name: ['', [Validators.required, Validators.maxLength(255)]] });
+  readonly columnSettingsForm = this.fb.nonNullable.group({
+    name: ['', [Validators.required, Validators.maxLength(255)]],
+    // <input type="number">: Angular entrega un numero, o null si el campo esta vacio (= sin limite).
+    wipLimit: [null as number | null, [Validators.min(0), Validators.pattern(/^\d+$/)]],
+    wipMode: ['FLEXIBLE' as 'FLEXIBLE' | 'STRICT']
+  });
+  readonly swimlaneSettingsForm = this.fb.nonNullable.group({ name: ['', [Validators.required, Validators.maxLength(255)]] });
 
   ngOnInit(): void {
     this.reload();
@@ -121,6 +130,78 @@ export class BoardPageComponent implements OnInit {
     this.taskForm.set(null);
   }
 
+  openColumnSettings(column: ColumnResponse): void {
+    this.columnSettingsForm.reset({
+      name: column.name,
+      wipLimit: column.wipLimit,
+      wipMode: column.wipMode
+    });
+    this.boardElementForm.set({ mode: 'column', column });
+    this.clearMessages();
+  }
+
+  openSwimlaneSettings(swimlane: SwimlaneResponse): void {
+    this.swimlaneSettingsForm.reset({ name: swimlane.name });
+    this.boardElementForm.set({ mode: 'swimlane', swimlane });
+    this.clearMessages();
+  }
+
+  closeBoardElementForm(): void {
+    this.boardElementForm.set(null);
+  }
+
+  submitColumnSettings(): void {
+    const current = this.boardElementForm();
+    if (!current || current.mode !== 'column' || this.columnSettingsForm.invalid) {
+      this.columnSettingsForm.markAllAsTouched();
+      return;
+    }
+    const column = current.column;
+    const values = this.columnSettingsForm.getRawValue();
+    const name = values.name.trim();
+    const limit = values.wipLimit;
+    const renamed = name !== column.name;
+    const wipChanged = limit !== column.wipLimit || values.wipMode !== column.wipMode;
+    this.clearMessages();
+    if (!renamed && !wipChanged) {
+      this.closeBoardElementForm();
+      return;
+    }
+    // Nombre y WIP son dos endpoints distintos. Se comprueba antes el limite para no dejar el nombre cambiado
+    // y el WIP rechazado; el servidor lo vuelve a comprobar bajo el lock del tablero.
+    if (limit !== null && limit < column.activeTaskCount) {
+      this.error.set(`El limite no puede ser menor que las ${column.activeTaskCount} tareas activas de la columna.`);
+      return;
+    }
+    const request = renamed && wipChanged
+      ? this.api.updateColumn(this.boardId(), column, name).pipe(
+          switchMap(updated => this.api.configureColumnWip(this.boardId(), updated, limit, values.wipMode)))
+      : renamed
+        ? this.api.updateColumn(this.boardId(), column, name)
+        : this.api.configureColumnWip(this.boardId(), column, limit, values.wipMode);
+    // Si falla, se cierra el dialogo: run() recarga el tablero y al reabrirlo lleva la version vigente.
+    this.run(request, () => this.closeBoardElementForm(), 'Columna actualizada.', () => this.closeBoardElementForm());
+  }
+
+  archiveColumn(): void {
+    const current = this.boardElementForm();
+    if (!current || current.mode !== 'column' || !confirm(`¿Archivar la columna ${current.column.name}? Dejara de verse en el tablero.`)) return;
+    this.clearMessages();
+    this.run(this.api.archiveColumn(this.boardId(), current.column), () => this.closeBoardElementForm(), 'Columna archivada.',
+      () => this.closeBoardElementForm());
+  }
+
+  submitSwimlaneSettings(): void {
+    const current = this.boardElementForm();
+    if (!current || current.mode !== 'swimlane' || this.swimlaneSettingsForm.invalid) {
+      this.swimlaneSettingsForm.markAllAsTouched();
+      return;
+    }
+    this.clearMessages();
+    this.run(this.api.updateSwimlane(this.boardId(), current.swimlane, this.swimlaneSettingsForm.getRawValue().name.trim()),
+      () => this.closeBoardElementForm(), 'Swimlane actualizado.', () => this.closeBoardElementForm());
+  }
+
   formColumnName(): string {
     const form = this.taskForm();
     const columnId = form?.mode === 'create' ? form.columnId : form?.task.columnId;
@@ -170,8 +251,12 @@ export class BoardPageComponent implements OnInit {
     this.run(this.api.createSwimlane(this.boardId(), this.swimlaneForm.getRawValue().name.trim()), () => this.swimlaneForm.reset());
   }
 
-  /** Ejecuta una escritura y recarga el tablero. No reintenta nunca un 409. */
-  private run(request: Observable<TaskMutationResponse | unknown>, onSuccess?: () => void, message?: string): void {
+  /**
+   * Ejecuta una escritura y recarga el tablero. No reintenta nunca un 409.
+   * {@code onError} cierra el dialogo cuando lo que tiene puede estar desfasado; en ese caso se recarga siempre.
+   */
+  private run(request: Observable<TaskMutationResponse | unknown>, onSuccess?: () => void, message?: string,
+              onError?: () => void): void {
     this.busy.set(true);
     request.subscribe({
       next: result => {
@@ -186,7 +271,8 @@ export class BoardPageComponent implements OnInit {
       error: (err: HttpErrorResponse) => {
         this.busy.set(false);
         this.error.set(this.apiError.getMessage(err));
-        if (STALE_CODES.includes(err.error?.code)) this.reload();
+        onError?.();
+        if (onError || STALE_CODES.includes(err.error?.code)) this.reload();
       }
     });
   }

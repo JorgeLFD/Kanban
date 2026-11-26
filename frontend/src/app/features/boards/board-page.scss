@@ -141,6 +141,9 @@ input, select {
 }
 
 .row-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-top: 0.75rem;
   padding: 0.3rem 0.2rem;
   font-size: 0.8rem;
@@ -149,6 +152,11 @@ input, select {
   letter-spacing: 0.04em;
   color: #666;
   border-bottom: 1px dashed #ccc;
+}
+
+.archive-dialog {
+  margin-right: auto;
+  color: #c0392b;
 }
 
 .cell {
