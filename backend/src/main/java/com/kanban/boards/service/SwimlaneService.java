@@ -4,6 +4,7 @@ import com.kanban.boards.dto.*;
 import com.kanban.boards.entity.Board;
 import com.kanban.boards.entity.Swimlane;
 import com.kanban.boards.entity.Task;
+import com.kanban.boards.realtime.BoardEventType;
 import com.kanban.boards.repository.BoardRepository;
 import com.kanban.boards.repository.BoardColumnRepository;
 import com.kanban.boards.repository.SwimlaneRepository;
@@ -64,7 +65,8 @@ public class SwimlaneService {
         List<Swimlane> lanes = swimlaneRepository.findForBoard(boardId);
         Swimlane lane = swimlaneRepository.save(new Swimlane(boardId, name(request.name()),
                 lanes.stream().mapToLong(Swimlane::getPosition).max().orElse(-1) + 1));
-        access.finishWrite(board); return SwimlaneResponse.from(lane, false, taskRepository.countBySwimlaneId(lane.getId()));
+        access.finishWrite(board, BoardEventType.SWIMLANE_CREATED, lane.getId(), lane::getVersion, principal);
+        return SwimlaneResponse.from(lane, false, taskRepository.countBySwimlaneId(lane.getId()));
     }
 
     @Transactional
@@ -73,7 +75,8 @@ public class SwimlaneService {
         Swimlane lane = swimlaneRepository.findByIdAndBoardId(swimlaneId, boardId).orElseThrow(this::notFound);
         checkVersion(lane.getVersion(), request.expectedVersion());
         lane.setName(name(request.name()));
-        access.finishWrite(board); return SwimlaneResponse.from(lane, false, taskRepository.countBySwimlaneId(lane.getId()));
+        access.finishWrite(board, BoardEventType.SWIMLANE_UPDATED, lane.getId(), lane::getVersion, principal);
+        return SwimlaneResponse.from(lane, false, taskRepository.countBySwimlaneId(lane.getId()));
     }
 
     @Transactional
@@ -87,7 +90,8 @@ public class SwimlaneService {
         lanes.add(position, target);
         for (int i = 0; i < lanes.size(); i++) lanes.get(i).setPosition(-1L - i);
         for (int i = 0; i < lanes.size(); i++) lanes.get(i).setPosition(i);
-        access.finishWrite(board); return SwimlaneResponse.from(target, false, taskRepository.countBySwimlaneId(target.getId()));
+        access.finishWrite(board, BoardEventType.SWIMLANE_REORDERED, target.getId(), target::getVersion, principal);
+        return SwimlaneResponse.from(target, false, taskRepository.countBySwimlaneId(target.getId()));
     }
 
     @Transactional
@@ -132,7 +136,7 @@ public class SwimlaneService {
         List<Swimlane> remaining = swimlaneRepository.findForBoard(boardId).stream()
                 .sorted(Comparator.comparing(Swimlane::getPosition).thenComparing(Swimlane::getId)).toList();
         for (int i = 0; i < remaining.size(); i++) remaining.get(i).setPosition(i);
-        access.finishWrite(board);
+        access.finishWrite(board, BoardEventType.SWIMLANE_DELETED, swimlaneId, null, principal);
     }
 
     private static String name(String value) {

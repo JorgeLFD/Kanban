@@ -2,6 +2,7 @@ package com.kanban.boards.service;
 
 import com.kanban.boards.dto.*;
 import com.kanban.boards.entity.*;
+import com.kanban.boards.realtime.BoardEventType;
 import com.kanban.boards.repository.*;
 import com.kanban.shared.exception.ErrorCode;
 import com.kanban.shared.exception.KanbanException;
@@ -55,7 +56,8 @@ public class ColumnService {
         List<BoardColumn> locked = columnRepository.findByBoardIdAndArchivedAtIsNullOrderByPositionAscIdAsc(boardId);
         BoardColumn column = columnRepository.save(new BoardColumn(boardId, name,
                 locked.stream().mapToLong(BoardColumn::getPosition).max().orElse(-1) + 1));
-        access.finishWrite(board); return response(column, false, null);
+        access.finishWrite(board, BoardEventType.COLUMN_CREATED, column.getId(), column::getVersion, principal);
+        return response(column, false, null);
     }
 
     @Transactional
@@ -65,7 +67,8 @@ public class ColumnService {
         checkVersion(column.getVersion(), request.expectedVersion());
         if (column.getArchivedAt() != null) throw KanbanException.conflict(ErrorCode.COLUMN_ARCHIVED);
         column.setName(name(request.name()));
-        access.finishWrite(board); return response(column, false, null);
+        access.finishWrite(board, BoardEventType.COLUMN_UPDATED, column.getId(), column::getVersion, principal);
+        return response(column, false, null);
     }
 
     @Transactional
@@ -79,7 +82,8 @@ public class ColumnService {
         columns.add(position, target);
         for (int i = 0; i < columns.size(); i++) columns.get(i).setPosition(-1L - i);
         for (int i = 0; i < columns.size(); i++) columns.get(i).setPosition(i);
-        access.finishWrite(board); return response(target, false, null);
+        access.finishWrite(board, BoardEventType.COLUMN_REORDERED, target.getId(), target::getVersion, principal);
+        return response(target, false, null);
     }
 
     @Transactional
@@ -93,7 +97,8 @@ public class ColumnService {
         column.setWipLimit(request.limit());
         column.setWipMode(request.mode());
         String warning = warning(column.getWipLimit(), current);
-        access.finishWrite(board); return response(column, false, warning);
+        access.finishWrite(board, BoardEventType.COLUMN_WIP_CHANGED, column.getId(), column::getVersion, principal);
+        return response(column, false, warning);
     }
 
     @Transactional
@@ -114,7 +119,8 @@ public class ColumnService {
         List<BoardColumn> active = columnRepository.findByBoardIdAndArchivedAtIsNullOrderByPositionAscIdAsc(boardId);
         active.removeIf(c -> c.getId().equals(columnId));
         for (int i = 0; i < active.size(); i++) active.get(i).setPosition(i);
-        access.finishWrite(board); return response(column, false, null);
+        access.finishWrite(board, BoardEventType.COLUMN_ARCHIVED, column.getId(), column::getVersion, principal);
+        return response(column, false, null);
     }
 
     @Transactional
@@ -155,7 +161,8 @@ public class ColumnService {
             }
         });
         String warning = warning(column.getWipLimit(), current + restored);
-        access.finishWrite(board); return response(column, false, warning);
+        access.finishWrite(board, BoardEventType.COLUMN_RESTORED, column.getId(), column::getVersion, principal);
+        return response(column, false, warning);
     }
 
     @Transactional
@@ -172,7 +179,7 @@ public class ColumnService {
             List<BoardColumn> active = columnRepository.findByBoardIdAndArchivedAtIsNullOrderByPositionAscIdAsc(boardId);
             for (int i = 0; i < active.size(); i++) active.get(i).setPosition(i);
         }
-        access.finishWrite(board);
+        access.finishWrite(board, BoardEventType.COLUMN_DELETED, columnId, null, principal);
     }
 
     private ColumnResponse response(BoardColumn c, boolean readOnly, String warning) {

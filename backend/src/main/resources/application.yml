@@ -80,6 +80,18 @@ info:
     description: API REST para la aplicacion Kanban
     version: 0.0.1
 
+# =============================================================================
+# Tiempo real (WebSocket /ws)
+#
+# Origenes de pagina, ademas del propio, desde los que se acepta abrir el
+# WebSocket. En produccion frontend y backend comparten origen: dejar vacio.
+# En desarrollo, el servidor de Angular (ng serve) usa otro puerto: se indica
+# en WEBSOCKET_ALLOWED_ORIGINS, separados por comas.
+# =============================================================================
+kanban:
+  websocket:
+    allowed-origins: ${WEBSOCKET_ALLOWED_ORIGINS:}
+
 server:
   # Puerto leido de la variable de entorno SERVER_PORT (definida en .env).
   # Por defecto 8080 si no se define — en desarrollo local usamos 8091.

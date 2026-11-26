@@ -10,6 +10,7 @@ import com.kanban.boards.entity.Board;
 import com.kanban.boards.entity.BoardColumn;
 import com.kanban.boards.entity.Task;
 import com.kanban.boards.entity.WipMode;
+import com.kanban.boards.realtime.BoardEventType;
 import com.kanban.boards.repository.TaskReadProjection;
 import com.kanban.boards.repository.TaskRepository;
 import com.kanban.boards.repository.BoardColumnRepository;
@@ -84,7 +85,7 @@ public class TaskService {
         boolean wipWarning = checkWip(column, taskRepository.countByColumnIdAndArchivedAtIsNull(column.getId()) + 1);
         long position = activeGroup(column.getId(), request.swimlaneId()).size();
         Task task = taskRepository.save(new Task(boardId, column.getId(), request.swimlaneId(), code, title, position));
-        access.finishWrite(board);
+        access.finishWrite(board, BoardEventType.TASK_CREATED, task.getId(), task::getVersion, principal);
         return TaskMutationResponse.of(TaskResponse.from(task), wipWarning);
     }
 
@@ -100,7 +101,7 @@ public class TaskService {
         }
         task.setCode(code);
         task.setTitle(title);
-        access.finishWrite(board);
+        access.finishWrite(board, BoardEventType.TASK_UPDATED, task.getId(), task::getVersion, principal);
         return TaskMutationResponse.of(TaskResponse.from(task), false);
     }
 
@@ -145,7 +146,8 @@ public class TaskService {
         }
         normalize(source);
         if (!sameGroup) normalize(destination);
-        access.finishWrite(board);
+        access.finishWrite(board, sameGroup ? BoardEventType.TASK_REORDERED : BoardEventType.TASK_MOVED,
+                task.getId(), task::getVersion, principal);
         return TaskMutationResponse.of(TaskResponse.from(task), wipWarning);
     }
 
@@ -165,7 +167,7 @@ public class TaskService {
         task.setArchiveOrigin(ArchiveOrigin.INDIVIDUAL);
         task.setPosition(null);
         normalize(group);
-        access.finishWrite(board);
+        access.finishWrite(board, BoardEventType.TASK_ARCHIVED, task.getId(), task::getVersion, principal);
         return TaskMutationResponse.of(TaskResponse.from(task), false);
     }
 
@@ -210,7 +212,7 @@ public class TaskService {
         task.setArchiveOrigin(null);
         task.setArchivedPosition(null);
         normalize(group);
-        access.finishWrite(board);
+        access.finishWrite(board, BoardEventType.TASK_RESTORED, task.getId(), task::getVersion, principal);
         return TaskMutationResponse.restored(TaskResponse.from(task), wipWarning, alternative ? target.getId() : null);
     }
 
@@ -229,7 +231,7 @@ public class TaskService {
         // Hibernate ejecuta los UPDATE antes que los DELETE; la tarea borrada conserva hasta entonces una posicion
         // negativa unica, asi que no choca con la renumeracion.
         taskRepository.delete(task);
-        access.finishWrite(board);
+        access.finishWrite(board, BoardEventType.TASK_DELETED, taskId, null, principal);
     }
 
     /**

@@ -13,6 +13,7 @@ import {
 } from '../../core/services/board-api.service';
 import { ApiErrorService } from '../../core/services/api-error.service';
 import { AuthService } from '../../core/services/auth.service';
+import { BoardEvent, BoardRealtimeService } from '../../core/services/board-realtime.service';
 import { BoardRow, MoveDirection, boardRows, groupKey, groupTasks, moveTarget } from './board-layout';
 
 /** Formulario abierto: alta desde el + de una columna, o edicion de una tarea. */
@@ -27,13 +28,15 @@ const STALE_CODES = ['RESOURCE_VERSION_CONFLICT', 'TASK_NOT_FOUND', 'COLUMN_NOT_
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './board-page.html',
-  styleUrl: './board-page.scss'
+  styleUrl: './board-page.scss',
+  providers: [BoardRealtimeService]
 })
 export class BoardPageComponent implements OnInit {
   private readonly api = inject(BoardApiService);
   private readonly apiError = inject(ApiErrorService);
   private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
+  readonly realtime = inject(BoardRealtimeService);
 
   /** Parametro de ruta /boards/:boardId. */
   readonly boardId = input.required<string>();
@@ -76,6 +79,21 @@ export class BoardPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.reload();
+    this.realtime.connect(this.boardId(), event => this.onBoardEvent(event), () => this.reload());
+  }
+
+  /**
+   * Alguien cambió el tablero: se relee entero por REST (Rev18 §12.2).
+   *
+   * No se filtran los avisos propios: en el Hito 2a solo el propietario escribe, así que el mismo usuario puede
+   * estar cambiando el tablero desde otra pestaña u otro dispositivo, y esos cambios también hay que verlos. El
+   * coste es una lectura de más tras cada cambio hecho en esta pantalla.
+   *
+   * Un formulario abierto se conserva: si su dato quedó desfasado, al guardar el servidor responde con conflicto y la
+   * pantalla avisa.
+   */
+  private onBoardEvent(_event: BoardEvent): void {
+    this.reload();
   }
 
   reload(): void {
@@ -94,6 +112,12 @@ export class BoardPageComponent implements OnInit {
         this.loading.set(false);
       },
       error: (err: HttpErrorResponse) => {
+        // Sin sesión (p. ej. al resincronizar tras un reinicio del servidor): de vuelta al acceso.
+        if (err.status === 401) {
+          this.realtime.disconnect();
+          this.auth.sessionExpired();
+          return;
+        }
         this.error.set(this.apiError.getMessage(err));
         this.loading.set(false);
       }

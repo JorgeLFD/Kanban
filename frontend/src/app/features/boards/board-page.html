@@ -7,6 +7,9 @@
       @if (board() && !canEdit()) {
         <span class="read-only-badge">Solo lectura</span>
       }
+      @if (realtime.status() === 'lost') {
+        <span class="sync-badge" role="status">Sin conexión: reintentando. Los cambios de otros no se verán hasta reconectar.</span>
+      }
     </div>
     @if (canEdit()) {
       <div class="board-tools">

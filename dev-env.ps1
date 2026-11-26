@@ -45,10 +45,19 @@ if (Test-Path $ENV_FILE) {
     Write-Warning "Copia .env.example a .env y ajusta los valores antes de arrancar."
 }
 
+# Tiempo real en desarrollo: el frontend (ng serve) corre en otro puerto que el
+# backend, asi que el backend debe aceptar el WebSocket desde ese origen.
+# Solo se fija aqui, en el script de desarrollo, y solo si .env no da otro valor:
+# en produccion no se ejecuta este script y la lista queda vacia (mismo origen).
+if (-not $env:WEBSOCKET_ALLOWED_ORIGINS) {
+    $env:WEBSOCKET_ALLOWED_ORIGINS = "http://localhost:4200"
+}
+
 Write-Host ""
 Write-Host "=== Entorno Kanban activado ===" -ForegroundColor Cyan
 Write-Host "JAVA_HOME  : $env:JAVA_HOME" -ForegroundColor Green
 Write-Host "SERVER_PORT: $env:SERVER_PORT" -ForegroundColor Green
+Write-Host "WEBSOCKET  : $env:WEBSOCKET_ALLOWED_ORIGINS" -ForegroundColor Green
 Write-Host ""
 
 # Mostrar versiones como verificacion

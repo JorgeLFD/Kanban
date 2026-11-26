@@ -2,6 +2,9 @@ package com.kanban.boards.service;
 
 import com.kanban.boards.dto.*;
 import com.kanban.boards.entity.*;
+import com.kanban.boards.realtime.BoardEvent;
+import com.kanban.boards.realtime.BoardEventPublisher;
+import com.kanban.boards.realtime.BoardEventType;
 import com.kanban.boards.repository.*;
 import com.kanban.shared.exception.ErrorCode;
 import com.kanban.shared.exception.KanbanException;
@@ -25,17 +28,20 @@ public class BoardService {
     private final BoardMemberRepository memberRepository;
     private final UserRepository userRepository;
     private final EntityManager entityManager;
+    private final BoardEventPublisher events;
 
     public BoardService(BoardRepository boardRepository,
                         BoardCoordinationRepository coordinationRepository,
                         BoardMemberRepository memberRepository,
                         UserRepository userRepository,
-                        EntityManager entityManager) {
+                        EntityManager entityManager,
+                        BoardEventPublisher events) {
         this.boardRepository = boardRepository;
         this.coordinationRepository = coordinationRepository;
         this.memberRepository = memberRepository;
         this.userRepository = userRepository;
         this.entityManager = entityManager;
+        this.events = events;
     }
 
     @Transactional
@@ -81,7 +87,7 @@ public class BoardService {
         if (board.getArchivedAt() != null) throw KanbanException.conflict(ErrorCode.BOARD_ARCHIVED);
         board.setName(normalizedName(request.name()));
         board.setDescription(normalizeDescription(request.description()));
-        return finishModification(board);
+        return finishModification(board, BoardEventType.BOARD_UPDATED, user);
     }
 
     @Transactional
@@ -91,7 +97,7 @@ public class BoardService {
         checkVersion(board, expectedVersion);
         if (board.getArchivedAt() != null) throw KanbanException.conflict(ErrorCode.BOARD_ALREADY_ARCHIVED);
         board.setArchivedAt(Instant.now());
-        return finishModification(board);
+        return finishModification(board, BoardEventType.BOARD_ARCHIVED, user);
     }
 
     @Transactional
@@ -101,7 +107,7 @@ public class BoardService {
         checkVersion(board, expectedVersion);
         if (board.getArchivedAt() == null) throw KanbanException.conflict(ErrorCode.BOARD_ALREADY_ACTIVE);
         board.setArchivedAt(null);
-        return finishModification(board);
+        return finishModification(board, BoardEventType.BOARD_RESTORED, user);
     }
 
     private Board lockForModification(UUID id, AppUser user) {
@@ -120,10 +126,11 @@ public class BoardService {
         return board;
     }
 
-    private BoardResponse finishModification(Board board) {
+    private BoardResponse finishModification(Board board, BoardEventType type, AppUser user) {
         entityManager.flush();
         Instant updatedAt = boardRepository.touchUpdatedAt(board.getId());
         board.setUpdatedAt(updatedAt);
+        events.publish(BoardEvent.of(type, board.getId(), board.getId(), board.getVersion(), user.getUsername()));
         return toResponse(board, false);
     }
 
