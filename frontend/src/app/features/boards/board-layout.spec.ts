@@ -1,10 +1,10 @@
 import { ColumnResponse, SwimlaneResponse, TaskResponse } from '../../core/services/board-api.service';
-import { boardRows, groupKey, groupTasks, moveTarget } from './board-layout';
+import { boardRows, deleteColumnQuestion, deleteSwimlaneQuestion, groupKey, groupTasks, moveTarget } from './board-layout';
 
 function column(id: string, position: number): ColumnResponse {
   return {
     id, boardId: 'b', name: id, position, wipLimit: null, wipMode: 'FLEXIBLE', archivedAt: null,
-    version: 0, activeTaskCount: 0, wipExceeded: false, readOnly: false
+    version: 0, activeTaskCount: 0, wipExceeded: false, readOnly: false, warning: null, totalTaskCount: 0
   };
 }
 
@@ -15,7 +15,7 @@ function task(id: string, columnId: string, swimlaneId: string | null, position:
   };
 }
 
-const lane: SwimlaneResponse = { id: 'L1', boardId: 'b', name: 'Equipo', position: 0, version: 0, readOnly: false };
+const lane: SwimlaneResponse = { id: 'L1', boardId: 'b', name: 'Equipo', position: 0, version: 0, readOnly: false, taskCount: 0 };
 const columns = [column('done', 2), column('todo', 0), column('doing', 1)];
 
 describe('board-layout', () => {
@@ -52,5 +52,13 @@ describe('board-layout', () => {
     expect(moveTarget(tasks[1], 'right', columns, groups))
       .toEqual({ expectedVersion: 0, columnId: 'done', swimlaneId: 'L1', position: 0 });
     expect(moveTarget(tasks[0], 'left', columns, groups)).toBeNull();
+  });
+
+  it('la confirmacion de borrado dice cuantas tareas se pierden o pasan a «Sin asignar»', () => {
+    expect(deleteColumnQuestion({ ...column('Hecho', 0), totalTaskCount: 0 })).toContain('No tiene tareas.');
+    expect(deleteColumnQuestion({ ...column('Hecho', 0), totalTaskCount: 3 }))
+      .toBe('¿Eliminar la columna Hecho? Se eliminaran definitivamente sus 3 tareas, activas y archivadas. No se podra deshacer.');
+    expect(deleteSwimlaneQuestion({ ...lane, taskCount: 1 })).toBe('¿Eliminar el swimlane Equipo? Su tarea pasara a «Sin asignar».');
+    expect(deleteSwimlaneQuestion({ ...lane, taskCount: 4 })).toContain('Sus 4 tareas pasaran a «Sin asignar».');
   });
 });

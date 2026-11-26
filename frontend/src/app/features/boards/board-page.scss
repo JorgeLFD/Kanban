@@ -59,6 +59,56 @@
   .input { width: 11rem; padding: 0.4rem 0.55rem; }
 }
 
+// Resultados de la busqueda del tablero (especificacion §8.1): codigo, titulo y ubicacion.
+.search-results {
+  margin-bottom: 1rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--color-surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+
+  h2 { font-size: 1rem; }
+
+  ul {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.6rem;
+  }
+
+  .task-code { font-size: 0.75rem; font-weight: 600; color: var(--color-primary); }
+  .task-title { overflow-wrap: anywhere; }
+}
+
+.search-results-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.result-location {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.reorder-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+}
+
 // En pantallas estrechas el tablero se desplaza en horizontal; las columnas conservan su ancho mínimo.
 .board-scroll {
   overflow-x: auto;

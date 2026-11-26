@@ -7,19 +7,20 @@
 - **Proyecto:** Kanban, aplicación web de gestión de tableros para equipos de 5–15 usuarios.
 - **Objetivo actual:** completar el Hito 2a, Incremento 4: ciclo de vida de tareas, WIP, archivado/restauración, concurrencia y sincronización en tiempo real.
 - **Hito e incremento:** Hito 2a — Incremento 4, diseño técnico Rev18.
-- **Estado general:** **EN DESARROLLO — HASTA LA BASE DE ESTILOS PUBLICADO EN `master`; TIEMPO REAL IMPLEMENTADO Y PROBADO EN LOCAL, SIN COMMIT** (161/161 backend, 36/36 frontend). El incremento 4 sigue abierto.
-- **Último commit publicado:** `a2103a7` en `master` (fusión del PR #6, base de estilos). CI en verde sobre ese commit.
+- **Estado general:** **EN DESARROLLO — CIERRE DEL INCREMENTO 4 APROBADO POR EL PO Y PUBLICADO EN LA RAMA `feat/cierre-incremento-4` (PR PENDIENTE DE CI Y FUSIÓN)** (162/162 backend, 45/45 frontend). Informe: [`INFORME-CIERRE-INCREMENTO-4.md`](INFORME-CIERRE-INCREMENTO-4.md), aprobado por el PO el 26/11/2026.
+- **Último commit publicado:** `00a09d1` en `master` (fusión del PR #7, tiempo real). CI en verde sobre ese commit.
 - **Última actualización del registro:** 26/11/2026.
 - **Modelo de trabajo:** [`ADR-002`](ADR-002-modelo-de-trabajo.md), vigente desde el 25/11/2026. Claude implementa el núcleo y sus pruebas, Cline hace las tareas mecánicas con prompts cortos, y se trabaja una unidad por sesión.
 
 ## Siguiente sesión — empezar aquí
 
-**Estado:** base de estilos fusionada en `master` (PR #6, `a2103a7`) el 26/11/2026, con la CI en verde. Tiempo real implementado y probado en local en la rama `feat/tiempo-real` (ver «Tiempo real» en §B). Sin commit.
+**Estado:** cierre del incremento 4 aprobado por el PO el 26/11/2026 y publicado en la rama `feat/cierre-incremento-4` (ver «Cierre del incremento 4» en §B), con su PR abierto.
 
-1. Pendiente del PO: autorizar commit, push y PR del tiempo real.
-2. **Siguiente unidad recomendada:** cierre del incremento 4 (Rev18 §13): repasar la tabla de pruebas TSK-0xx frente a lo implementado, completar lo que falte (eliminar columnas y swimlanes desde la pantalla, restaurar columnas archivadas) y redactar el informe de cierre. Después, la alternativa móvil y el arrastre de tarjetas.
-3. **Rediseño visual (cuando el PO lo pida):** se hace cambiando valores en `frontend/src/styles/_tokens.scss` y, si cambia la forma de botones, avisos o formularios, en `_components.scss`. La distribución de cada pantalla está en su propio `.scss`.
-4. Leer este archivo, `ADR-001`, `ADR-002` y `ADR-003`. No hace falta releer la auditoría ni los prompts de `docs/cline/`.
+1. Pendiente del PO: revisar el PR, con la CI en verde, y fusionarlo.
+2. **Siguiente unidad (decidida por el PO el 26/11/2026):** arrastre de tarjetas en escritorio y alternativa táctil en móvil (especificación §11). Es lo único del hito que falta en la pantalla.
+3. Pasos manuales pendientes del informe (§12): tableta y móvil real, y persistencia tras reinicio con la base de desarrollo.
+4. **Rediseño visual (cuando el PO lo pida):** se hace cambiando valores en `frontend/src/styles/_tokens.scss` y, si cambia la forma de botones, avisos o formularios, en `_components.scss`. La distribución de cada pantalla está en su propio `.scss`.
+5. Leer este archivo, `ADR-001`, `ADR-002` y `ADR-003`. No hace falta releer la auditoría ni los prompts de `docs/cline/`.
 
 ## B. Situación actual
 
@@ -142,6 +143,14 @@
   - **Ejecución local:** backend 161/161, frontend 36/36, `ng build` de producción sin avisos. Prueba manual en la app contra un PostgreSQL desechable: una tarea creada desde otra sesión aparece sola en la pantalla abierta; el ADMIN, en solo lectura, ve desaparecer una tarea archivada por el propietario y el contador WIP se actualiza; al parar el servidor aparece el aviso de conexión perdida y, al volver sin sesión, la pantalla pasa al acceso. Contenedor eliminado; `kanban-postgres` y `kanban-sonarqube` intactos.
   - **Defecto encontrado y corregido durante la prueba manual:** sin lista de orígenes, Spring rechaza el handshake desde el servidor de desarrollo de Angular (otro puerto) con 403; las pruebas automáticas no lo veían porque su cliente no envía `Origin`.
 
+- **Cierre del incremento 4 (26/11/2026, Claude):** rama `feat/cierre-incremento-4`, publicada con PR. Informe: [`INFORME-CIERRE-INCREMENTO-4.md`](INFORME-CIERRE-INCREMENTO-4.md).
+  - **Repaso de la tabla TSK y de los 14 criterios de la especificación §13:** el servidor ya lo tenía todo; faltaban la prueba de listados y búsqueda (TSK-011–014, nueva `cv16`) y varias operaciones en la pantalla.
+  - **Pantalla del tablero:** buscador (código o título, con la ubicación de cada resultado); reordenar columnas y swimlanes desde su diálogo; eliminar columnas y swimlanes, con el recuento de tareas en la confirmación (ADR-001 D4); ajustes del tablero (renombrar y archivar); con el tablero archivado, «Archivado: solo lectura» y «Restaurar tablero».
+  - **Archivo:** sección «Columnas archivadas» con Restaurar y Eliminar. Si al restaurar hay códigos ocupados, se dice cuáles.
+  - **Estilos:** los botones de los diálogos saltan de línea enteros en lugar de partir su texto.
+  - **Pruebas:** backend 162/162; frontend 45/45 en 9 archivos (nuevo `board-page.spec.ts`); `ng build` sin avisos. Prueba manual en la app real contra un PostgreSQL desechable, a 1280 px y 375 px (detalle en el informe, §10). Contenedor eliminado; `kanban-postgres` y `kanban-sonarqube` intactos.
+  - **Queda para la siguiente unidad:** arrastre de tarjetas y alternativa táctil en móvil.
+
 ## En curso
 
 - Nada en curso.
@@ -205,7 +214,8 @@ Para deuda técnica que no sea necesaria para cerrar este incremento, consultar 
 
 ### Última ejecución registrada
 
-- **Tiempo real (26/11/2026), local, rama `feat/tiempo-real` sin commit:** backend 161/161, frontend 36/36 en 8 suites. Prueba manual con dos sesiones en la app real. La CI todavía no se ha ejecutado.
+- **Cierre del incremento 4 (26/11/2026), local, rama `feat/cierre-incremento-4`:** backend 162/162, frontend 45/45 en 9 archivos, `ng build` sin avisos, prueba manual en la app real. La CI todavía no se ha ejecutado.
+- **Tiempo real (26/11/2026), CI de GitHub Actions:** verde sobre `b3c600c` (PR #7) y sobre `00a09d1` (`master`). En local: backend 161/161, frontend 36/36 en 8 suites, y prueba manual con dos sesiones.
 - **Base de estilos (26/11/2026), CI de GitHub Actions:** verde sobre `7eab18d` (PR #6) y sobre `a2103a7` (`master`).
 - **Restaurar, eliminar y archivo (26/11/2026), CI de GitHub Actions:** verde sobre `960813d` (PR #5) y sobre `1106815` (`master`).
 - **Ajustes de columnas (26/11/2026), CI de GitHub Actions:** verde sobre `cef7e31` (PR #4) y sobre `dda0e40` (`master`).
@@ -235,9 +245,9 @@ No se debe marcar una capacidad como validada solo porque exista código o una p
 
 ## G. Estado Git
 
-- **Rama actual:** `feat/tiempo-real`, creada desde `a2103a7`. Cambios sin commit.
-- **Último commit publicado en `origin/master`:** `a2103a7` — `Merge pull request #6 from JorgeLFD/feat/base-estilos`. Fusionado por el PO el 26/11/2026.
-- **Ramas fusionadas** (`fix/uc-01-coordinacion-tablero`, `feat/uc-02-testcontainers-ci`, `feat/corte-vertical-tareas`, `feat/ajustes-columnas`, `feat/restaurar-eliminar-tareas`, `feat/base-estilos`): borradas en local. En GitHub se conservan a propósito, como registro de trazabilidad (decisión del PO, 26/11/2026).
+- **Rama actual:** `feat/cierre-incremento-4`, creada desde `00a09d1` y publicada en GitHub con PR, pendiente de fusión.
+- **Último commit publicado en `origin/master`:** `00a09d1` — `Merge pull request #7 from JorgeLFD/feat/tiempo-real`. Fusionado por el PO el 26/11/2026.
+- **Ramas fusionadas** (`fix/uc-01-coordinacion-tablero`, `feat/uc-02-testcontainers-ci`, `feat/corte-vertical-tareas`, `feat/ajustes-columnas`, `feat/restaurar-eliminar-tareas`, `feat/base-estilos`, `feat/tiempo-real`): borradas en local. En GitHub se conservan a propósito, como registro de trazabilidad (decisión del PO, 26/11/2026).
 - **Cambios locales sin versionar:** `.clinerules/`, que se ha dejado fuera de los commits a propósito.
 - **Autoría:** los commits y PR no llevan atribución a herramientas de IA.
 - No se incluyen secretos ni credenciales.

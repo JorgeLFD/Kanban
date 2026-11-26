@@ -163,10 +163,14 @@
   h2 { font-size: 1.15rem; }
 }
 
+// Con varios botones, saltan de linea enteros en lugar de partir su texto.
 .dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;
+
+  .btn { white-space: nowrap; }
 }
 
 /* ---------------------------------------------------------------- Varios */

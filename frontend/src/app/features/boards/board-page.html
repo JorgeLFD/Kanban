@@ -4,15 +4,29 @@
       <a class="back-link" routerLink="/">&larr; Tableros</a>
       <h1>{{ board()?.name ?? 'Tablero' }}</h1>
       <a class="link archive-link" [routerLink]="['/boards', boardId(), 'archive']">Archivo</a>
-      @if (board() && !canEdit()) {
+      @if (canEdit()) {
+        <button class="btn-icon" type="button" (click)="openBoardSettings()" aria-label="Ajustes del tablero"
+                title="Ajustes del tablero">⋯</button>
+      }
+      @if (board()?.archivedAt) {
+        <span class="read-only-badge">Archivado: solo lectura</span>
+      } @else if (board() && !canEdit()) {
         <span class="read-only-badge">Solo lectura</span>
+      }
+      @if (canRestoreBoard()) {
+        <button class="btn btn-sm" type="button" (click)="restoreBoard()" [disabled]="busy()">Restaurar tablero</button>
       }
       @if (realtime.status() === 'lost') {
         <span class="sync-badge" role="status">Sin conexión: reintentando. Los cambios de otros no se verán hasta reconectar.</span>
       }
     </div>
-    @if (canEdit()) {
-      <div class="board-tools">
+    <div class="board-tools">
+      <form class="inline-form" [formGroup]="searchForm" (ngSubmit)="search()" role="search">
+        <label class="visually-hidden" for="board-search">Buscar tareas por codigo o titulo</label>
+        <input id="board-search" class="input" formControlName="q" placeholder="Buscar tareas" autocomplete="off" />
+        <button class="btn" type="submit">Buscar</button>
+      </form>
+      @if (canEdit()) {
         <form class="inline-form" [formGroup]="columnForm" (ngSubmit)="addColumn()">
           <label class="visually-hidden" for="new-column">Nueva columna</label>
           <input id="new-column" class="input" formControlName="name" placeholder="Nueva columna" maxlength="255" />
@@ -23,8 +37,8 @@
           <input id="new-swimlane" class="input" formControlName="name" placeholder="Nuevo swimlane" maxlength="255" />
           <button class="btn" type="submit" [disabled]="swimlaneForm.invalid || busy()">Añadir swimlane</button>
         </form>
-      </div>
-    }
+      }
+    </div>
   </header>
 
   @if (error()) {
@@ -32,6 +46,32 @@
   }
   @if (notice()) {
     <div class="alert alert-info" role="status">{{ notice() }}</div>
+  }
+
+  @if (searchResults(); as results) {
+    <section class="search-results" aria-labelledby="search-results-title">
+      <div class="search-results-header">
+        <h2 id="search-results-title">
+          @switch (results.length) {
+            @case (0) { Ninguna tarea activa coincide con la busqueda. }
+            @case (1) { 1 resultado }
+            @default { {{ results.length }} resultados }
+          }
+        </h2>
+        <button class="btn btn-sm" type="button" (click)="clearSearch()">Cerrar</button>
+      </div>
+      @if (results.length > 0) {
+        <ul>
+          @for (task of results; track task.id) {
+            <li>
+              <span class="task-code">{{ task.code }}</span>
+              <span class="task-title">{{ task.title }}</span>
+              <span class="result-location">{{ location(task) }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
   }
 
   @if (loading()) {
@@ -145,8 +185,34 @@
   @if (boardElementForm(); as current) {
     <div class="dialog-backdrop" (click)="closeBoardElementForm()"></div>
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="board-element-form-title">
-      <h2 id="board-element-form-title">{{ current.mode === 'column' ? 'Ajustar columna' : 'Renombrar swimlane' }}</h2>
-      @if (current.mode === 'column') {
+      <h2 id="board-element-form-title">
+        {{ current.mode === 'column' ? 'Ajustar columna' : current.mode === 'swimlane' ? 'Ajustar swimlane' : 'Ajustar tablero' }}
+      </h2>
+      @if (current.mode !== 'board' && elementIndex().count > 1) {
+        <div class="reorder-actions">
+          <span>Orden:</span>
+          <button class="btn btn-sm" type="button" (click)="moveElement(-1)" [disabled]="busy() || elementIndex().index === 0">
+            {{ current.mode === 'column' ? '← Antes' : '↑ Subir' }}
+          </button>
+          <button class="btn btn-sm" type="button" (click)="moveElement(1)"
+                  [disabled]="busy() || elementIndex().index === elementIndex().count - 1">
+            {{ current.mode === 'column' ? 'Después →' : '↓ Bajar' }}
+          </button>
+        </div>
+      }
+      @if (current.mode === 'board') {
+        <form [formGroup]="boardSettingsForm" (ngSubmit)="submitBoardSettings()">
+          <div class="form-group">
+            <label for="board-name">Nombre</label>
+            <input id="board-name" formControlName="name" maxlength="255" autocomplete="off" />
+          </div>
+          <div class="dialog-actions">
+            <button class="btn btn-outline-danger" type="button" (click)="archiveBoard()" [disabled]="busy()">Archivar tablero</button>
+            <button class="btn" type="button" (click)="closeBoardElementForm()">Cancelar</button>
+            <button class="btn btn-primary" type="submit" [disabled]="busy()">Guardar</button>
+          </div>
+        </form>
+      } @else if (current.mode === 'column') {
         <form [formGroup]="columnSettingsForm" (ngSubmit)="submitColumnSettings()">
           <div class="form-group">
             <label for="column-name">Nombre</label>
@@ -165,6 +231,7 @@
           </div>
           <div class="dialog-actions">
             <button class="btn btn-outline-danger" type="button" (click)="archiveColumn()" [disabled]="busy()">Archivar columna</button>
+            <button class="btn btn-danger" type="button" (click)="deleteColumn()" [disabled]="busy()">Eliminar columna</button>
             <button class="btn" type="button" (click)="closeBoardElementForm()">Cancelar</button>
             <button class="btn btn-primary" type="submit" [disabled]="busy()">Guardar</button>
           </div>
@@ -176,6 +243,7 @@
             <input id="swimlane-name" formControlName="name" maxlength="255" autocomplete="off" />
           </div>
           <div class="dialog-actions">
+            <button class="btn btn-danger" type="button" (click)="deleteSwimlane()" [disabled]="busy()">Eliminar swimlane</button>
             <button class="btn" type="button" (click)="closeBoardElementForm()">Cancelar</button>
             <button class="btn btn-primary" type="submit" [disabled]="busy()">Guardar</button>
           </div>
