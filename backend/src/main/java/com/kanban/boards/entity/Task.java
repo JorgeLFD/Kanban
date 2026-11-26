@@ -36,6 +36,7 @@ public class Task {
     @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
     private void touch() { updatedAt = Instant.now(); }
     public UUID getId() { return id; } public UUID getBoardId() { return boardId; } public UUID getColumnId() { return columnId; }
+    public void setColumnId(UUID columnId) { if (!Objects.equals(this.columnId, columnId)) touch(); this.columnId = columnId; this.column = null; }
     public UUID getSwimlaneId() { return swimlaneId; } public void setSwimlaneId(UUID swimlaneId) { if (!Objects.equals(this.swimlaneId, swimlaneId)) touch(); this.swimlaneId = swimlaneId; }
     public void clearSwimlane() { if (swimlaneId != null) touch(); this.swimlaneId = null; this.swimlane = null; }
     public String getCode() { return code; } public void setCode(String code) { if (!Objects.equals(this.code, code)) touch(); this.code = code; }

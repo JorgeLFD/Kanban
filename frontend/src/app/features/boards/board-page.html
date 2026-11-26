@@ -1,0 +1,132 @@
+<div class="board-page">
+  <header class="board-header">
+    <div class="board-title">
+      <a class="back-link" routerLink="/">&larr; Tableros</a>
+      <h1>{{ board()?.name ?? 'Tablero' }}</h1>
+      @if (board() && !canEdit()) {
+        <span class="read-only-badge">Solo lectura</span>
+      }
+    </div>
+    @if (canEdit()) {
+      <div class="board-tools">
+        <form class="inline-form" [formGroup]="columnForm" (ngSubmit)="addColumn()">
+          <label class="visually-hidden" for="new-column">Nueva columna</label>
+          <input id="new-column" formControlName="name" placeholder="Nueva columna" maxlength="255" />
+          <button class="btn" type="submit" [disabled]="columnForm.invalid || busy()">Añadir columna</button>
+        </form>
+        <form class="inline-form" [formGroup]="swimlaneForm" (ngSubmit)="addSwimlane()">
+          <label class="visually-hidden" for="new-swimlane">Nuevo swimlane</label>
+          <input id="new-swimlane" formControlName="name" placeholder="Nuevo swimlane" maxlength="255" />
+          <button class="btn" type="submit" [disabled]="swimlaneForm.invalid || busy()">Añadir swimlane</button>
+        </form>
+      </div>
+    }
+  </header>
+
+  @if (error()) {
+    <div class="alert alert-error" role="alert">{{ error() }}</div>
+  }
+  @if (notice()) {
+    <div class="alert alert-info" role="status">{{ notice() }}</div>
+  }
+
+  @if (loading()) {
+    <p class="empty">Cargando tablero...</p>
+  } @else if (board() && sortedColumns().length === 0) {
+    <p class="empty">
+      Este tablero todavia no tiene columnas.
+      @if (canEdit()) { Añade la primera con el campo «Nueva columna». }
+    </p>
+  } @else if (board()) {
+    <div class="board-scroll">
+      <div class="board-grid" [style.grid-template-columns]="'repeat(' + sortedColumns().length + ', minmax(16rem, 1fr))'">
+        @for (column of sortedColumns(); track column.id) {
+          <div class="column-header" [class.wip-exceeded]="column.wipExceeded">
+            <h2>{{ column.name }}</h2>
+            <span class="wip" [title]="column.wipLimit === null ? 'Tareas activas' : 'Tareas activas / limite WIP (' + column.wipMode + ')'">
+              {{ wipLabel(column) }}
+            </span>
+            @if (canEdit()) {
+              <button class="btn-icon" type="button" (click)="openCreate(column.id)"
+                      [attr.aria-label]="'Nueva tarea en ' + column.name" title="Nueva tarea">+</button>
+            }
+          </div>
+        }
+
+        @for (row of rows(); track row.id) {
+          @if (row.name) {
+            <div class="row-title" [style.grid-column]="'1 / -1'">{{ row.name }}</div>
+          }
+          @for (column of sortedColumns(); track column.id) {
+            <div class="cell">
+              @for (task of tasksIn(column.id, row.id); track task.id) {
+                <article class="task-card">
+                  <button class="task-body" type="button" (click)="canEdit() && openEdit(task)"
+                          [disabled]="!canEdit()" [attr.aria-label]="'Editar ' + task.code">
+                    <span class="task-code">{{ task.code }}</span>
+                    <span class="task-title">{{ task.title }}</span>
+                  </button>
+                  @if (canEdit()) {
+                    <div class="task-actions">
+                      <button type="button" (click)="move(task, 'left')" [disabled]="busy() || !canMove(task, 'left')"
+                              aria-label="Mover a la columna anterior" title="Columna anterior">&larr;</button>
+                      <button type="button" (click)="move(task, 'up')" [disabled]="busy() || !canMove(task, 'up')"
+                              aria-label="Subir" title="Subir">&uarr;</button>
+                      <button type="button" (click)="move(task, 'down')" [disabled]="busy() || !canMove(task, 'down')"
+                              aria-label="Bajar" title="Bajar">&darr;</button>
+                      <button type="button" (click)="move(task, 'right')" [disabled]="busy() || !canMove(task, 'right')"
+                              aria-label="Mover a la columna siguiente" title="Columna siguiente">&rarr;</button>
+                      <button type="button" class="archive" (click)="archive(task)" [disabled]="busy()"
+                              [attr.aria-label]="'Archivar ' + task.code" title="Archivar">Archivar</button>
+                    </div>
+                  }
+                </article>
+              }
+            </div>
+          }
+        }
+      </div>
+    </div>
+  }
+
+  @if (taskForm(); as current) {
+    <div class="dialog-backdrop" (click)="closeForm()"></div>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="task-form-title">
+      <h2 id="task-form-title">{{ current.mode === 'create' ? 'Nueva tarea' : 'Editar tarea' }}</h2>
+      <p class="dialog-context">Columna: {{ formColumnName() }}</p>
+      <form [formGroup]="form" (ngSubmit)="submitTask()">
+        <div class="form-group">
+          <label for="task-code">Codigo</label>
+          <input id="task-code" formControlName="code" maxlength="64" autocomplete="off" />
+          @if (form.controls.code.touched && form.controls.code.invalid) {
+            <span class="field-error">El codigo es obligatorio (maximo 64 caracteres).</span>
+          }
+        </div>
+        <div class="form-group">
+          <label for="task-title">Titulo</label>
+          <input id="task-title" formControlName="title" maxlength="255" autocomplete="off" />
+          @if (form.controls.title.touched && form.controls.title.invalid) {
+            <span class="field-error">El titulo es obligatorio (maximo 255 caracteres).</span>
+          }
+        </div>
+        @if (current.mode === 'create' && swimlanes().length > 0) {
+          <div class="form-group">
+            <label for="task-swimlane">Swimlane</label>
+            <select id="task-swimlane" formControlName="swimlaneId">
+              <option value="">Sin asignar</option>
+              @for (lane of swimlanes(); track lane.id) {
+                <option [value]="lane.id">{{ lane.name }}</option>
+              }
+            </select>
+          </div>
+        }
+        <div class="dialog-actions">
+          <button class="btn" type="button" (click)="closeForm()">Cancelar</button>
+          <button class="btn btn-primary" type="submit" [disabled]="busy()">
+            {{ current.mode === 'create' ? 'Crear' : 'Guardar' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  }
+</div>

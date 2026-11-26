@@ -1,0 +1,137 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+
+export type WipMode = 'FLEXIBLE' | 'STRICT';
+
+export interface BoardResponse {
+  id: string;
+  name: string;
+  description: string | null;
+  ownerId: string;
+  ownerDisplayName: string | null;
+  createdAt: string;
+  updatedAt: string;
+  archivedAt: string | null;
+  version: number;
+  readOnly: boolean;
+}
+
+export interface BoardListResponse {
+  active: BoardResponse[];
+  archived: BoardResponse[];
+}
+
+export interface ColumnResponse {
+  id: string;
+  boardId: string;
+  name: string;
+  position: number;
+  wipLimit: number | null;
+  wipMode: WipMode;
+  archivedAt: string | null;
+  version: number;
+  activeTaskCount: number;
+  wipExceeded: boolean;
+  readOnly: boolean;
+}
+
+export interface SwimlaneResponse {
+  id: string;
+  boardId: string;
+  name: string;
+  position: number;
+  version: number;
+  readOnly: boolean;
+}
+
+export interface TaskResponse {
+  id: string;
+  boardId: string;
+  columnId: string;
+  swimlaneId: string | null;
+  code: string;
+  title: string;
+  position: number | null;
+  archived: boolean;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+}
+
+/** Respuesta de las escrituras de tareas: la tarea y, separado, el contexto de la operacion. */
+export interface TaskMutationResponse {
+  task: TaskResponse;
+  operation: { wipWarning: boolean };
+}
+
+export interface CreateTaskRequest {
+  columnId: string;
+  swimlaneId: string | null;
+  code: string;
+  title: string;
+}
+
+export interface MoveTaskRequest {
+  expectedVersion: number;
+  columnId: string;
+  swimlaneId: string | null;
+  /** Indice en el grupo destino despues de retirar la tarea de su grupo de origen. */
+  position: number;
+}
+
+@Injectable({ providedIn: 'root' })
+export class BoardApiService {
+  private readonly http = inject(HttpClient);
+  private readonly base = '/api/boards';
+
+  listBoards(): Observable<BoardListResponse> {
+    return this.http.get<BoardListResponse>(this.base);
+  }
+
+  createBoard(name: string): Observable<BoardResponse> {
+    return this.http.post<BoardResponse>(this.base, { name, description: null });
+  }
+
+  getBoard(boardId: string): Observable<BoardResponse> {
+    return this.http.get<BoardResponse>(`${this.base}/${boardId}`);
+  }
+
+  listColumns(boardId: string): Observable<ColumnResponse[]> {
+    return this.http.get<ColumnResponse[]>(`${this.base}/${boardId}/columns`);
+  }
+
+  createColumn(boardId: string, name: string): Observable<ColumnResponse> {
+    return this.http.post<ColumnResponse>(`${this.base}/${boardId}/columns`, { name });
+  }
+
+  listSwimlanes(boardId: string): Observable<SwimlaneResponse[]> {
+    return this.http.get<SwimlaneResponse[]>(`${this.base}/${boardId}/swimlanes`);
+  }
+
+  createSwimlane(boardId: string, name: string): Observable<SwimlaneResponse> {
+    return this.http.post<SwimlaneResponse>(`${this.base}/${boardId}/swimlanes`, { name });
+  }
+
+  listTasks(boardId: string): Observable<TaskResponse[]> {
+    return this.http.get<TaskResponse[]>(`${this.base}/${boardId}/tasks`);
+  }
+
+  createTask(boardId: string, req: CreateTaskRequest): Observable<TaskMutationResponse> {
+    return this.http.post<TaskMutationResponse>(`${this.base}/${boardId}/tasks`, req);
+  }
+
+  updateTask(boardId: string, task: TaskResponse, code: string, title: string): Observable<TaskMutationResponse> {
+    return this.http.patch<TaskMutationResponse>(`${this.base}/${boardId}/tasks/${task.id}`,
+      { expectedVersion: task.version, code, title });
+  }
+
+  moveTask(boardId: string, taskId: string, req: MoveTaskRequest): Observable<TaskMutationResponse> {
+    return this.http.post<TaskMutationResponse>(`${this.base}/${boardId}/tasks/${taskId}/move`, req);
+  }
+
+  archiveTask(boardId: string, task: TaskResponse): Observable<TaskMutationResponse> {
+    return this.http.post<TaskMutationResponse>(`${this.base}/${boardId}/tasks/${task.id}/archive`, null,
+      { params: { expectedVersion: String(task.version) } });
+  }
+}

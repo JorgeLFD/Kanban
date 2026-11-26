@@ -7,18 +7,19 @@
 - **Proyecto:** Kanban, aplicación web de gestión de tableros para equipos de 5–15 usuarios.
 - **Objetivo actual:** completar el Hito 2a, Incremento 4: ciclo de vida de tareas, WIP, archivado/restauración, concurrencia y sincronización en tiempo real.
 - **Hito e incremento:** Hito 2a — Incremento 4, diseño técnico Rev18.
-- **Estado general:** **EN DESARROLLO — UC-01 PUBLICADA EN `master`; UC-02 IMPLEMENTADA Y PROBADA EN LOCAL, SIN COMMIT** (125/125 backend con Testcontainers, 27/27 frontend). El incremento 4 sigue abierto.
-- **Último commit publicado:** `b6b6a04` en `master` (fusión del PR #1, UC-01).
-- **Última actualización del registro:** 25/11/2026.
+- **Estado general:** **EN DESARROLLO — UC-01 Y UC-02 PUBLICADAS EN `master`; CORTE VERTICAL IMPLEMENTADO Y PROBADO EN LOCAL, SIN COMMIT** (141/141 backend, 32/32 frontend, probado a mano en la app). El incremento 4 sigue abierto.
+- **Último commit publicado:** `b65fffa` en `master` (fusión del PR #2, UC-02). CI en verde sobre ese commit.
+- **Última actualización del registro:** 26/11/2026.
 - **Modelo de trabajo:** [`ADR-002`](ADR-002-modelo-de-trabajo.md), vigente desde el 25/11/2026. Claude implementa el núcleo y sus pruebas, Cline hace las tareas mecánicas con prompts cortos, y se trabaja una unidad por sesión.
 
 ## Siguiente sesión — empezar aquí
 
-**Estado:** UC-02 implementada y probada en local el 25/11/2026 en la rama `feat/uc-02-testcontainers-ci` (ver «UC-02» en §B). Sin commit.
+**Estado:** corte vertical implementado y probado en local el 26/11/2026 en la rama `feat/corte-vertical-tareas` (ver «Corte vertical» en §B). Sin commit.
 
-1. Pendiente del PO: aprobar la [`ADR-003`](ADR-003-testcontainers-y-ci.md) y autorizar commit, push y PR. El primer run del workflow en GitHub es la validación de UC-02.
-2. Siguiente unidad: el **corte vertical** (ADR-001 D5): crear/editar/mover/archivar tareas + pantalla de tablero. Sus flujos críticos, con pruebas HTTP sin `@Transactional` (resto de H6).
-3. Leer este archivo, `ADR-001`, `ADR-002` y `ADR-003`. No hace falta releer la auditoría ni los prompts de `docs/cline/`.
+1. Pendiente del PO: probar la pantalla y autorizar commit, push y PR. La CI del PR es la validación.
+2. Siguiente unidad propuesta (ADR-001 D5, «después»): restaurar y eliminar tareas individualmente, y la pantalla de archivo con buscador. Después, WebSocket.
+3. Tareas para Cline (mecánicas, siguen el patrón de `features/boards/`): renombrar/archivar columnas y swimlanes y configurar WIP desde la pantalla de tablero.
+4. Leer este archivo, `ADR-001`, `ADR-002` y `ADR-003`. No hace falta releer la auditoría ni los prompts de `docs/cline/`.
 
 ## B. Situación actual
 
@@ -84,14 +85,24 @@
   - **Ejecución:** contenedor temporal `kanban-uc01-pg` (127.0.0.1:55432), 9 migraciones aplicadas allí. `mvnw -o test`: **123 tests, 0 fallos, BUILD SUCCESS**. Segunda ejecución de `BoardCoordinationIntegrationTest`: 3/3. UC1-03: el `lock_timeout` expiró a los 5123 ms. Vitest: **27/27 en 5 suites**. Bloque B ejecutado y verificado: sin recursos `kanban.uc01`; `kanban-postgres` y `kanban-sonarqube` intactos.
   - **Estado:** implementado, probado y publicado en `master` (PR #1).
 
-- **UC-02 — Testcontainers + CI (25/11/2026, Claude):** [`ADR-003`](ADR-003-testcontainers-y-ci.md), propuesta.
+- **UC-02 — Testcontainers + CI (25/11/2026, Claude):** [`ADR-003`](ADR-003-testcontainers-y-ci.md), aprobada.
   - **Testcontainers 2.0.5** (BOM de Spring Boot): `PostgresTestContainer` arranca un `postgres:16` efímero por JVM (puerto aleatorio, sin volúmenes; Ryuk lo elimina al terminar).
   - **H17 corregido:** `TestDatabaseGuardContextCustomizerFactory` inyecta la URL del contenedor y `TestDatabaseGuard` exige la URL JDBC completa, no solo el nombre de la base. `kanban_test` y la base de desarrollo quedan rechazadas.
   - **H16 corregido:** eliminados `src/test/resources/application.yml` y `application-diag-auth.yml`. `TestConfigurationIntegrationTest` comprueba `open-in-view=false`, `ddl-auto=validate` y `SHOW lock_timeout = 5s`.
   - **H7 corregido:** `.github/workflows/ci.yml` (backend con `./mvnw test` en Java 25; frontend con `npm ci` y `npm test -- --no-watch` en Node 24). `backend/mvnw` marcado como ejecutable en git.
   - **H19 corregido:** el README ya no pide variables de conexión para las pruebas.
   - **Ejecución local:** `mvnw -o test`: **125 tests, 0 fallos, BUILD SUCCESS**, sin variables `DB_*`, `SPRING_*` ni `ADMIN_*`. La guarda rechazó los dos contextos de prueba que apuntaban a `kanban_test` y `kanban`. Vitest: 27/27. Tras la ejecución no quedó ningún contenedor de Testcontainers; `kanban-postgres` y `kanban-sonarqube` intactos.
-  - **No verificado:** el workflow en GitHub Actions (no se ha ejecutado nunca).
+  - **Validado:** CI en verde en GitHub Actions sobre `916f8e3` (PR #2) y sobre `b65fffa` (`master`, tras la fusión).
+  - **Estado:** publicado en `master` (PR #2).
+
+- **Corte vertical (26/11/2026, Claude):** ADR-001 D5, rama `feat/corte-vertical-tareas`.
+  - **Backend:** `POST /tasks` (crear al final del grupo), `PATCH /tasks/{id}` (código y título), `POST /tasks/{id}/move` (mover o reordenar; `position` se limita al final) y `POST /tasks/{id}/archive?expectedVersion=`. Todas empiezan con `lockForWrite` y no toman locks de fila (ADR-001 D1). Respuesta `{ task, operation: { wipWarning } }` (Rev18 §4.3). Código único entre activas sin distinguir mayúsculas, comparado en la base con `lower(trim())`, la misma función que el índice. WIP STRICT rechaza; FLEXIBLE avisa; solo cuenta al crear o al cambiar de columna. Al archivar se guarda `archived_position` y se renumera el grupo.
+  - **D2 comprobado:** al reordenar dentro del grupo, la tarea movida sube exactamente una versión y las vecinas no cambian. Hallazgo: `PESSIMISTIC_FORCE_INCREMENT` (emite solo `update task set version`, sin `FOR UPDATE`) debe pedirse **antes** del primer `flush`; si la tarea ya se escribió en esa transacción, Hibernate no incrementa nada.
+  - **Defecto previo corregido:** `GET /api/boards` sin búsqueda respondía 500 (`lower(bytea)`: PostgreSQL no infiere el tipo de un parámetro `null`). Ahora se pasa cadena vacía. Prueba de regresión en `BoardControllerIntegrationTest`, comprobada en rojo sin la corrección.
+  - **Pruebas:** `TaskLifecycleHttpIntegrationTest`, 15 casos HTTP sin `@Transactional` (cubre el resto de H6): alta, validaciones, código único, WIP, edición, conflictos de versión, reordenar, mover entre columnas y swimlanes, archivar, permisos (ADMIN, no miembro, anónimo, tablero archivado) y dos de concurrencia con PostgreSQL real (8 altas simultáneas contra WIP 3 y código único; 6 movimientos simultáneos con posiciones consecutivas).
+  - **Frontend:** `BoardApiService`, ruta `/boards/:boardId` con `BoardPageComponent` (columnas, swimlanes, «Sin asignar» solo si tiene tareas, contador WIP, `+` por columna, edición al pulsar la tarjeta, botones ← ↑ ↓ → y Archivar) y lista y alta de tableros en la página de inicio. Lógica de disposición y movimiento en `board-layout.ts` con 5 pruebas. Un 409 no se reintenta: se muestra el mensaje y se recarga el tablero.
+  - **Ejecución local:** backend 141/141, frontend 32/32. Prueba manual en la app real contra un PostgreSQL desechable: crear tablero, columnas, swimlane y tareas; código duplicado rechazado con el formulario abierto; subir, mover de columna, editar y archivar; conflicto de versión desde otra sesión (aviso y recarga con el dato nuevo); aviso WIP flexible y columna marcada. Vista móvil: funciona con desplazamiento horizontal. Contenedor desechable eliminado; `kanban-postgres` y `kanban-sonarqube` intactos.
+  - **Fuera de esta unidad:** restaurar y eliminar tareas, archivo con buscador, drag & drop, alternativa móvil propia, WebSocket.
 
 ### En curso
 
@@ -156,7 +167,8 @@ Para deuda técnica que no sea necesaria para cerrar este incremento, consultar 
 
 ### Última ejecución registrada
 
-- **UC-02 (25/11/2026), local, rama `feat/uc-02-testcontainers-ci` sin commit:** backend 125/125 con Testcontainers (`postgres:16`), frontend 27/27. Java 25, Node 24.22.1. La CI todavía no se ha ejecutado.
+- **Corte vertical (26/11/2026), local, rama `feat/corte-vertical-tareas` sin commit:** backend 141/141, frontend 32/32 en 6 suites. Prueba manual en la app real. La CI todavía no se ha ejecutado.
+- **UC-02 (25/11/2026), CI de GitHub Actions:** verde sobre `916f8e3` (PR #2, 1 min 30 s) y sobre `b65fffa` (`master`, 1 min 24 s). En local: backend 125/125 con Testcontainers (`postgres:16`), frontend 27/27. Java 25, Node 24.22.1.
 
 ### Ejecución de regresión de noviembre
 
@@ -181,9 +193,9 @@ No se debe marcar una capacidad como validada solo porque exista código o una p
 
 ## G. Estado Git
 
-- **Rama actual:** `feat/uc-02-testcontainers-ci`, creada desde `b6b6a04`. Cambios de UC-02 sin commit.
-- **Último commit publicado en `origin/master`:** `b6b6a04` — `Merge pull request #1 from JorgeLFD/fix/uc-01-coordinacion-tablero`, que incorpora `1a1af78` (`fix: board-level write coordination and UC-01 corrective unit`). Fusionado por el PO el 25/11/2026.
-- **Rama `fix/uc-01-coordinacion-tablero`:** fusionada; se puede borrar.
+- **Rama actual:** `feat/corte-vertical-tareas`, creada desde `b65fffa`. Cambios del corte vertical y de la documentación de UC-02 sin commit.
+- **Último commit publicado en `origin/master`:** `b65fffa` — `Merge pull request #2 from JorgeLFD/feat/uc-02-testcontainers-ci`, que incorpora `916f8e3` (UC-02). Fusionado por el PO el 25/11/2026.
+- **Ramas `fix/uc-01-coordinacion-tablero` y `feat/uc-02-testcontainers-ci`:** fusionadas y borradas en local; en GitHub siguen existiendo y se pueden borrar.
 - **Cambios locales sin versionar:** `.clinerules/`, que se ha dejado fuera de los commits a propósito.
 - **Autoría:** los commits y PR no llevan atribución a herramientas de IA.
 - No se incluyen secretos ni credenciales.

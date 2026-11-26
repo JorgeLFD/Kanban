@@ -32,13 +32,14 @@ class TaskServiceTest {
     @Mock BoardColumnRepository columns;
     @Mock SwimlaneRepository swimlanes;
     @Mock UserDetails principal;
+    @Mock jakarta.persistence.EntityManager entityManager;
 
     private TaskService service;
     private final UUID boardId = UUID.randomUUID();
 
     @BeforeEach
     void setUp() {
-        service = new TaskService(tasks, access, columns, swimlanes);
+        service = new TaskService(tasks, access, columns, swimlanes, entityManager);
     }
 
     @Test

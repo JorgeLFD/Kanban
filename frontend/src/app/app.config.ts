@@ -3,7 +3,7 @@ import {
   provideBrowserGlobalErrorListeners,
   provideAppInitializer
 } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
 import {
   provideHttpClient,
   withFetch,
@@ -21,7 +21,7 @@ import { sessionInitializer } from './core/app.initializer';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes),
+    provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(
       withFetch(),
       withXsrfConfiguration({

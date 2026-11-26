@@ -124,3 +124,39 @@
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
 }
+
+.board-list {
+  list-style: none;
+  margin: 0.75rem 0;
+  padding: 0;
+  text-align: left;
+
+  li { padding: 0.35rem 0; border-bottom: 1px solid #eee; }
+  a { color: #4a90e2; &:hover { text-decoration: underline; } }
+}
+
+.archived-tag {
+  font-size: 0.75rem;
+  color: #888;
+}
+
+.boards-error { color: #c0392b; }
+
+.new-board {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+
+  input { flex: 1; padding: 0.4rem 0.55rem; border: 1px solid #ccc; border-radius: 4px; font: inherit; }
+  button { padding: 0.4rem 0.8rem; border: 1px solid #4a90e2; border-radius: 4px; background: #4a90e2; color: #fff; cursor: pointer; }
+  button:disabled { opacity: 0.5; cursor: default; }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
