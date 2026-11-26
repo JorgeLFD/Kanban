@@ -6,7 +6,7 @@
 
   <form class="search" [formGroup]="searchForm" (ngSubmit)="search()" role="search">
     <label class="visually-hidden" for="archive-search">Buscar por codigo o titulo</label>
-    <input id="archive-search" formControlName="q" placeholder="Buscar por codigo o titulo" autocomplete="off" />
+    <input id="archive-search" class="input" formControlName="q" placeholder="Buscar por codigo o titulo" autocomplete="off" />
     <button class="btn" type="submit" [disabled]="loading()">Buscar</button>
   </form>
 
@@ -39,7 +39,7 @@
             <div class="task-actions">
               <button class="btn" type="button" (click)="restore(task)" [disabled]="busy() || blockedByColumn(task)"
                       [title]="blockedByColumn(task) ? 'Restaura antes la columna' : 'Restaurar'">Restaurar</button>
-              <button class="btn btn-danger" type="button" (click)="remove(task)" [disabled]="busy()">Eliminar</button>
+              <button class="btn btn-outline-danger" type="button" (click)="remove(task)" [disabled]="busy()">Eliminar</button>
             </div>
             @if (blockedByColumn(task)) {
               <p class="blocked">Para restaurarla, restaura antes la columna «{{ columnName(task.columnId) }}».</p>

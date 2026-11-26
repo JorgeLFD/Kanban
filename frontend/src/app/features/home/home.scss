@@ -1,3 +1,5 @@
+// Solo la distribución de la página de inicio. Botones, enlaces y campos son comunes (src/styles/_components.scss).
+
 .home-container {
   min-height: 100vh;
   display: flex;
@@ -5,8 +7,6 @@
   align-items: center;
   justify-content: center;
   padding: 2rem;
-  font-family: sans-serif;
-  background-color: #f5f5f5;
 }
 
 .home-header {
@@ -23,14 +23,13 @@
     h1 {
       font-size: 2.5rem;
       font-weight: 700;
-      color: #1a1a2e;
+      color: var(--color-heading);
       margin: 0 0 0.5rem;
     }
 
     .subtitle {
       font-size: 1rem;
-      color: #555;
-      margin: 0;
+      color: var(--color-text-secondary);
     }
   }
 
@@ -43,39 +42,35 @@
     .user-name {
       font-size: 0.95rem;
       font-weight: 600;
-      color: #1a1a2e;
+      color: var(--color-heading);
     }
 
     .user-role {
       font-size: 0.75rem;
-      color: #888;
+      color: var(--color-text-subtle);
       text-transform: uppercase;
       letter-spacing: 0.05em;
     }
 
     .nav-link {
       font-size: 0.85rem;
-      color: #4a90e2;
-      text-decoration: none;
       margin-top: 0.2rem;
-
-      &:hover { text-decoration: underline; }
     }
 
     .logout-button {
       margin-top: 0.4rem;
       background: transparent;
-      border: 1px solid #ccc;
-      border-radius: 4px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
       padding: 0.3rem 0.8rem;
       font-size: 0.8rem;
-      color: #666;
+      color: var(--color-text-muted);
       cursor: pointer;
       transition: all 0.2s;
 
       &:hover:not(:disabled) {
-        border-color: #c0392b;
-        color: #c0392b;
+        border-color: var(--color-danger);
+        color: var(--color-danger);
       }
 
       &:disabled {
@@ -87,9 +82,9 @@
 }
 
 .welcome-card {
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
   padding: 2rem 2.5rem;
   text-align: center;
   min-width: 300px;
@@ -99,14 +94,13 @@
   h2 {
     font-size: 1.2rem;
     font-weight: 600;
-    color: #1a1a2e;
+    color: var(--color-heading);
     margin: 0 0 0.75rem;
   }
 
   p {
     font-size: 0.95rem;
-    color: #666;
-    margin: 0;
+    color: var(--color-text-muted);
   }
 }
 
@@ -115,14 +109,8 @@
 
   p {
     font-size: 0.8rem;
-    color: #aaa;
-    margin: 0;
+    color: var(--color-text-faint);
   }
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
 }
 
 .board-list {
@@ -131,32 +119,21 @@
   padding: 0;
   text-align: left;
 
-  li { padding: 0.35rem 0; border-bottom: 1px solid #eee; }
-  a { color: #4a90e2; &:hover { text-decoration: underline; } }
+  li { padding: 0.35rem 0; border-bottom: 1px solid var(--color-border-faint); }
 }
 
 .archived-tag {
   font-size: 0.75rem;
-  color: #888;
+  color: var(--color-text-subtle);
 }
 
-.boards-error { color: #c0392b; }
+.boards-error { color: var(--color-danger); }
 
 .new-board {
   display: flex;
   gap: 0.5rem;
   margin-top: 0.75rem;
 
-  input { flex: 1; padding: 0.4rem 0.55rem; border: 1px solid #ccc; border-radius: 4px; font: inherit; }
-  button { padding: 0.4rem 0.8rem; border: 1px solid #4a90e2; border-radius: 4px; background: #4a90e2; color: #fff; cursor: pointer; }
-  button:disabled { opacity: 0.5; cursor: default; }
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
+  .input { flex: 1; padding: 0.4rem 0.55rem; font-size: 1rem; }
+  .btn { font-size: 1rem; }
 }

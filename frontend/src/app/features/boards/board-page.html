@@ -3,7 +3,7 @@
     <div class="board-title">
       <a class="back-link" routerLink="/">&larr; Tableros</a>
       <h1>{{ board()?.name ?? 'Tablero' }}</h1>
-      <a class="archive-link" [routerLink]="['/boards', boardId(), 'archive']">Archivo</a>
+      <a class="link archive-link" [routerLink]="['/boards', boardId(), 'archive']">Archivo</a>
       @if (board() && !canEdit()) {
         <span class="read-only-badge">Solo lectura</span>
       }
@@ -12,12 +12,12 @@
       <div class="board-tools">
         <form class="inline-form" [formGroup]="columnForm" (ngSubmit)="addColumn()">
           <label class="visually-hidden" for="new-column">Nueva columna</label>
-          <input id="new-column" formControlName="name" placeholder="Nueva columna" maxlength="255" />
+          <input id="new-column" class="input" formControlName="name" placeholder="Nueva columna" maxlength="255" />
           <button class="btn" type="submit" [disabled]="columnForm.invalid || busy()">Añadir columna</button>
         </form>
         <form class="inline-form" [formGroup]="swimlaneForm" (ngSubmit)="addSwimlane()">
           <label class="visually-hidden" for="new-swimlane">Nuevo swimlane</label>
-          <input id="new-swimlane" formControlName="name" placeholder="Nuevo swimlane" maxlength="255" />
+          <input id="new-swimlane" class="input" formControlName="name" placeholder="Nuevo swimlane" maxlength="255" />
           <button class="btn" type="submit" [disabled]="swimlaneForm.invalid || busy()">Añadir swimlane</button>
         </form>
       </div>
@@ -161,7 +161,7 @@
             </select>
           </div>
           <div class="dialog-actions">
-            <button class="btn archive-dialog" type="button" (click)="archiveColumn()" [disabled]="busy()">Archivar columna</button>
+            <button class="btn btn-outline-danger" type="button" (click)="archiveColumn()" [disabled]="busy()">Archivar columna</button>
             <button class="btn" type="button" (click)="closeBoardElementForm()">Cancelar</button>
             <button class="btn btn-primary" type="submit" [disabled]="busy()">Guardar</button>
           </div>

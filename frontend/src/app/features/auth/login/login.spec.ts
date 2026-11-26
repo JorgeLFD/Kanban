@@ -108,7 +108,7 @@ describe('LoginComponent', () => {
 
     expect(component.errorMessage()).toContain('usuario o la contrase');
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.error-banner')).toBeTruthy();
+    expect(compiled.querySelector('.alert-error')).toBeTruthy();
   });
 
   it('should show connection error message on status 0', () => {
