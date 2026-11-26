@@ -25,14 +25,15 @@ export function groupTasks(tasks: TaskResponse[]): Map<string, TaskResponse[]> {
 
 /**
  * Especificacion §5.1: sin swimlanes, las tareas van directamente en sus columnas (una sola fila sin titulo).
- * Con swimlanes, «Sin asignar» solo aparece si contiene tareas, y siempre al final.
+ * Con swimlanes, «Sin asignar» solo aparece si contiene tareas, y siempre al final. Mientras se arrastra una
+ * tarjeta ({@code dragging}) aparece siempre, para poder soltarla alli.
  */
-export function boardRows(swimlanes: SwimlaneResponse[], tasks: TaskResponse[]): BoardRow[] {
+export function boardRows(swimlanes: SwimlaneResponse[], tasks: TaskResponse[], dragging = false): BoardRow[] {
   if (swimlanes.length === 0) return [{ id: null, name: '' }];
   const rows: BoardRow[] = [...swimlanes]
     .sort((a, b) => a.position - b.position)
     .map(s => ({ id: s.id, name: s.name }));
-  if (tasks.some(t => t.swimlaneId === null)) rows.push({ id: null, name: 'Sin asignar' });
+  if (dragging || tasks.some(t => t.swimlaneId === null)) rows.push({ id: null, name: 'Sin asignar' });
   return rows;
 }
 
@@ -58,6 +59,36 @@ export function moveTarget(task: TaskResponse, direction: MoveDirection, columns
   if (columnIndex < 0 || !target) return null;
   const destination = groups.get(groupKey(target.id, task.swimlaneId)) ?? [];
   return { ...base, columnId: target.id, position: destination.length };
+}
+
+/**
+ * Destino de un arrastre: la tarea se suelta en el grupo (columna, swimlane) en el indice {@code index}, contado sin
+ * la propia tarea, que es lo que espera el servidor. El indice se limita al tamaño del grupo. Devuelve null si la
+ * tarea vuelve a su sitio.
+ */
+export function dropTarget(task: TaskResponse, columnId: string, swimlaneId: string | null, index: number,
+                           groups: Map<string, TaskResponse[]>): MoveTaskRequest | null {
+  const destination = (groups.get(groupKey(columnId, swimlaneId)) ?? []).filter(t => t.id !== task.id);
+  const position = Math.max(0, Math.min(index, destination.length));
+  const sameGroup = task.columnId === columnId && task.swimlaneId === swimlaneId;
+  const current = (groups.get(groupKey(task.columnId, task.swimlaneId)) ?? []).findIndex(t => t.id === task.id);
+  if (sameGroup && current === position) return null;
+  return { expectedVersion: task.version, columnId, swimlaneId, position };
+}
+
+/**
+ * Aplica en local un movimiento ya enviado al servidor, para que la tarjeta se quede donde se solto mientras llega la
+ * respuesta; la recarga posterior trae el estado real. Renumera el grupo de origen y el de destino.
+ */
+export function applyMove(tasks: TaskResponse[], taskId: string, move: MoveTaskRequest): TaskResponse[] {
+  const moved = tasks.find(t => t.id === taskId);
+  if (!moved) return tasks;
+  const groups = groupTasks(tasks.filter(t => t.id !== taskId));
+  const key = groupKey(move.columnId, move.swimlaneId);
+  const destination = groups.get(key) ?? [];
+  destination.splice(move.position, 0, { ...moved, columnId: move.columnId, swimlaneId: move.swimlaneId });
+  groups.set(key, destination);
+  return [...groups.values()].flatMap(group => group.map((t, i) => t.position === i ? t : { ...t, position: i }));
 }
 
 /** Confirmacion de borrado con el recuento que el servidor comprobara (ADR-001 D4). */

@@ -7,20 +7,19 @@
 - **Proyecto:** Kanban, aplicación web de gestión de tableros para equipos de 5–15 usuarios.
 - **Objetivo actual:** completar el Hito 2a, Incremento 4: ciclo de vida de tareas, WIP, archivado/restauración, concurrencia y sincronización en tiempo real.
 - **Hito e incremento:** Hito 2a — Incremento 4, diseño técnico Rev18.
-- **Estado general:** **EN DESARROLLO — CIERRE DEL INCREMENTO 4 FUSIONADO EN `master` (PR #8); LA CI DEL FRONTEND FALLA EN GITHUB Y EL ARREGLO ESTÁ PUBLICADO EN LA RAMA `fix/ci-aislamiento-pruebas-frontend`, CON PR PENDIENTE DE CI Y FUSIÓN** (162/162 backend, 45/45 frontend). Informe: [`INFORME-CIERRE-INCREMENTO-4.md`](INFORME-CIERRE-INCREMENTO-4.md), aprobado por el PO el 26/11/2026.
-- **Último commit publicado:** `2401128` en `master` (fusión del PR #8, cierre del incremento 4). CI en rojo: el backend pasa y fallan 2 pruebas del frontend (ver «Fallo de la CI tras el PR #8» en §B).
+- **Estado general:** **EN DESARROLLO — CIERRE DEL INCREMENTO 4 PUBLICADO EN `master` CON LA CI EN VERDE; ARRASTRE DE TARJETAS PUBLICADO EN LA RAMA `feat/arrastre-tarjetas` CON PR, PENDIENTE DE CI Y FUSIÓN** (162/162 backend, 56/56 frontend). Informe: [`INFORME-CIERRE-INCREMENTO-4.md`](INFORME-CIERRE-INCREMENTO-4.md), aprobado por el PO el 26/11/2026.
+- **Último commit publicado:** `9e87e30` en `master` (fusión del PR #9, arreglo de la CI). CI en verde sobre ese commit.
 - **Última actualización del registro:** 26/11/2026.
 - **Modelo de trabajo:** [`ADR-002`](ADR-002-modelo-de-trabajo.md), vigente desde el 25/11/2026. Claude implementa el núcleo y sus pruebas, Cline hace las tareas mecánicas con prompts cortos, y se trabaja una unidad por sesión.
 
 ## Siguiente sesión — empezar aquí
 
-**Estado:** cierre del incremento 4 fusionado en `master` (PR #8, `2401128`) el 26/11/2026. La CI del frontend falla en GitHub; el arreglo, autorizado por el PO, está publicado en la rama `fix/ci-aislamiento-pruebas-frontend` con su PR.
+**Estado:** cierre del incremento 4 (PR #8) y arreglo de la CI (PR #9) fusionados en `master` el 26/11/2026, con la CI en verde sobre `9e87e30`. El arrastre de tarjetas está terminado, probado y publicado en la rama `feat/arrastre-tarjetas` con su PR.
 
-1. Pendiente del PO: fusionar el PR del arreglo de la CI cuando salga en verde.
-2. **Siguiente unidad (decidida por el PO el 26/11/2026):** arrastre de tarjetas en escritorio y alternativa táctil en móvil (especificación §11). Es lo único del hito que falta en la pantalla.
-3. Pasos manuales pendientes del informe (§12): tableta y móvil real, y persistencia tras reinicio con la base de desarrollo.
-4. **Rediseño visual (cuando el PO lo pida):** se hace cambiando valores en `frontend/src/styles/_tokens.scss` y, si cambia la forma de botones, avisos o formularios, en `_components.scss`. La distribución de cada pantalla está en su propio `.scss`.
-5. Leer este archivo, `ADR-001`, `ADR-002` y `ADR-003`. No hace falta releer la auditoría ni los prompts de `docs/cline/`.
+1. Pendiente del PO: fusionar el PR de `feat/arrastre-tarjetas` cuando la CI salga en verde (ya lo probó en Chrome, en escritorio y emulando un móvil).
+2. Pasos manuales pendientes del informe (§12): tableta y móvil real, y persistencia tras reinicio con la base de desarrollo.
+3. **Rediseño visual (cuando el PO lo pida):** se hace cambiando valores en `frontend/src/styles/_tokens.scss` y, si cambia la forma de botones, avisos o formularios, en `_components.scss`. La distribución de cada pantalla está en su propio `.scss`.
+4. Leer este archivo, `ADR-001`, `ADR-002` y `ADR-003`. No hace falta releer la auditoría ni los prompts de `docs/cline/`.
 
 ## B. Situación actual
 
@@ -151,10 +150,24 @@
   - **Pruebas:** backend 162/162; frontend 45/45 en 9 archivos (nuevo `board-page.spec.ts`); `ng build` sin avisos. Prueba manual en la app real contra un PostgreSQL desechable, a 1280 px y 375 px (detalle en el informe, §10). Contenedor eliminado; `kanban-postgres` y `kanban-sonarqube` intactos.
   - **Queda para la siguiente unidad:** arrastre de tarjetas y alternativa táctil en móvil.
 
-- **Fallo de la CI tras el PR #8 (26/11/2026, Claude):** rama `fix/ci-aislamiento-pruebas-frontend`, publicada con PR.
+- **Fallo de la CI tras el PR #8 (26/11/2026, Claude):** rama `fix/ci-aislamiento-pruebas-frontend`, publicada en `master` (PR #9).
   - **Síntoma:** en GitHub fallan las 2 pruebas de `board-realtime.service.spec.ts` (`Cannot read properties of undefined (reading 'config')`); en local pasaban las 45. La aplicación no tiene ningún defecto: es un problema de cómo se ejecutan las pruebas.
   - **Causa:** el ejecutor de pruebas de Angular comparte un mismo entorno entre archivos de prueba si no se pide aislamiento (`isolate` es `false` por defecto). Esa prueba sustituye la librería STOMP por una falsa con `vi.mock`, y la sustitución solo funciona si la librería no estaba ya cargada. El nuevo `board-page.spec.ts` carga la pantalla del tablero, que carga la librería real. En GitHub, con menos procesadores, los dos archivos caen en el mismo hilo y la prueba de tiempo real acaba usando la librería real. En esta máquina, con 8 hilos, caían separados. Reproducido en local forzando un solo hilo: 2 fallos idénticos.
   - **Arreglo:** `"isolate": true` en las opciones de `test` de `frontend/angular.json`: cada archivo de prueba arranca en limpio. Resultado: 45/45 en modo normal y 45/45 con un solo hilo. Coste: la batería pasa de unos 13 s a unos 30 s en un solo hilo.
+
+- **Arrastre de tarjetas (26/11/2026, Claude):** rama `feat/arrastre-tarjetas`, publicada con PR. Especificación §11. Sin cambios en el servidor.
+  - **Librería:** `@angular/cdk` 22.2.7 (`@angular/cdk/drag-drop`), licencia MIT, del equipo de Angular; admite Angular 22 y 23.
+  - **Cómo funciona:** cada celda (columna × swimlane, «Sin asignar» incluido) admite soltar, y todas están conectadas. Con ratón, la tarjeta se arrastra en cuanto se mueve; un clic sin mover sigue abriendo la edición. En pantallas táctiles hay que **mantener pulsada la tarjeta unos 0,3 s** antes de moverla: un deslizamiento normal sigue desplazando el tablero. Al acercar la tarjeta al borde, el tablero se desplaza solo hacia la columna siguiente. Mientras se arrastra aparece «Sin asignar» aunque esté vacío, para poder soltar allí.
+  - **Lógica:** `dropTarget` en `board-layout.ts` (función pura) calcula `{ expectedVersion, columnId, swimlaneId, position }` con el índice en el destino sin la propia tarea, limitado al tamaño del grupo; devuelve `null` si la tarjeta vuelve a su sitio. `applyMove` coloca la tarjeta en local mientras llega la respuesta.
+  - **Errores:** un 409 (versión desfasada, WIP estricto) no se reintenta: la tarjeta vuelve a su sitio, se muestra el motivo y se recarga el tablero. El aviso WIP flexible se muestra como con las flechas.
+  - **Tiempo real:** si llega un aviso de cambio con una tarjeta en el aire, la pantalla espera a que se suelte para releer el tablero; repintarlo debajo del dedo cortaba el arrastre.
+  - **Permisos:** solo quien puede editar (`canEdit()`) puede arrastrar y soltar; en solo lectura las tarjetas no se mueven.
+  - **Se mantienen** los botones ← ↑ ↓ →: son la alternativa de teclado y de accesibilidad.
+  - **Estilos:** `frontend/src/styles/_drag-drop.scss` (global, porque la copia que sigue al puntero se coloca fuera del componente): cursor de mano, sombra de la copia, hueco donde caerá y celdas de destino marcadas con un borde discontinuo.
+  - **Pruebas:** 4 de `dropTarget`/`applyMove`/`boardRows` en `board-layout.spec.ts` y 7 de pantalla en `board-page.spec.ts` (celdas y tarjetas activas, «Sin asignar» al arrastrar, envío del movimiento, soltar en su sitio, 409 sin reintento, solo lectura, aviso en tiempo real durante el arrastre). Frontend **56/56**; `ng build` sin avisos.
+  - **Prueba manual en la app real** contra un PostgreSQL desechable propio (`kanban-dnd-pg`, puertos 8093/4301, para no tocar el entorno de prueba del PO), con eventos de ratón y táctiles reales del navegador: reordenar en el grupo (arriba y abajo), mover a otra columna, a otro swimlane y a «Sin asignar» vacío; posiciones y versiones comprobadas en el servidor; aviso WIP flexible con la columna marcada; WIP estricto rechazado y la tarjeta vuelve; conflicto de versión desde otra sesión (un solo intento, aviso y título nuevo tras recargar); cambio de otra sesión durante el arrastre; clic sigue abriendo la edición y las flechas siguen funcionando; tablero archivado sin arrastre. En móvil emulado (375 px): pulsación larga arrastra, deslizamiento rápido no; soltar en una columna fuera de pantalla con desplazamiento automático. Contenedor y servidores propios eliminados; `kanban-postgres`, `kanban-sonarqube` y el entorno del PO (`kanban-cv-pg`, 8092/4300) intactos.
+  - **Probado también por el PO** (26/11/2026) en Chrome, en modo escritorio y emulando un móvil: funciona.
+  - **No probado:** tableta y móvil reales (solo emulación), lector de pantalla.
 
 ## En curso
 
@@ -219,7 +232,8 @@ Para deuda técnica que no sea necesaria para cerrar este incremento, consultar 
 
 ### Última ejecución registrada
 
-- **Arreglo de la CI (26/11/2026), local, rama `fix/ci-aislamiento-pruebas-frontend`:** frontend 45/45 en modo normal y 45/45 forzando un solo hilo, como en GitHub.
+- **Arrastre de tarjetas (26/11/2026), local, rama `feat/arrastre-tarjetas`:** frontend 56/56, `ng build` sin avisos, prueba manual en la app real (escritorio y móvil emulado). El backend no cambia. CI: todavía no se ha ejecutado sobre esta rama.
+- **Arreglo de la CI (26/11/2026), CI de GitHub Actions:** verde sobre `300e3e2` (PR #9) y sobre `9e87e30` (`master`). En local: frontend 45/45 en modo normal y 45/45 forzando un solo hilo.
 - **Cierre del incremento 4 (26/11/2026), CI de GitHub Actions:** en rojo sobre `59f6742` (PR #8) y sobre `2401128` (`master`): el backend pasa (162/162) y fallan las 2 pruebas de `board-realtime.service.spec.ts`. En local: backend 162/162, frontend 45/45, `ng build` sin avisos, prueba manual en la app real.
 - **Tiempo real (26/11/2026), CI de GitHub Actions:** verde sobre `b3c600c` (PR #7) y sobre `00a09d1` (`master`). En local: backend 161/161, frontend 36/36 en 8 suites, y prueba manual con dos sesiones.
 - **Base de estilos (26/11/2026), CI de GitHub Actions:** verde sobre `7eab18d` (PR #6) y sobre `a2103a7` (`master`).
@@ -251,9 +265,9 @@ No se debe marcar una capacidad como validada solo porque exista código o una p
 
 ## G. Estado Git
 
-- **Rama actual:** `fix/ci-aislamiento-pruebas-frontend`, creada desde `2401128` y publicada en GitHub con PR, pendiente de fusión.
-- **Último commit publicado en `origin/master`:** `2401128` — `Merge pull request #8 from JorgeLFD/feat/cierre-incremento-4`. Fusionado por el PO el 26/11/2026.
-- **Ramas fusionadas** (`fix/uc-01-coordinacion-tablero`, `feat/uc-02-testcontainers-ci`, `feat/corte-vertical-tareas`, `feat/ajustes-columnas`, `feat/restaurar-eliminar-tareas`, `feat/base-estilos`, `feat/tiempo-real`, `feat/cierre-incremento-4`): borradas en local. En GitHub se conservan a propósito, como registro de trazabilidad (decisión del PO, 26/11/2026).
+- **Rama actual:** `feat/arrastre-tarjetas`, creada desde `9e87e30` (`master`) y publicada en GitHub con PR, pendiente de CI y fusión. Lleva el arrastre de tarjetas y la puesta al día de este archivo y del informe de cierre tras la CI en verde.
+- **Último commit publicado en `origin/master`:** `9e87e30` — `Merge pull request #9 from JorgeLFD/fix/ci-aislamiento-pruebas-frontend`. Fusionado por el PO el 26/11/2026.
+- **Ramas fusionadas** (`fix/uc-01-coordinacion-tablero`, `feat/uc-02-testcontainers-ci`, `feat/corte-vertical-tareas`, `feat/ajustes-columnas`, `feat/restaurar-eliminar-tareas`, `feat/base-estilos`, `feat/tiempo-real`, `feat/cierre-incremento-4`, `fix/ci-aislamiento-pruebas-frontend`): borradas en local. En GitHub se conservan a propósito, como registro de trazabilidad (decisión del PO, 26/11/2026).
 - **Cambios locales sin versionar:** `.clinerules/`, que se ha dejado fuera de los commits a propósito.
 - **Autoría:** los commits y PR no llevan atribución a herramientas de IA.
 - No se incluyen secretos ni credenciales.

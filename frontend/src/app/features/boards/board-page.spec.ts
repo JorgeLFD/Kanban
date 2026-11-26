@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { vi } from 'vitest';
-import { BoardPageComponent } from './board-page';
+import { BoardCell, BoardPageComponent } from './board-page';
 import { AuthService } from '../../core/services/auth.service';
 import { BoardRealtimeService } from '../../core/services/board-realtime.service';
 import {
@@ -26,11 +28,17 @@ function column(id: string, position: number): ColumnResponse {
 
 const lane: SwimlaneResponse = { id: 'L1', boardId: 'b', name: 'Equipo', position: 0, version: 0, readOnly: false, taskCount: 1 };
 
-function task(id: string, columnId: string, swimlaneId: string | null): TaskResponse {
+function task(id: string, columnId: string, swimlaneId: string | null, position = 0): TaskResponse {
   return {
-    id, boardId: 'b', columnId, swimlaneId, code: id, title: id, position: 0, archived: false, archivedAt: null,
+    id, boardId: 'b', columnId, swimlaneId, code: id, title: id, position, archived: false, archivedAt: null,
     archiveOrigin: null, createdAt: '', updatedAt: '', version: 0
   };
+}
+
+/** Lo que entrega el CDK al soltar: tarea arrastrada, celda de destino e indice en ella. */
+function dropEvent(dragged: TaskResponse, cell: BoardCell, currentIndex: number) {
+  return { item: { data: dragged }, container: { data: cell }, currentIndex } as unknown as
+    CdkDragDrop<BoardCell, BoardCell, TaskResponse>;
 }
 
 describe('BoardPageComponent', () => {
@@ -38,10 +46,14 @@ describe('BoardPageComponent', () => {
   const searchTasks = vi.fn();
   const reorderColumn = vi.fn();
   const restoreBoard = vi.fn();
+  const moveTask = vi.fn();
+  const listTasks = vi.fn();
+  const realtime = { status: signal('live'), connect: vi.fn(), disconnect: vi.fn() };
 
   beforeEach(() => {
     vi.clearAllMocks();
     current = board();
+    listTasks.mockReturnValue(of([]));
   });
 
   async function create() {
@@ -49,8 +61,8 @@ describe('BoardPageComponent', () => {
       getBoard: () => of(current),
       listColumns: () => of([column('doing', 1), column('todo', 0)]),
       listSwimlanes: () => of([lane]),
-      listTasks: () => of([]),
-      searchTasks, reorderColumn, restoreBoard
+      listTasks,
+      searchTasks, reorderColumn, restoreBoard, moveTask
     };
     await TestBed.configureTestingModule({
       imports: [BoardPageComponent],
@@ -60,7 +72,7 @@ describe('BoardPageComponent', () => {
         { provide: AuthService, useValue: { user: signal({ id: 'u1' }).asReadonly(), sessionExpired: vi.fn() } }
       ]
     }).overrideComponent(BoardPageComponent, {
-      set: { providers: [{ provide: BoardRealtimeService, useValue: { status: signal('live'), connect: vi.fn(), disconnect: vi.fn() } }] }
+      set: { providers: [{ provide: BoardRealtimeService, useValue: realtime }] }
     }).compileComponents();
     const fixture = TestBed.createComponent(BoardPageComponent);
     fixture.componentRef.setInput('boardId', 'b');
@@ -124,5 +136,93 @@ describe('BoardPageComponent', () => {
     expect(restoreBoard).toHaveBeenCalled();
     expect(page.notice()).toBe('Tablero restaurado.');
     expect(page.canEdit()).toBe(true);
+  });
+
+  it('cada celda admite soltar y cada tarjeta se puede arrastrar si se puede editar', async () => {
+    listTasks.mockReturnValue(of([task('K-1', 'todo', 'L1')]));
+    const fixture = await create();
+    const element: HTMLElement = fixture.nativeElement;
+    // 2 columnas x 1 swimlane: «Sin asignar» no aparece porque esta vacio.
+    expect(element.querySelectorAll('.cell.cdk-drop-list').length).toBe(2);
+    const card = element.querySelector('.task-card')!;
+    expect(card.classList).toContain('cdk-drag');
+    expect(card.classList).not.toContain('cdk-drag-disabled');
+    // Los botones de flecha siguen: son la alternativa de teclado.
+    expect(card.querySelector('[aria-label="Mover a la columna siguiente"]')).not.toBeNull();
+  });
+
+  it('mientras se arrastra aparece «Sin asignar» para poder soltar alli', async () => {
+    listTasks.mockReturnValue(of([task('K-1', 'todo', 'L1')]));
+    const fixture = await create();
+    const page = fixture.componentInstance;
+    page.dragStarted();
+    expect(page.rows().map(r => r.name)).toEqual(['Equipo', 'Sin asignar']);
+    expect(fixture.nativeElement.querySelectorAll('.cell.cdk-drop-list').length).toBe(4);
+    page.dragEnded();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.cell.cdk-drop-list').length).toBe(2);
+  });
+
+  it('al soltar envia el movimiento con el indice de destino y deja la tarjeta alli', async () => {
+    const k1 = task('K-1', 'todo', 'L1');
+    listTasks.mockReturnValue(of([k1, task('K-2', 'doing', null)]));
+    const fixture = await create();
+    const page = fixture.componentInstance;
+    moveTask.mockReturnValue(of({ task: k1, operation: { wipWarning: true } }));
+    listTasks.mockReturnValue(of([task('K-2', 'doing', null), { ...task('K-1', 'doing', null, 1), version: 1 }]));
+    page.drop(dropEvent(k1, { columnId: 'doing', swimlaneId: null }, 1));
+    expect(moveTask).toHaveBeenCalledWith('b', 'K-1', { expectedVersion: 0, columnId: 'doing', swimlaneId: null, position: 1 });
+    expect(page.tasksIn('doing', null).map(t => t.id)).toEqual(['K-2', 'K-1']);
+    expect(page.notice()).toBe('Operacion realizada, pero la columna supera su limite WIP.');
+  });
+
+  it('soltar en su mismo sitio no envia nada', async () => {
+    const k1 = task('K-1', 'todo', 'L1');
+    listTasks.mockReturnValue(of([k1]));
+    const fixture = await create();
+    fixture.componentInstance.drop(dropEvent(k1, { columnId: 'todo', swimlaneId: 'L1' }, 0));
+    expect(moveTask).not.toHaveBeenCalled();
+  });
+
+  it('si el servidor rechaza el movimiento no reintenta: vuelve a su sitio, avisa y recarga', async () => {
+    const k1 = task('K-1', 'todo', 'L1');
+    listTasks.mockReturnValue(of([k1]));
+    const fixture = await create();
+    const page = fixture.componentInstance;
+    listTasks.mockClear();
+    moveTask.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 409, error: { code: 'WIP_LIMIT_EXCEEDED', message: 'La columna ha alcanzado su limite WIP.' }
+    })));
+    page.drop(dropEvent(k1, { columnId: 'doing', swimlaneId: 'L1' }, 0));
+    expect(moveTask).toHaveBeenCalledTimes(1);
+    expect(page.tasksIn('todo', 'L1').map(t => t.id)).toEqual(['K-1']);
+    expect(page.error()).toBeTruthy();
+    expect(listTasks).toHaveBeenCalledTimes(1);
+  });
+
+  it('sin permiso de edicion no se puede arrastrar ni soltar', async () => {
+    current = board('2026-11-26T00:00:00Z');
+    const k1 = task('K-1', 'todo', 'L1');
+    listTasks.mockReturnValue(of([k1]));
+    const fixture = await create();
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('.task-card')!.classList).toContain('cdk-drag-disabled');
+    expect(element.querySelector('.cell')!.classList).toContain('cdk-drop-list-disabled');
+    fixture.componentInstance.drop(dropEvent(k1, { columnId: 'doing', swimlaneId: 'L1' }, 0));
+    expect(moveTask).not.toHaveBeenCalled();
+  });
+
+  it('un aviso de cambio durante el arrastre no repinta el tablero hasta soltar', async () => {
+    let onEvent: (event: unknown) => void = () => undefined;
+    realtime.connect.mockImplementation((_id: string, handler: (event: unknown) => void) => { onEvent = handler; });
+    const fixture = await create();
+    const page = fixture.componentInstance;
+    listTasks.mockClear();
+    page.dragStarted();
+    onEvent({ type: 'TASK_UPDATED' });
+    expect(listTasks).not.toHaveBeenCalled();
+    page.dragEnded();
+    await Promise.resolve();
+    expect(listTasks).toHaveBeenCalledTimes(1);
   });
 });

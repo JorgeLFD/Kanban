@@ -1,4 +1,6 @@
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
+import { CdkScrollable } from '@angular/cdk/scrolling';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -15,8 +17,15 @@ import { ApiErrorService } from '../../core/services/api-error.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BoardEvent, BoardRealtimeService } from '../../core/services/board-realtime.service';
 import {
-  BoardRow, MoveDirection, boardRows, deleteColumnQuestion, deleteSwimlaneQuestion, groupKey, groupTasks, moveTarget
+  BoardRow, MoveDirection, applyMove, boardRows, deleteColumnQuestion, deleteSwimlaneQuestion, dropTarget, groupKey, groupTasks,
+  moveTarget
 } from './board-layout';
+
+/** Celda del tablero donde se puede soltar una tarjeta. */
+export interface BoardCell {
+  columnId: string;
+  swimlaneId: string | null;
+}
 
 /** Formulario abierto: alta desde el + de una columna, o edicion de una tarea. */
 type TaskForm = { mode: 'create'; columnId: string } | { mode: 'edit'; task: TaskResponse };
@@ -29,7 +38,7 @@ const STALE_CODES = ['RESOURCE_VERSION_CONFLICT', 'TASK_NOT_FOUND', 'COLUMN_NOT_
 @Component({
   selector: 'app-board-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, CdkDropListGroup, CdkDropList, CdkDrag, CdkScrollable],
   templateUrl: './board-page.html',
   styleUrl: './board-page.scss',
   providers: [BoardRealtimeService]
@@ -39,6 +48,7 @@ export class BoardPageComponent implements OnInit {
   private readonly apiError = inject(ApiErrorService);
   private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   readonly realtime = inject(BoardRealtimeService);
 
   /** Parametro de ruta /boards/:boardId. */
@@ -56,9 +66,13 @@ export class BoardPageComponent implements OnInit {
   readonly boardElementForm = signal<BoardElementForm | null>(null);
   /** Resultado de la busqueda del tablero; null mientras no se busca. */
   readonly searchResults = signal<TaskResponse[] | null>(null);
+  /** Hay una tarjeta en el aire: se muestra «Sin asignar» aunque este vacio, para poder soltarla alli. */
+  readonly dragging = signal(false);
+  /** Llego un aviso de cambio durante el arrastre. */
+  private reloadAfterDrag = false;
 
   readonly groups = computed(() => groupTasks(this.tasks()));
-  readonly rows = computed<BoardRow[]>(() => boardRows(this.swimlanes(), this.tasks()));
+  readonly rows = computed<BoardRow[]>(() => boardRows(this.swimlanes(), this.tasks(), this.dragging()));
   readonly sortedColumns = computed(() => [...this.columns()].sort((a, b) => a.position - b.position));
   readonly canEdit = computed(() => {
     const board = this.board();
@@ -106,6 +120,11 @@ export class BoardPageComponent implements OnInit {
    * pantalla avisa.
    */
   private onBoardEvent(_event: BoardEvent): void {
+    // Con una tarjeta en el aire no se repinta el tablero debajo: se relee al soltarla.
+    if (this.dragging()) {
+      this.reloadAfterDrag = true;
+      return;
+    }
     this.reload();
   }
 
@@ -377,6 +396,42 @@ export class BoardPageComponent implements OnInit {
     if (!target) return;
     this.clearMessages();
     this.run(this.api.moveTask(this.boardId(), task.id, target));
+  }
+
+  // ------------------------------------------------------------------ arrastrar (especificacion §11)
+
+  /**
+   * Empieza un arrastre. La fila «Sin asignar» se pinta aqui mismo, de forma sincrona: el CDK reune las celdas donde se
+   * puede soltar justo despues de este evento, y una fila que apareciera mas tarde no contaria como destino.
+   */
+  dragStarted(): void {
+    this.dragging.set(true);
+    this.changeDetector.detectChanges();
+  }
+
+  dragEnded(): void {
+    this.dragging.set(false);
+    if (!this.reloadAfterDrag) return;
+    this.reloadAfterDrag = false;
+    // El CDK avisa de que se solto justo despues de este evento; si eso envia un movimiento, run() ya recargara.
+    queueMicrotask(() => {
+      if (!this.busy()) this.reload();
+    });
+  }
+
+  /**
+   * Suelta una tarjeta. Se coloca enseguida donde se solto y se envia el movimiento; si el servidor lo rechaza (version
+   * desfasada, WIP estricto...), no se reintenta: vuelve a su sitio, se muestra el motivo y se recarga el tablero.
+   */
+  drop(event: CdkDragDrop<BoardCell, BoardCell, TaskResponse>): void {
+    const task = event.item.data;
+    const { columnId, swimlaneId } = event.container.data;
+    const target = dropTarget(task, columnId, swimlaneId, event.currentIndex, this.groups());
+    if (!target || !this.canEdit() || this.busy()) return;
+    const before = this.tasks();
+    this.tasks.set(applyMove(before, task.id, target));
+    this.clearMessages();
+    this.run(this.api.moveTask(this.boardId(), task.id, target), undefined, undefined, () => this.tasks.set(before));
   }
 
   archive(task: TaskResponse): void {

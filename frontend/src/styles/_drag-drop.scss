@@ -1,0 +1,29 @@
+// Arrastre de tarjetas del tablero (especificacion §11). Las clases cdk-* las pone @angular/cdk/drag-drop.
+// Es global porque la copia que sigue al puntero se inserta en <body>, fuera del componente.
+
+.task-card.cdk-drag:not(.cdk-drag-disabled) {
+  cursor: grab;
+  // En movil se arrastra con pulsacion larga: sin menu contextual ni seleccion de texto.
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.task-card.cdk-drag-preview {
+  cursor: grabbing;
+  box-shadow: var(--shadow-dialog);
+}
+
+// Hueco donde caera la tarjeta.
+.task-card.cdk-drag-placeholder { opacity: 0.35; }
+
+// Celdas donde se puede soltar mientras hay una tarjeta en el aire.
+.cdk-drop-list-receiving,
+.cdk-drop-list-dragging {
+  outline: 2px dashed var(--color-primary-border);
+  outline-offset: -2px;
+}
+
+.cdk-drag-animating,
+.cdk-drop-list-dragging .task-card:not(.cdk-drag-placeholder) {
+  transition: transform 200ms ease;
+}

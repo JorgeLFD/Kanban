@@ -1,7 +1,7 @@
 # Informe de cierre — Hito 2a, Incremento 4
 
 - **Fecha:** 26/11/2026.
-- **Estado:** **implementado, probado y aprobado por el PO** el 26/11/2026; publicado en la rama `feat/cierre-incremento-4`, pendiente de CI y fusión.
+- **Estado:** **implementado, probado y aprobado por el PO** el 26/11/2026; publicado en `master` (PR #8, y PR #9 para la CI) con la CI en verde.
 - **Alcance:** ciclo de vida de tareas, WIP, archivado y restauración, concurrencia y tiempo real, sobre la base de tableros, columnas y swimlanes de los incrementos anteriores.
 - **Referencias:** especificación [`v0.4`](hito-2a-especificacion-funcional-v0.4.md) (§13 criterios, §14 contenido de este informe), diseño [`Rev18`](hito-2a-incremento-4-diseno-tecnico-rev-18.md) (§13 pruebas TSK), [`ADR-001`](ADR-001-coordinacion-por-tablero.md) (sustituye el protocolo de locks de Rev18), [`ADR-003`](ADR-003-testcontainers-y-ci.md) (pruebas y CI).
 
@@ -128,11 +128,11 @@ ADR-001 sustituyó el protocolo de locks de Rev18 por un único lock de tablero.
   - renombrar, archivar y restaurar el tablero.
 
   Vista de 1280 px y de móvil (375 px). `kanban-postgres` y `kanban-sonarqube`, intactos.
-- **CI:** todavía no se ha ejecutado sobre esta rama.
+- **CI de GitHub Actions:** en el PR #8 fallaron 2 pruebas del frontend por cómo se ejecutaban los archivos de prueba, no por la aplicación; corregido en el PR #9 (`"isolate": true`). Verde sobre `9e87e30` (`master`).
 
 ## 11. Limitaciones conocidas
 
-- Mover tarjetas solo con botones: no hay arrastre en escritorio ni gestos táctiles en móvil (especificación §11). Siguiente unidad.
+- ~~Mover tarjetas solo con botones~~ **Resuelto después del cierre** (rama `feat/arrastre-tarjetas`, 26/11/2026): las tarjetas se arrastran con el ratón y, en pantallas táctiles, manteniéndolas pulsadas un momento; los botones ← ↑ ↓ → se conservan como alternativa de teclado. Probado en la app real en escritorio y en móvil emulado; falta probarlo en tableta y móvil reales (§12).
 - Los avisos de tiempo real no llevan el estado del tablero: cada aviso provoca una relectura completa. Suficiente para 5–15 usuarios.
 - El broker STOMP está en memoria: con más de una instancia del servidor, los avisos no se repartirían entre ellas. Hoy hay una sola.
 - La descripción del tablero existe en el servidor, pero la pantalla no permite editarla.
@@ -141,6 +141,5 @@ ADR-001 sustituyó el protocolo de locks de Rev18 por un único lock de tablero.
 
 ## 12. Pasos manuales pendientes
 
-- Prueba en **tableta** (768 px) y en un móvil real, además de la emulación de 375 px.
+- Prueba en **tableta** (768 px) y en un móvil real, además de la emulación de 375 px, incluido el arrastre con el dedo.
 - Prueba de **persistencia tras reinicio** con la base de desarrollo del PO: crear datos, reiniciar el servidor y comprobarlos.
-- Revisión del PR, con la CI en verde, y fusión en `master`.

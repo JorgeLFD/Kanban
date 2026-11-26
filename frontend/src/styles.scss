@@ -4,6 +4,7 @@
    - styles/_tokens.scss      variables de diseño: colores, formas, sombras, tipografía.
    - styles/_base.scss        reset y elementos HTML sin clase.
    - styles/_components.scss  piezas comunes: botones, avisos, formularios, diálogos.
+   - styles/_drag-drop.scss   arrastre de tarjetas (la copia arrastrada vive fuera del componente).
 
    Cada componente Angular pone en su propio .scss solo su distribución y lo que
    es exclusivo de él, usando siempre var(--...) en lugar de valores fijos.
@@ -12,3 +13,4 @@
 @use 'styles/tokens';
 @use 'styles/base';
 @use 'styles/components';
+@use 'styles/drag-drop';
