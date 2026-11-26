@@ -155,15 +155,81 @@ public class TaskService {
         Board board = access.lockForWrite(boardId, principal);
         Task task = activeTask(boardId, taskId, expectedVersion);
         List<Task> group = activeGroup(task.getColumnId(), task.getSwimlaneId());
-        task.setArchivedPosition(task.getPosition());
+        // archived_position cuenta para @Version: se asigna despues del flush de releasePositions, junto al resto
+        // de cambios, para que archivar suba la version una sola vez (comprobado en rd00).
+        Long archivedPosition = task.getPosition();
         releasePositions(group);
         group.remove(task);
+        task.setArchivedPosition(archivedPosition);
         task.setArchivedAt(Instant.now());
         task.setArchiveOrigin(ArchiveOrigin.INDIVIDUAL);
         task.setPosition(null);
         normalize(group);
         access.finishWrite(board);
         return TaskMutationResponse.of(TaskResponse.from(task), false);
+    }
+
+    /**
+     * Rev18 §9: vuelve a su columna si esta activa; si no, a la primera columna activa del tablero, al final del grupo.
+     * Una tarea archivada por su columna no se restaura sola mientras la columna siga archivada (especificacion §4.2).
+     */
+    @Transactional
+    public TaskMutationResponse restore(UUID boardId, UUID taskId, long expectedVersion, UserDetails principal) {
+        Board board = access.lockForWrite(boardId, principal);
+        Task task = archivedTask(boardId, taskId, expectedVersion);
+        BoardColumn original = columns.findByIdAndBoardId(task.getColumnId(), boardId)
+                .orElseThrow(() -> KanbanException.notFound(ErrorCode.COLUMN_NOT_FOUND));
+        BoardColumn target = original;
+        if (original.getArchivedAt() != null) {
+            if (task.getArchiveOrigin() == ArchiveOrigin.COLUMN) {
+                throw KanbanException.conflict(ErrorCode.COLUMN_ARCHIVED);
+            }
+            target = columns.findByBoardIdAndArchivedAtIsNullOrderByPositionAscIdAsc(boardId).stream().findFirst()
+                    .orElseThrow(() -> KanbanException.conflict(ErrorCode.INVALID_OPERATION));
+        }
+        boolean alternative = target != original;
+        // Un swimlane eliminado ya deja sus tareas archivadas en null (SwimlaneService.delete); esto es defensivo.
+        UUID swimlaneId = task.getSwimlaneId() != null && swimlanes.existsByIdAndBoardId(task.getSwimlaneId(), boardId)
+                ? task.getSwimlaneId() : null;
+        if (taskRepository.existsActiveCode(boardId, task.getCode())) {
+            throw KanbanException.conflict(ErrorCode.TASK_CODE_ALREADY_EXISTS);
+        }
+        boolean wipWarning = checkWip(target, taskRepository.countByColumnIdAndArchivedAtIsNull(target.getId()) + 1);
+
+        List<Task> group = activeGroup(target.getId(), swimlaneId);
+        // §9.2: en su grupo original vuelve a su indice (limitado al tamano actual); en una alternativa, al final.
+        // Tras eliminar su swimlane, el grupo es «Sin asignar» y se aplica el mismo limite: es la aproximacion mas
+        // cercana, porque ya no se distingue de una tarea que siempre estuvo sin asignar.
+        int index = alternative || task.getArchivedPosition() == null
+                ? group.size() : (int) Math.min(task.getArchivedPosition(), group.size());
+        releasePositions(group);
+        group.add(index, task);
+        task.setColumnId(target.getId());
+        task.setSwimlaneId(swimlaneId);
+        task.setArchivedAt(null);
+        task.setArchiveOrigin(null);
+        task.setArchivedPosition(null);
+        normalize(group);
+        access.finishWrite(board);
+        return TaskMutationResponse.restored(TaskResponse.from(task), wipWarning, alternative ? target.getId() : null);
+    }
+
+    /** Rev18 §8.7: borrado definitivo de una tarea activa o archivada. Si estaba activa, se renumera su grupo. */
+    @Transactional
+    public void delete(UUID boardId, UUID taskId, long expectedVersion, UserDetails principal) {
+        Board board = access.lockForWrite(boardId, principal);
+        Task task = taskRepository.findByIdAndBoardId(taskId, boardId).orElseThrow(this::taskNotFound);
+        checkVersion(task, expectedVersion);
+        if (task.getArchivedAt() == null) {
+            List<Task> group = activeGroup(task.getColumnId(), task.getSwimlaneId());
+            releasePositions(group);
+            group.remove(task);
+            normalize(group);
+        }
+        // Hibernate ejecuta los UPDATE antes que los DELETE; la tarea borrada conserva hasta entonces una posicion
+        // negativa unica, asi que no choca con la renumeracion.
+        taskRepository.delete(task);
+        access.finishWrite(board);
     }
 
     /**
@@ -193,10 +259,23 @@ public class TaskService {
         Task task = taskRepository.findByIdAndBoardId(taskId, boardId)
                 .filter(t -> t.getArchivedAt() == null)
                 .orElseThrow(this::taskNotFound);
+        checkVersion(task, expectedVersion);
+        return task;
+    }
+
+    /** Como {@link #activeTask}, pero para tareas archivadas (una activa responde TASK_NOT_FOUND). */
+    private Task archivedTask(UUID boardId, UUID taskId, long expectedVersion) {
+        Task task = taskRepository.findByIdAndBoardId(taskId, boardId)
+                .filter(t -> t.getArchivedAt() != null)
+                .orElseThrow(this::taskNotFound);
+        checkVersion(task, expectedVersion);
+        return task;
+    }
+
+    private static void checkVersion(Task task, long expectedVersion) {
         if (expectedVersion < 0 || task.getVersion() != expectedVersion) {
             throw KanbanException.conflict(ErrorCode.RESOURCE_VERSION_CONFLICT);
         }
-        return task;
     }
 
     private BoardColumn activeColumn(UUID boardId, UUID columnId) {

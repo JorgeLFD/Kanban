@@ -3,6 +3,7 @@
     <div class="board-title">
       <a class="back-link" routerLink="/">&larr; Tableros</a>
       <h1>{{ board()?.name ?? 'Tablero' }}</h1>
+      <a class="archive-link" [routerLink]="['/boards', boardId(), 'archive']">Archivo</a>
       @if (board() && !canEdit()) {
         <span class="read-only-badge">Solo lectura</span>
       }

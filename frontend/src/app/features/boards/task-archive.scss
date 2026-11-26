@@ -1,0 +1,124 @@
+.archive-page {
+  max-width: 50rem;
+  margin: 0 auto;
+  padding: 1rem 1.25rem 2rem;
+}
+
+.archive-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+
+  h1 { font-size: 1.5rem; }
+}
+
+.back-link {
+  font-size: 0.85rem;
+  color: #4a90e2;
+  &:hover { text-decoration: underline; }
+}
+
+.search {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+
+  input {
+    flex: 1;
+    padding: 0.4rem 0.55rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font: inherit;
+  }
+}
+
+.btn {
+  padding: 0.4rem 0.8rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #fff;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+
+  &:disabled { opacity: 0.5; cursor: default; }
+}
+
+.btn-danger { color: #c0392b; border-color: #e8b4ae; }
+
+.alert {
+  padding: 0.6rem 1rem;
+  border-radius: 4px;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+}
+.alert-error { background: #fde8e8; color: #c0392b; border: 1px solid #f5c6cb; }
+.alert-info  { background: #e8f1fb; color: #1f4f82; border: 1px solid #c4dcf5; }
+
+.empty {
+  color: #666;
+  padding: 2rem 0;
+}
+
+.archive-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.archive-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.75rem;
+  background: #fff;
+  border-radius: 4px;
+  border-left: 4px solid #adb5bd;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.task-info {
+  flex: 1;
+  min-width: 12rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.task-code {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #4a90e2;
+}
+
+.task-title { overflow-wrap: anywhere; }
+
+.task-meta {
+  font-size: 0.8rem;
+  color: #666;
+}
+
+.task-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.blocked {
+  flex-basis: 100%;
+  font-size: 0.8rem;
+  color: #8a5a00;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

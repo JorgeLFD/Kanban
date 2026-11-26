@@ -54,6 +54,8 @@ export interface TaskResponse {
   title: string;
   position: number | null;
   archived: boolean;
+  archivedAt: string | null;
+  archiveOrigin: 'INDIVIDUAL' | 'COLUMN' | null;
   createdAt: string;
   updatedAt: string;
   version: number;
@@ -62,7 +64,8 @@ export interface TaskResponse {
 /** Respuesta de las escrituras de tareas: la tarea y, separado, el contexto de la operacion. */
 export interface TaskMutationResponse {
   task: TaskResponse;
-  operation: { wipWarning: boolean };
+  /** locationChanged: se restauro en otra columna (alternativeColumnId) porque la original esta archivada. */
+  operation: { wipWarning: boolean; locationChanged: boolean; alternativeColumnId: string | null };
 }
 
 export interface CreateTaskRequest {
@@ -97,8 +100,9 @@ export class BoardApiService {
     return this.http.get<BoardResponse>(`${this.base}/${boardId}`);
   }
 
-  listColumns(boardId: string): Observable<ColumnResponse[]> {
-    return this.http.get<ColumnResponse[]>(`${this.base}/${boardId}/columns`);
+  listColumns(boardId: string, archived = false): Observable<ColumnResponse[]> {
+    return this.http.get<ColumnResponse[]>(`${this.base}/${boardId}/columns`,
+      archived ? { params: { archived: 'true' } } : {});
   }
 
   createColumn(boardId: string, name: string): Observable<ColumnResponse> {
@@ -159,6 +163,21 @@ export class BoardApiService {
 
   archiveTask(boardId: string, task: TaskResponse): Observable<TaskMutationResponse> {
     return this.http.post<TaskMutationResponse>(`${this.base}/${boardId}/tasks/${task.id}/archive`, null,
+      { params: { expectedVersion: String(task.version) } });
+  }
+
+  listArchivedTasks(boardId: string, query: string): Observable<TaskResponse[]> {
+    const q = query.trim();
+    return this.http.get<TaskResponse[]>(`${this.base}/${boardId}/tasks/archived`, q ? { params: { q } } : {});
+  }
+
+  restoreTask(boardId: string, task: TaskResponse): Observable<TaskMutationResponse> {
+    return this.http.post<TaskMutationResponse>(`${this.base}/${boardId}/tasks/${task.id}/restore`, null,
+      { params: { expectedVersion: String(task.version) } });
+  }
+
+  deleteTask(boardId: string, task: TaskResponse): Observable<void> {
+    return this.http.delete<void>(`${this.base}/${boardId}/tasks/${task.id}`,
       { params: { expectedVersion: String(task.version) } });
   }
 }
