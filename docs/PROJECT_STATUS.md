@@ -7,18 +7,18 @@
 - **Proyecto:** Kanban, aplicación web de gestión de tableros para equipos de 5–15 usuarios.
 - **Objetivo actual:** completar el Hito 2a, Incremento 4: ciclo de vida de tareas, WIP, archivado/restauración, concurrencia y sincronización en tiempo real.
 - **Hito e incremento:** Hito 2a — Incremento 4, diseño técnico Rev18.
-- **Estado general:** **EN DESARROLLO — UC-01, UC-02 Y CORTE VERTICAL PUBLICADOS EN `master`; AJUSTES DE COLUMNAS REVISADOS, PENDIENTES DE COMMIT.** El incremento 4 sigue abierto.
-- **Último commit publicado:** `9750aff` en `master` (fusión del PR #3, corte vertical). CI en verde sobre ese commit.
+- **Estado general:** **EN DESARROLLO — UC-01, UC-02, CORTE VERTICAL Y AJUSTES DE COLUMNAS PUBLICADOS EN `master`; RESTAURAR, ELIMINAR Y ARCHIVO IMPLEMENTADOS Y PROBADOS EN LOCAL, SIN COMMIT** (156/156 backend, 34/34 frontend). El incremento 4 sigue abierto.
+- **Último commit publicado:** `dda0e40` en `master` (fusión del PR #4, ajustes de columnas). CI en verde sobre ese commit.
 - **Última actualización del registro:** 26/11/2026.
 - **Modelo de trabajo:** [`ADR-002`](ADR-002-modelo-de-trabajo.md), vigente desde el 25/11/2026. Claude implementa el núcleo y sus pruebas, Cline hace las tareas mecánicas con prompts cortos, y se trabaja una unidad por sesión.
 
 ## Siguiente sesión — empezar aquí
 
-**Estado:** corte vertical fusionado en `master` (PR #3, `9750aff`) el 26/11/2026, con la CI en verde. Ajustes de columnas (Cline) en la rama `feat/ajustes-columnas`, revisados por Claude y pendientes de commit.
+**Estado:** ajustes de columnas fusionados en `master` (PR #4, `dda0e40`) el 26/11/2026, con la CI en verde. Restaurar, eliminar y archivo implementados y probados en local en la rama `feat/restaurar-eliminar-tareas` (ver «Restaurar, eliminar y archivo» en §B). Sin commit.
 
-1. **Siguiente unidad (decidida el 26/11/2026):** restaurar y eliminar tareas individualmente y pantalla de archivo con buscador (`/boards/:boardId/archive`). Rev18 §6.5, §8.7, §9 y §10; especificación §7.7, §7.8 y la regla de que una tarea archivada por su columna no se restaura sola. Después, WebSocket.
-2. **Ajustes de columnas (Cline, 26/11/2026):** hechos y revisados (ver «Ajustes de columnas» en §B). Pendiente de commit y PR.
-3. **Unidad de base de estilos (propuesta, después del archivo):** el CSS está repetido en cada pantalla (`.btn`, `.alert`, `.form-group` en 3–4 archivos; el azul `#4a90e2` escrito 15 veces; ninguna variable CSS). Se centralizarán colores, espaciados y tipografía en variables de `styles.scss` y las clases comunes en un solo sitio; cada componente conservará solo su distribución. Así un cambio de estilo futuro se hace en un sitio y no deja restos.
+1. Pendiente del PO: autorizar commit, push y PR de restaurar, eliminar y archivo.
+2. **Siguiente unidad recomendada: base de estilos**, antes de WebSocket, porque cada pantalla nueva añade más estilos repetidos. Ver el punto 3.
+3. **Unidad de base de estilos (propuesta):** el CSS está repetido en cada pantalla (`.btn`, `.alert`, `.form-group` en 3–4 archivos; el azul `#4a90e2` escrito 15 veces; ninguna variable CSS). Se centralizarán colores, espaciados y tipografía en variables de `styles.scss` y las clases comunes en un solo sitio; cada componente conservará solo su distribución. Así un cambio de estilo futuro se hace en un sitio y no deja restos.
 4. Leer este archivo, `ADR-001`, `ADR-002` y `ADR-003`. No hace falta releer la auditoría ni los prompts de `docs/cline/`.
 
 ## B. Situación actual
@@ -112,6 +112,16 @@
     - Vaciar el límite WIP no lo quitaba: el campo numérico entrega `null` y el código esperaba `''`.
   - **Pruebas:** frontend 32/32, `ng build` correcto. Prueba manual en la app contra un PostgreSQL desechable: guardar sin cambios, solo nombre, solo WIP, ambos, quitar límite, límite menor que las tareas, conflicto desde otra sesión, archivar columna y renombrar swimlane. Contenedor eliminado; `kanban-postgres` y `kanban-sonarqube` intactos.
 
+- **Restaurar, eliminar y archivo (26/11/2026, Claude):** rama `feat/restaurar-eliminar-tareas`, sin commit.
+  - **Backend:** `POST /tasks/{id}/restore?expectedVersion=` y `DELETE /tasks/{id}?expectedVersion=`, con `lockForWrite` y sin locks de fila (ADR-001 D1). `TaskMutationResponse.operation` añade `locationChanged` y `alternativeColumnId` (Rev18 §4.3).
+    - Restaurar (Rev18 §9): vuelve a su columna si está activa; si no, a la primera columna activa, al final del grupo, con `locationChanged`. En su grupo vuelve a su `archived_position`, limitada al tamaño actual. Conserva el swimlane si existe; si no, «Sin asignar». Código ocupado → `TASK_CODE_ALREADY_EXISTS`; WIP STRICT → `WIP_LIMIT_EXCEEDED`; FLEXIBLE avisa. Limpia `archived_at`, `archive_origin` y `archived_position`.
+    - **Decisiones de códigos de error:** tarea archivada con su columna mientras la columna siga archivada (especificación §4.2) → 409 `COLUMN_ARCHIVED`; sin ninguna columna activa → 409 `INVALID_OPERATION`. Una tarea activa pedida para restaurar → 404 `TASK_NOT_FOUND` (D3).
+    - Eliminar (Rev18 §8.7): activa o archivada; si estaba activa, renumera su grupo.
+  - **Defecto corregido:** archivar subía la versión de la tarea dos veces (0 → 2), porque `archived_position` se asignaba antes del `flush` de las posiciones temporales. Ahora sube una. La prueba `rd00` lo vigila.
+  - **Pruebas:** `TaskRestoreDeleteHttpIntegrationTest`, 15 casos HTTP sin `@Transactional`: posición restaurada y limitada, swimlane conservado o eliminado, columna alternativa, bloqueo por columna archivada, sin columnas activas, código ocupado, WIP, versión obsoleta, borrado de activa y de archivada, permisos, y dos de concurrencia con PostgreSQL real (6 restauraciones contra WIP 2 y dos con el mismo código; 8 borrados y movimientos simultáneos).
+  - **Frontend:** `TaskArchiveComponent` en `/boards/:boardId/archive` con buscador, Restaurar (desactivado, con explicación, si la columna sigue archivada) y Eliminar con confirmación. Avisos de columna alternativa y de WIP. Enlace «Archivo» en la cabecera del tablero. 2 pruebas del componente.
+  - **Ejecución local:** backend 156/156, frontend 34/34. Prueba manual en la app contra un PostgreSQL desechable: listado con la tarea bloqueada por su columna, restaurar a su posición, buscar con y sin resultados, eliminar, y restaurar en la columna alternativa con el aviso. Contenedor eliminado; `kanban-postgres` y `kanban-sonarqube` intactos.
+
 ## En curso
 
 - Nada en curso.
@@ -175,6 +185,8 @@ Para deuda técnica que no sea necesaria para cerrar este incremento, consultar 
 
 ### Última ejecución registrada
 
+- **Restaurar, eliminar y archivo (26/11/2026), local, rama `feat/restaurar-eliminar-tareas` sin commit:** backend 156/156, frontend 34/34 en 7 suites. Prueba manual en la app real. La CI todavía no se ha ejecutado.
+- **Ajustes de columnas (26/11/2026), CI de GitHub Actions:** verde sobre `cef7e31` (PR #4) y sobre `dda0e40` (`master`).
 - **Corte vertical (26/11/2026), CI de GitHub Actions:** verde sobre `a26deef` (PR #3). En local: backend 141/141, frontend 32/32 en 6 suites, y prueba manual en la app real.
 - **UC-02 (25/11/2026), CI de GitHub Actions:** verde sobre `916f8e3` (PR #2, 1 min 30 s) y sobre `b65fffa` (`master`, 1 min 24 s). En local: backend 125/125 con Testcontainers (`postgres:16`), frontend 27/27. Java 25, Node 24.22.1.
 
@@ -201,9 +213,9 @@ No se debe marcar una capacidad como validada solo porque exista código o una p
 
 ## G. Estado Git
 
-- **Rama actual:** `feat/ajustes-columnas`, creada desde `9750aff`. Cambios sin commit.
-- **Último commit publicado en `origin/master`:** `9750aff` — `Merge pull request #3 from JorgeLFD/feat/corte-vertical-tareas` (corte vertical). Fusionado por el PO el 26/11/2026.
-- **Ramas fusionadas** (`fix/uc-01-coordinacion-tablero`, `feat/uc-02-testcontainers-ci`, `feat/corte-vertical-tareas`): borradas en local. En GitHub se conservan a propósito, como registro de trazabilidad (decisión del PO, 26/11/2026).
+- **Rama actual:** `feat/restaurar-eliminar-tareas`, creada desde `dda0e40`. Cambios sin commit.
+- **Último commit publicado en `origin/master`:** `dda0e40` — `Merge pull request #4 from JorgeLFD/feat/ajustes-columnas` (ajustes de columnas). Fusionado por el PO el 26/11/2026.
+- **Ramas fusionadas** (`fix/uc-01-coordinacion-tablero`, `feat/uc-02-testcontainers-ci`, `feat/corte-vertical-tareas`, `feat/ajustes-columnas`): borradas en local. En GitHub se conservan a propósito, como registro de trazabilidad (decisión del PO, 26/11/2026).
 - **Cambios locales sin versionar:** `.clinerules/`, que se ha dejado fuera de los commits a propósito.
 - **Autoría:** los commits y PR no llevan atribución a herramientas de IA.
 - No se incluyen secretos ni credenciales.

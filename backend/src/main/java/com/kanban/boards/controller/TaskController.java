@@ -89,4 +89,21 @@ public class TaskController {
                                         @AuthenticationPrincipal UserDetails principal) {
         return service.archive(boardId, taskId, expectedVersion, principal);
     }
+
+    @PostMapping("/{taskId}/restore")
+    @PreAuthorize("hasRole('USER')")
+    public TaskMutationResponse restore(@PathVariable UUID boardId, @PathVariable UUID taskId,
+                                        @RequestParam long expectedVersion,
+                                        @AuthenticationPrincipal UserDetails principal) {
+        return service.restore(boardId, taskId, expectedVersion, principal);
+    }
+
+    @DeleteMapping("/{taskId}")
+    @PreAuthorize("hasRole('USER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID boardId, @PathVariable UUID taskId,
+                       @RequestParam long expectedVersion,
+                       @AuthenticationPrincipal UserDetails principal) {
+        service.delete(boardId, taskId, expectedVersion, principal);
+    }
 }

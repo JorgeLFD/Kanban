@@ -11,6 +11,12 @@ export const routes: Routes = [
     canActivate: [authGuard]
   },
   {
+    path: 'boards/:boardId/archive',
+    loadComponent: () =>
+      import('./features/boards/task-archive').then(m => m.TaskArchiveComponent),
+    canActivate: [authGuard]
+  },
+  {
     path: 'boards/:boardId',
     loadComponent: () =>
       import('./features/boards/board-page').then(m => m.BoardPageComponent),
