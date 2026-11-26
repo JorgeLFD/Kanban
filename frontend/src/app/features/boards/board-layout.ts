@@ -59,3 +59,20 @@ export function moveTarget(task: TaskResponse, direction: MoveDirection, columns
   const destination = groups.get(groupKey(target.id, task.swimlaneId)) ?? [];
   return { ...base, columnId: target.id, position: destination.length };
 }
+
+/** Confirmacion de borrado con el recuento que el servidor comprobara (ADR-001 D4). */
+export function deleteColumnQuestion(column: ColumnResponse): string {
+  const n = column.totalTaskCount;
+  const tasks = n === 0 ? 'No tiene tareas.'
+    : n === 1 ? 'Se eliminara definitivamente su unica tarea, activa o archivada.'
+    : `Se eliminaran definitivamente sus ${n} tareas, activas y archivadas.`;
+  return `¿Eliminar la columna ${column.name}? ${tasks} No se podra deshacer.`;
+}
+
+export function deleteSwimlaneQuestion(swimlane: SwimlaneResponse): string {
+  const n = swimlane.taskCount;
+  const tasks = n === 0 ? 'No tiene tareas.'
+    : n === 1 ? 'Su tarea pasara a «Sin asignar».'
+    : `Sus ${n} tareas pasaran a «Sin asignar».`;
+  return `¿Eliminar el swimlane ${swimlane.name}? ${tasks}`;
+}

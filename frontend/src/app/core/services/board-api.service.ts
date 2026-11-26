@@ -34,6 +34,10 @@ export interface ColumnResponse {
   activeTaskCount: number;
   wipExceeded: boolean;
   readOnly: boolean;
+  /** Solo en la respuesta de una escritura: 'WIP_LIMIT_EXCEEDED' si la columna queda por encima de su limite. */
+  warning: string | null;
+  /** Tareas activas y archivadas de la columna: el recuento que confirma su eliminacion (ADR-001 D4). */
+  totalTaskCount: number;
 }
 
 export interface SwimlaneResponse {
@@ -43,6 +47,8 @@ export interface SwimlaneResponse {
   position: number;
   version: number;
   readOnly: boolean;
+  /** Tareas activas y archivadas que pasaran a «Sin asignar» si se elimina (ADR-001 D4). */
+  taskCount: number;
 }
 
 export interface TaskResponse {
@@ -100,6 +106,21 @@ export class BoardApiService {
     return this.http.get<BoardResponse>(`${this.base}/${boardId}`);
   }
 
+  updateBoard(board: BoardResponse, name: string): Observable<BoardResponse> {
+    return this.http.put<BoardResponse>(`${this.base}/${board.id}`,
+      { name, description: board.description, expectedVersion: board.version });
+  }
+
+  archiveBoard(board: BoardResponse): Observable<BoardResponse> {
+    return this.http.post<BoardResponse>(`${this.base}/${board.id}/archive`, null,
+      { params: { expectedVersion: String(board.version) } });
+  }
+
+  restoreBoard(board: BoardResponse): Observable<BoardResponse> {
+    return this.http.post<BoardResponse>(`${this.base}/${board.id}/restore`, null,
+      { params: { expectedVersion: String(board.version) } });
+  }
+
   listColumns(boardId: string, archived = false): Observable<ColumnResponse[]> {
     return this.http.get<ColumnResponse[]>(`${this.base}/${boardId}/columns`,
       archived ? { params: { archived: 'true' } } : {});
@@ -116,6 +137,12 @@ export class BoardApiService {
     });
   }
 
+  /** Mueve la columna a {@code position} entre las activas (el servidor la limita al final). */
+  reorderColumn(boardId: string, column: ColumnResponse, position: number): Observable<ColumnResponse> {
+    return this.http.put<ColumnResponse>(`${this.base}/${boardId}/columns/${column.id}/position`,
+      { position, expectedVersion: column.version });
+  }
+
   configureColumnWip(boardId: string, column: ColumnResponse, limit: number | null, mode: WipMode): Observable<ColumnResponse> {
     return this.http.put<ColumnResponse>(`${this.base}/${boardId}/columns/${column.id}/wip`, {
       limit,
@@ -127,6 +154,17 @@ export class BoardApiService {
   archiveColumn(boardId: string, column: ColumnResponse): Observable<ColumnResponse> {
     return this.http.post<ColumnResponse>(`${this.base}/${boardId}/columns/${column.id}/archive`, null,
       { params: { expectedVersion: String(column.version) } });
+  }
+
+  restoreColumn(boardId: string, column: ColumnResponse): Observable<ColumnResponse> {
+    return this.http.post<ColumnResponse>(`${this.base}/${boardId}/columns/${column.id}/restore`, null,
+      { params: { expectedVersion: String(column.version) } });
+  }
+
+  /** Elimina la columna y todas sus tareas. El servidor rechaza con 409 si el recuento confirmado ya no coincide. */
+  deleteColumn(boardId: string, column: ColumnResponse): Observable<void> {
+    return this.http.delete<void>(`${this.base}/${boardId}/columns/${column.id}`,
+      { params: { expectedTaskCount: String(column.totalTaskCount) } });
   }
 
   listSwimlanes(boardId: string): Observable<SwimlaneResponse[]> {
@@ -144,8 +182,24 @@ export class BoardApiService {
     });
   }
 
+  reorderSwimlane(boardId: string, swimlane: SwimlaneResponse, position: number): Observable<SwimlaneResponse> {
+    return this.http.put<SwimlaneResponse>(`${this.base}/${boardId}/swimlanes/${swimlane.id}/position`,
+      { position, expectedVersion: swimlane.version });
+  }
+
+  /** Elimina el swimlane; sus tareas pasan a «Sin asignar». 409 si el recuento confirmado ya no coincide. */
+  deleteSwimlane(boardId: string, swimlane: SwimlaneResponse): Observable<void> {
+    return this.http.delete<void>(`${this.base}/${boardId}/swimlanes/${swimlane.id}`,
+      { params: { expectedTaskCount: String(swimlane.taskCount) } });
+  }
+
   listTasks(boardId: string): Observable<TaskResponse[]> {
     return this.http.get<TaskResponse[]>(`${this.base}/${boardId}/tasks`);
+  }
+
+  /** Busqueda del tablero por codigo o titulo: solo tareas activas de columnas activas (especificacion §8.1). */
+  searchTasks(boardId: string, query: string): Observable<TaskResponse[]> {
+    return this.http.get<TaskResponse[]>(`${this.base}/${boardId}/tasks`, { params: { q: query.trim() } });
   }
 
   createTask(boardId: string, req: CreateTaskRequest): Observable<TaskMutationResponse> {

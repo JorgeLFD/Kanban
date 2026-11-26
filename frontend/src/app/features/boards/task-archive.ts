@@ -13,10 +13,15 @@ import {
 import { ApiErrorService } from '../../core/services/api-error.service';
 import { AuthService } from '../../core/services/auth.service';
 
-/** Codigos que indican que la lista local esta desfasada: se recarga (Rev18 §12.4). */
-const STALE_CODES = ['RESOURCE_VERSION_CONFLICT', 'TASK_NOT_FOUND'];
+import { deleteColumnQuestion } from './board-layout';
 
-/** Archivo de tareas de un tablero: busqueda, restaurar y eliminar definitivamente (Rev18 §12.3). */
+/** Codigos que indican que la lista local esta desfasada: se recarga (Rev18 §12.4). */
+const STALE_CODES = ['RESOURCE_VERSION_CONFLICT', 'TASK_NOT_FOUND', 'COLUMN_NOT_FOUND', 'COLUMN_ALREADY_ACTIVE'];
+
+/**
+ * Archivo de un tablero (Rev18 §12.3): columnas archivadas, que se restauran o eliminan, y tareas archivadas, con
+ * busqueda, restaurar y eliminar definitivamente.
+ */
 @Component({
   selector: 'app-task-archive',
   standalone: true,
@@ -42,6 +47,9 @@ export class TaskArchiveComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
 
+  readonly archivedColumns = computed(() =>
+    this.columns().filter(c => c.archivedAt).sort((a, b) => a.name.localeCompare(b.name)));
+
   readonly searchForm = this.fb.nonNullable.group({ q: [''] });
   readonly canEdit = computed(() => {
     const board = this.board();
@@ -49,6 +57,11 @@ export class TaskArchiveComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.reload();
+  }
+
+  /** Relee tablero, columnas y la busqueda actual. */
+  reload(): void {
     const id = this.boardId();
     forkJoin({
       board: this.api.getBoard(id),
@@ -61,6 +74,36 @@ export class TaskArchiveComponent implements OnInit {
         this.search();
       },
       error: (err: HttpErrorResponse) => this.fail(err)
+    });
+  }
+
+  /** Rev18 §8.8: vuelve al principio del tablero con todas las tareas archivadas con ella, o no se restaura nada. */
+  restoreColumn(column: ColumnResponse): void {
+    this.clearMessages();
+    this.busy.set(true);
+    this.api.restoreColumn(this.boardId(), column).subscribe({
+      next: restored => {
+        this.busy.set(false);
+        const parts = [`Columna ${column.name} restaurada al principio del tablero.`];
+        if (restored.warning === 'WIP_LIMIT_EXCEEDED') parts.push('La columna supera su limite WIP.');
+        this.notice.set(parts.join(' '));
+        this.reload();
+      },
+      error: (err: HttpErrorResponse) => this.failColumn(err)
+    });
+  }
+
+  removeColumn(column: ColumnResponse): void {
+    if (!confirm(deleteColumnQuestion(column))) return;
+    this.clearMessages();
+    this.busy.set(true);
+    this.api.deleteColumn(this.boardId(), column).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.notice.set(`Columna ${column.name} eliminada.`);
+        this.reload();
+      },
+      error: (err: HttpErrorResponse) => this.failColumn(err)
     });
   }
 
@@ -115,6 +158,19 @@ export class TaskArchiveComponent implements OnInit {
     }
     if (result.operation.wipWarning) parts.push('La columna supera su limite WIP.');
     return parts.join(' ');
+  }
+
+  /** Error de una operacion de columna. Si el codigo de alguna tarea ya esta en uso, se dice cual. */
+  private failColumn(err: HttpErrorResponse): void {
+    const codes: string[] | undefined = err.error?.conflictingCodes;
+    if (err.error?.code === 'TASK_CODE_ALREADY_EXISTS' && codes?.length) {
+      this.busy.set(false);
+      this.error.set(`No se puede restaurar: ya hay tareas activas con ${codes.length === 1 ? 'el codigo' : 'los codigos'} `
+        + `${codes.join(', ')}. Cambia su codigo o archivalas antes.`);
+      return;
+    }
+    this.fail(err);
+    if (STALE_CODES.includes(err.error?.code)) this.reload();
   }
 
   private fail(err: HttpErrorResponse): void {

@@ -337,6 +337,63 @@ class TaskLifecycleHttpIntegrationTest {
 
     // ------------------------------------------------------------------ utilidades
 
+    // ------------------------------------------------------------------ listar y buscar (TSK-011 a TSK-014)
+
+    @Test
+    void cv16_listadosFiltrosYBusquedaRespetanSuAmbito() throws Exception {
+        UUID a = create(todo, null, "WEB-1", "Pantalla de acceso");
+        UUID b = create(todo, lane, "API-1", "Endpoint de acceso");
+        UUID c = create(doing, null, "API-2", "Migracion");
+        UUID d = create(todo, null, "WEB-2", "Archivada de acceso");
+        archive(d, 0).andExpect(status().isOk());
+
+        // TSK-011: solo activas, por columna; dentro de la columna, los swimlanes nombrados y al final «Sin asignar».
+        mvc.perform(get("/api/boards/{b}/tasks", boardId).with(owner())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].id").value(b.toString()))
+                .andExpect(jsonPath("$[1].id").value(a.toString()))
+                .andExpect(jsonPath("$[2].id").value(c.toString()));
+        mvc.perform(get("/api/boards/{b}/tasks", boardId).param("columnId", doing.toString()).with(owner()))
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(c.toString()));
+        mvc.perform(get("/api/boards/{b}/tasks", boardId).param("swimlaneId", lane.toString()).with(owner()))
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(b.toString()));
+
+        // TSK-014: unassigned=true devuelve solo las de swimlane null; combinado con swimlaneId es invalido.
+        mvc.perform(get("/api/boards/{b}/tasks", boardId).param("unassigned", "true").with(owner()))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(a.toString()))
+                .andExpect(jsonPath("$[1].id").value(c.toString()));
+        mvc.perform(get("/api/boards/{b}/tasks", boardId).param("unassigned", "true").param("swimlaneId", lane.toString())
+                .with(owner())).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        mvc.perform(get("/api/boards/{b}/tasks", boardId).param("swimlaneId", otherBoardLane.toString()).with(owner()))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("SWIMLANE_NOT_FOUND"));
+
+        // TSK-013: busca en codigo y titulo sin distinguir mayusculas, y solo dentro de su ambito (activas o archivo).
+        mvc.perform(get("/api/boards/{b}/tasks", boardId).param("q", "api").with(owner()))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(b.toString()))
+                .andExpect(jsonPath("$[1].id").value(c.toString()));
+        mvc.perform(get("/api/boards/{b}/tasks", boardId).param("q", "  ACCESO ").with(owner()))
+                .andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(get("/api/boards/{b}/tasks", boardId).param("q", "zzz").with(owner()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+
+        // TSK-012: el archivo solo contiene archivadas, y su busqueda no ve las activas.
+        mvc.perform(get("/api/boards/{b}/tasks/archived", boardId).with(owner()))
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(d.toString()))
+                .andExpect(jsonPath("$[0].archived").value(true));
+        mvc.perform(get("/api/boards/{b}/tasks/archived", boardId).param("q", "acceso").with(owner()))
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(d.toString()));
+        mvc.perform(get("/api/boards/{b}/tasks/archived", boardId).param("q", "api").with(owner()))
+                .andExpect(jsonPath("$.length()").value(0));
+
+        // TSK-041/042 en lectura: el ADMIN consulta sin ser miembro; un USER ajeno no ve el tablero.
+        mvc.perform(get("/api/boards/{b}/tasks", boardId).param("q", "api").with(user(admin, "ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(get("/api/boards/{b}/tasks/archived", boardId).with(user(outsider, "USER")))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("BOARD_NOT_FOUND"));
+    }
+
     private interface Call { MvcResult run(int i) throws Exception; }
 
     private List<Integer> parallel(int n, Call call) throws Exception {

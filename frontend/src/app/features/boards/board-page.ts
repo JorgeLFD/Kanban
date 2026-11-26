@@ -14,11 +14,14 @@ import {
 import { ApiErrorService } from '../../core/services/api-error.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BoardEvent, BoardRealtimeService } from '../../core/services/board-realtime.service';
-import { BoardRow, MoveDirection, boardRows, groupKey, groupTasks, moveTarget } from './board-layout';
+import {
+  BoardRow, MoveDirection, boardRows, deleteColumnQuestion, deleteSwimlaneQuestion, groupKey, groupTasks, moveTarget
+} from './board-layout';
 
 /** Formulario abierto: alta desde el + de una columna, o edicion de una tarea. */
 type TaskForm = { mode: 'create'; columnId: string } | { mode: 'edit'; task: TaskResponse };
-type BoardElementForm = { mode: 'column'; column: ColumnResponse } | { mode: 'swimlane'; swimlane: SwimlaneResponse };
+type BoardElementForm = { mode: 'column'; column: ColumnResponse } | { mode: 'swimlane'; swimlane: SwimlaneResponse }
+  | { mode: 'board' };
 
 /** Codigos que indican que la vista local esta desfasada: se recarga el tablero (Rev18 §12.4). */
 const STALE_CODES = ['RESOURCE_VERSION_CONFLICT', 'TASK_NOT_FOUND', 'COLUMN_NOT_FOUND', 'SWIMLANE_NOT_FOUND', 'COLUMN_ARCHIVED'];
@@ -51,6 +54,8 @@ export class BoardPageComponent implements OnInit {
   readonly notice = signal<string | null>(null);
   readonly taskForm = signal<TaskForm | null>(null);
   readonly boardElementForm = signal<BoardElementForm | null>(null);
+  /** Resultado de la busqueda del tablero; null mientras no se busca. */
+  readonly searchResults = signal<TaskResponse[] | null>(null);
 
   readonly groups = computed(() => groupTasks(this.tasks()));
   readonly rows = computed<BoardRow[]>(() => boardRows(this.swimlanes(), this.tasks()));
@@ -59,6 +64,12 @@ export class BoardPageComponent implements OnInit {
     const board = this.board();
     return !!board && !board.readOnly && !board.archivedAt && board.ownerId === this.auth.user()?.id;
   });
+  /** Especificacion §5: un tablero archivado es de solo lectura; solo su propietario puede restaurarlo. */
+  readonly canRestoreBoard = computed(() => {
+    const board = this.board();
+    return !!board && !board.readOnly && !!board.archivedAt && board.ownerId === this.auth.user()?.id;
+  });
+  readonly sortedSwimlanes = computed(() => [...this.swimlanes()].sort((a, b) => a.position - b.position));
 
   readonly form = this.fb.nonNullable.group({
     code: ['', [Validators.required, Validators.maxLength(64)]],
@@ -76,6 +87,8 @@ export class BoardPageComponent implements OnInit {
     wipMode: ['FLEXIBLE' as 'FLEXIBLE' | 'STRICT']
   });
   readonly swimlaneSettingsForm = this.fb.nonNullable.group({ name: ['', [Validators.required, Validators.maxLength(255)]] });
+  readonly boardSettingsForm = this.fb.nonNullable.group({ name: ['', [Validators.required, Validators.maxLength(255)]] });
+  readonly searchForm = this.fb.nonNullable.group({ q: [''] });
 
   ngOnInit(): void {
     this.reload();
@@ -110,6 +123,7 @@ export class BoardPageComponent implements OnInit {
         this.swimlanes.set(data.swimlanes);
         this.tasks.set(data.tasks);
         this.loading.set(false);
+        if (this.searchResults() !== null) this.search();
       },
       error: (err: HttpErrorResponse) => {
         // Sin sesión (p. ej. al resincronizar tras un reinicio del servidor): de vuelta al acceso.
@@ -134,6 +148,33 @@ export class BoardPageComponent implements OnInit {
 
   canMove(task: TaskResponse, direction: MoveDirection): boolean {
     return moveTarget(task, direction, this.columns(), this.groups()) !== null;
+  }
+
+  // ------------------------------------------------------------------ busqueda (especificacion §8.1)
+
+  /** Busca por codigo o titulo entre las tareas activas; con el campo vacio, cierra los resultados. */
+  search(): void {
+    const q = this.searchForm.getRawValue().q.trim();
+    if (!q) {
+      this.searchResults.set(null);
+      return;
+    }
+    this.api.searchTasks(this.boardId(), q).subscribe({
+      next: tasks => this.searchResults.set(tasks),
+      error: (err: HttpErrorResponse) => this.error.set(this.apiError.getMessage(err))
+    });
+  }
+
+  clearSearch(): void {
+    this.searchForm.reset({ q: '' });
+    this.searchResults.set(null);
+  }
+
+  /** Ubicacion de un resultado: columna y swimlane, o «Sin asignar». */
+  location(task: TaskResponse): string {
+    const column = this.columns().find(c => c.id === task.columnId)?.name ?? '';
+    const lane = task.swimlaneId ? this.swimlanes().find(l => l.id === task.swimlaneId)?.name : null;
+    return `${column} · ${lane ?? 'Sin asignar'}`;
   }
 
   // ------------------------------------------------------------------ formulario de tarea
@@ -168,6 +209,68 @@ export class BoardPageComponent implements OnInit {
     this.swimlaneSettingsForm.reset({ name: swimlane.name });
     this.boardElementForm.set({ mode: 'swimlane', swimlane });
     this.clearMessages();
+  }
+
+  openBoardSettings(): void {
+    this.boardSettingsForm.reset({ name: this.board()?.name ?? '' });
+    this.boardElementForm.set({ mode: 'board' });
+    this.clearMessages();
+  }
+
+  submitBoardSettings(): void {
+    const board = this.board();
+    if (!board || this.boardSettingsForm.invalid) {
+      this.boardSettingsForm.markAllAsTouched();
+      return;
+    }
+    const name = this.boardSettingsForm.getRawValue().name.trim();
+    this.clearMessages();
+    if (name === board.name) {
+      this.closeBoardElementForm();
+      return;
+    }
+    this.run(this.api.updateBoard(board, name), () => this.closeBoardElementForm(), 'Tablero renombrado.',
+      () => this.closeBoardElementForm());
+  }
+
+  archiveBoard(): void {
+    const board = this.board();
+    if (!board || !confirm(`¿Archivar el tablero ${board.name}? Quedara en solo lectura hasta que lo restaures.`)) return;
+    this.clearMessages();
+    this.run(this.api.archiveBoard(board), () => this.closeBoardElementForm(), 'Tablero archivado: ahora es de solo lectura.',
+      () => this.closeBoardElementForm());
+  }
+
+  restoreBoard(): void {
+    const board = this.board();
+    if (!board) return;
+    this.clearMessages();
+    this.run(this.api.restoreBoard(board), undefined, 'Tablero restaurado.');
+  }
+
+  /** Posicion de la columna o swimlane abierto en el dialogo, y cuantos hay, para los botones de orden. */
+  elementIndex(): { index: number; count: number } {
+    const current = this.boardElementForm();
+    if (current?.mode === 'column') {
+      return { index: this.sortedColumns().findIndex(c => c.id === current.column.id), count: this.sortedColumns().length };
+    }
+    if (current?.mode === 'swimlane') {
+      return { index: this.sortedSwimlanes().findIndex(l => l.id === current.swimlane.id), count: this.sortedSwimlanes().length };
+    }
+    return { index: -1, count: 0 };
+  }
+
+  /** Mueve una posicion la columna o el swimlane del dialogo. Se cierra el dialogo: su version deja de valer. */
+  moveElement(step: -1 | 1): void {
+    const current = this.boardElementForm();
+    const { index, count } = this.elementIndex();
+    const position = index + step;
+    if (!current || current.mode === 'board' || index < 0 || position < 0 || position >= count) return;
+    this.clearMessages();
+    const request = current.mode === 'column'
+      ? this.api.reorderColumn(this.boardId(), current.column, position)
+      : this.api.reorderSwimlane(this.boardId(), current.swimlane, position);
+    this.run(request, () => this.closeBoardElementForm(), undefined, () => this.closeBoardElementForm());
   }
 
   closeBoardElementForm(): void {
@@ -213,6 +316,27 @@ export class BoardPageComponent implements OnInit {
     this.clearMessages();
     this.run(this.api.archiveColumn(this.boardId(), current.column), () => this.closeBoardElementForm(), 'Columna archivada.',
       () => this.closeBoardElementForm());
+  }
+
+  /** Rev18 §6.7 y ADR-001 D4: se confirma con el recuento; si cambio entretanto, el servidor rechaza y se recarga. */
+  deleteColumn(): void {
+    const current = this.boardElementForm();
+    if (!current || current.mode !== 'column') return;
+    const column = current.column;
+    if (!confirm(deleteColumnQuestion(column))) return;
+    this.clearMessages();
+    this.run(this.api.deleteColumn(this.boardId(), column), () => this.closeBoardElementForm(), `Columna ${column.name} eliminada.`,
+      () => this.closeBoardElementForm());
+  }
+
+  deleteSwimlane(): void {
+    const current = this.boardElementForm();
+    if (!current || current.mode !== 'swimlane') return;
+    const swimlane = current.swimlane;
+    if (!confirm(deleteSwimlaneQuestion(swimlane))) return;
+    this.clearMessages();
+    this.run(this.api.deleteSwimlane(this.boardId(), swimlane), () => this.closeBoardElementForm(),
+      `Swimlane ${swimlane.name} eliminado.`, () => this.closeBoardElementForm());
   }
 
   submitSwimlaneSettings(): void {

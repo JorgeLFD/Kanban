@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { vi } from 'vitest';
 import { TaskArchiveComponent } from './task-archive';
 import { AuthService } from '../../core/services/auth.service';
@@ -10,7 +11,7 @@ import { BoardApiService, ColumnResponse, TaskResponse } from '../../core/servic
 function column(id: string, archivedAt: string | null): ColumnResponse {
   return {
     id, boardId: 'b', name: id, position: 0, wipLimit: null, wipMode: 'FLEXIBLE', archivedAt,
-    version: 0, activeTaskCount: 0, wipExceeded: false, readOnly: false
+    version: 0, activeTaskCount: 0, wipExceeded: false, readOnly: false, warning: null, totalTaskCount: 2
   };
 }
 
@@ -23,6 +24,14 @@ function task(id: string, columnId: string, archiveOrigin: 'INDIVIDUAL' | 'COLUM
 
 describe('TaskArchiveComponent', () => {
   const restoreTask = vi.fn();
+  const restoreColumn = vi.fn();
+  const deleteColumn = vi.fn();
+  let archivedColumns: ColumnResponse[];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    archivedColumns = [column('old', '2026-11-25T00:00:00Z')];
+  });
 
   async function create() {
     const api: Partial<BoardApiService> = {
@@ -30,9 +39,11 @@ describe('TaskArchiveComponent', () => {
         id: 'b', name: 'Tablero', description: null, ownerId: 'u1', ownerDisplayName: null, createdAt: '',
         updatedAt: '', archivedAt: null, version: 0, readOnly: false
       }),
-      listColumns: (_: string, archived = false) => of(archived ? [column('old', '2026-11-25T00:00:00Z')] : [column('todo', null)]),
+      listColumns: (_: string, archived = false) => of(archived ? archivedColumns : [column('todo', null)]),
       listArchivedTasks: () => of([task('A', 'todo', 'INDIVIDUAL'), task('C', 'old', 'COLUMN')]),
-      restoreTask
+      restoreTask,
+      restoreColumn,
+      deleteColumn
     };
     await TestBed.configureTestingModule({
       imports: [TaskArchiveComponent],
@@ -63,5 +74,49 @@ describe('TaskArchiveComponent', () => {
     fixture.componentInstance.restore(a);
     expect(fixture.componentInstance.notice())
       .toBe('Tarea A restaurada. Su columna esta archivada, asi que se ha colocado en «todo». La columna supera su limite WIP.');
+  });
+
+  it('lista las columnas archivadas y las restaura avisando del WIP', async () => {
+    const fixture = await create();
+    expect(fixture.nativeElement.textContent).toContain('Columnas archivadas');
+    expect(fixture.nativeElement.textContent).toContain('2 tareas archivadas');
+    const old = fixture.componentInstance.archivedColumns()[0];
+    restoreColumn.mockReturnValue(of({ ...old, archivedAt: null, warning: 'WIP_LIMIT_EXCEEDED' }));
+    fixture.componentInstance.restoreColumn(old);
+    expect(restoreColumn).toHaveBeenCalledWith('b', old);
+    expect(fixture.componentInstance.notice())
+      .toBe('Columna old restaurada al principio del tablero. La columna supera su limite WIP.');
+  });
+
+  it('si al restaurar una columna hay codigos ocupados, dice cuales', async () => {
+    const fixture = await create();
+    restoreColumn.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 409, error: { code: 'TASK_CODE_ALREADY_EXISTS', message: 'x', conflictingCodes: ['dup-1', 'dup-2'] }
+    })));
+    fixture.componentInstance.restoreColumn(fixture.componentInstance.archivedColumns()[0]);
+    expect(fixture.componentInstance.error())
+      .toBe('No se puede restaurar: ya hay tareas activas con los codigos dup-1, dup-2. Cambia su codigo o archivalas antes.');
+  });
+
+  it('elimina una columna archivada solo tras confirmar, enviando su recuento', async () => {
+    const fixture = await create();
+    const old = fixture.componentInstance.archivedColumns()[0];
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fixture.componentInstance.removeColumn(old);
+    expect(deleteColumn).not.toHaveBeenCalled();
+    confirmSpy.mockReturnValue(true);
+    deleteColumn.mockReturnValue(of(undefined));
+    fixture.componentInstance.removeColumn(old);
+    expect(confirmSpy).toHaveBeenLastCalledWith(
+      '¿Eliminar la columna old? Se eliminaran definitivamente sus 2 tareas, activas y archivadas. No se podra deshacer.');
+    expect(deleteColumn).toHaveBeenCalledWith('b', old);
+    expect(fixture.componentInstance.notice()).toBe('Columna old eliminada.');
+    confirmSpy.mockRestore();
+  });
+
+  it('sin columnas archivadas no muestra la seccion', async () => {
+    archivedColumns = [];
+    const fixture = await create();
+    expect(fixture.nativeElement.textContent).not.toContain('Columnas archivadas');
   });
 });
