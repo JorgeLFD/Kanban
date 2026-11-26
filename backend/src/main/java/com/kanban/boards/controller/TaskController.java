@@ -1,7 +1,13 @@
 package com.kanban.boards.controller;
 
+import com.kanban.boards.dto.CreateTaskRequest;
+import com.kanban.boards.dto.MoveTaskRequest;
+import com.kanban.boards.dto.TaskMutationResponse;
 import com.kanban.boards.dto.TaskResponse;
+import com.kanban.boards.dto.UpdateTaskRequest;
 import com.kanban.boards.service.TaskService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -50,5 +56,37 @@ public class TaskController {
     public TaskResponse archivedGet(@PathVariable UUID boardId, @PathVariable UUID taskId,
                                     @AuthenticationPrincipal UserDetails principal) {
         return service.get(boardId, taskId, true, principal);
+    }
+
+    @PostMapping
+    @PreAuthorize("hasRole('USER')")
+    @ResponseStatus(HttpStatus.CREATED)
+    public TaskMutationResponse create(@PathVariable UUID boardId, @Valid @RequestBody CreateTaskRequest request,
+                                       @AuthenticationPrincipal UserDetails principal) {
+        return service.create(boardId, request, principal);
+    }
+
+    @PatchMapping("/{taskId}")
+    @PreAuthorize("hasRole('USER')")
+    public TaskMutationResponse update(@PathVariable UUID boardId, @PathVariable UUID taskId,
+                                       @Valid @RequestBody UpdateTaskRequest request,
+                                       @AuthenticationPrincipal UserDetails principal) {
+        return service.update(boardId, taskId, request, principal);
+    }
+
+    @PostMapping("/{taskId}/move")
+    @PreAuthorize("hasRole('USER')")
+    public TaskMutationResponse move(@PathVariable UUID boardId, @PathVariable UUID taskId,
+                                     @Valid @RequestBody MoveTaskRequest request,
+                                     @AuthenticationPrincipal UserDetails principal) {
+        return service.move(boardId, taskId, request, principal);
+    }
+
+    @PostMapping("/{taskId}/archive")
+    @PreAuthorize("hasRole('USER')")
+    public TaskMutationResponse archive(@PathVariable UUID boardId, @PathVariable UUID taskId,
+                                        @RequestParam long expectedVersion,
+                                        @AuthenticationPrincipal UserDetails principal) {
+        return service.archive(boardId, taskId, expectedVersion, principal);
     }
 }

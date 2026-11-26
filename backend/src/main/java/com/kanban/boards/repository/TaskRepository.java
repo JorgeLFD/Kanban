@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface TaskRepository extends JpaRepository<Task, UUID> {
@@ -37,6 +38,18 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
     @Query("select t.code from Task t where t.boardId = :boardId and t.archivedAt is null")
     List<String> findActiveCodesByBoardId(@Param("boardId") UUID boardId);
     List<Task> findByBoardIdOrderByColumnIdAscPositionAscIdAsc(UUID boardId);
+
+    @Query("select t from Task t where t.id = :id and t.boardId = :boardId")
+    Optional<Task> findByIdAndBoardId(@Param("id") UUID id, @Param("boardId") UUID boardId);
+    @Query("select t from Task t where t.columnId = :columnId and t.swimlaneId = :swimlaneId and t.archivedAt is null order by t.position, t.id")
+    List<Task> findActiveGroup(@Param("columnId") UUID columnId, @Param("swimlaneId") UUID swimlaneId);
+    @Query("select t from Task t where t.columnId = :columnId and t.swimlaneId is null and t.archivedAt is null order by t.position, t.id")
+    List<Task> findActiveUnassignedGroup(@Param("columnId") UUID columnId);
+    @Query("select count(t) > 0 from Task t where t.boardId = :boardId and t.archivedAt is null and lower(trim(t.code)) = lower(trim(:code))")
+    boolean existsActiveCode(@Param("boardId") UUID boardId, @Param("code") String code);
+    @Query("select count(t) > 0 from Task t where t.boardId = :boardId and t.archivedAt is null and lower(trim(t.code)) = lower(trim(:code)) and t.id <> :excludedId")
+    boolean existsActiveCodeExcluding(@Param("boardId") UUID boardId, @Param("code") String code,
+                                      @Param("excludedId") UUID excludedId);
 
     @Query(value = """
             select t.id as "id", t.board_id as "boardId", t.column_id as "columnId",

@@ -55,7 +55,8 @@ public class BoardService {
 
     public BoardListResponse list(String search, UserDetails principal) {
         AppUser user = requireAuthenticatedUser(principal);
-        String normalizedSearch = search == null || search.isBlank() ? null : search.trim();
+        // Cadena vacia y no null: PostgreSQL no puede inferir el tipo de un parametro null (lower(bytea)).
+        String normalizedSearch = search == null ? "" : search.trim();
         List<Board> active = user.getRole() == UserRole.ADMIN
                 ? boardRepository.findAllActive(normalizedSearch)
                 : boardRepository.findActiveVisible(user.getId(), normalizedSearch);

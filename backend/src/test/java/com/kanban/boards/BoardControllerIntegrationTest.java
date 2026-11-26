@@ -51,6 +51,25 @@ class BoardControllerIntegrationTest {
         admin = user("board-admin-" + suffix, UserRole.ADMIN);
     }
 
+    /** Regresion: sin busqueda, el parametro null llegaba como bytea y PostgreSQL rechazaba lower(bytea) con un 500. */
+    @Test
+    void listadoSinBusquedaYConBusquedaFuncionaParaUserYAdmin() throws Exception {
+        Board board = boardRepository.saveAndFlush(new Board(owner.getId(), "Plan Trimestral", null));
+        coordinationRepository.saveAndFlush(new BoardCoordination(board));
+        memberRepository.saveAndFlush(new BoardMember(board, owner));
+        var asOwner = SecurityMockMvcRequestPostProcessors.user(owner.getUsername()).roles("USER");
+        var asAdmin = SecurityMockMvcRequestPostProcessors.user(admin.getUsername()).roles("ADMIN");
+
+        mockMvc.perform(get("/api/boards").with(asOwner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.active[?(@.id == '" + board.getId() + "')]").exists());
+        mockMvc.perform(get("/api/boards").param("search", " trimes ").with(asOwner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.active.length()").value(1));
+        mockMvc.perform(get("/api/boards").param("search", "otro").with(asOwner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.active.length()").value(0));
+        mockMvc.perform(get("/api/boards").with(asAdmin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.active[?(@.id == '" + board.getId() + "')]").exists());
+    }
+
     @Test
     void userCreaTableroYRegistraCoordinacionYMiembro() throws Exception {
         mockMvc.perform(post("/api/boards")

@@ -1,6 +1,6 @@
 # ADR-003 — Pruebas con Testcontainers y CI en GitHub Actions
 
-- **Estado:** PROPUESTA (UC-02, 25/11/2026). Pendiente de aprobación del Product Owner.
+- **Estado:** APROBADA por el Product Owner el 25/11/2026 (fusión del PR #2). Validada: CI en verde sobre `916f8e3` (PR) y `b65fffa` (`master`).
 - **Resuelve:** H6 (parcial), H7, H16, H17 y H19 de la [auditoría](AUDITORIA-2026-11-24.md).
 
 ## Contexto
