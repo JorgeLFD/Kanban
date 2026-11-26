@@ -7,16 +7,16 @@
 - **Proyecto:** Kanban, aplicación web de gestión de tableros para equipos de 5–15 usuarios.
 - **Objetivo actual:** completar el Hito 2a, Incremento 4: ciclo de vida de tareas, WIP, archivado/restauración, concurrencia y sincronización en tiempo real.
 - **Hito e incremento:** Hito 2a — Incremento 4, diseño técnico Rev18.
-- **Estado general:** **EN DESARROLLO — CIERRE DEL INCREMENTO 4 APROBADO POR EL PO Y PUBLICADO EN LA RAMA `feat/cierre-incremento-4` (PR PENDIENTE DE CI Y FUSIÓN)** (162/162 backend, 45/45 frontend). Informe: [`INFORME-CIERRE-INCREMENTO-4.md`](INFORME-CIERRE-INCREMENTO-4.md), aprobado por el PO el 26/11/2026.
-- **Último commit publicado:** `00a09d1` en `master` (fusión del PR #7, tiempo real). CI en verde sobre ese commit.
+- **Estado general:** **EN DESARROLLO — CIERRE DEL INCREMENTO 4 FUSIONADO EN `master` (PR #8); LA CI DEL FRONTEND FALLA EN GITHUB Y EL ARREGLO ESTÁ PUBLICADO EN LA RAMA `fix/ci-aislamiento-pruebas-frontend`, CON PR PENDIENTE DE CI Y FUSIÓN** (162/162 backend, 45/45 frontend). Informe: [`INFORME-CIERRE-INCREMENTO-4.md`](INFORME-CIERRE-INCREMENTO-4.md), aprobado por el PO el 26/11/2026.
+- **Último commit publicado:** `2401128` en `master` (fusión del PR #8, cierre del incremento 4). CI en rojo: el backend pasa y fallan 2 pruebas del frontend (ver «Fallo de la CI tras el PR #8» en §B).
 - **Última actualización del registro:** 26/11/2026.
 - **Modelo de trabajo:** [`ADR-002`](ADR-002-modelo-de-trabajo.md), vigente desde el 25/11/2026. Claude implementa el núcleo y sus pruebas, Cline hace las tareas mecánicas con prompts cortos, y se trabaja una unidad por sesión.
 
 ## Siguiente sesión — empezar aquí
 
-**Estado:** cierre del incremento 4 aprobado por el PO el 26/11/2026 y publicado en la rama `feat/cierre-incremento-4` (ver «Cierre del incremento 4» en §B), con su PR abierto.
+**Estado:** cierre del incremento 4 fusionado en `master` (PR #8, `2401128`) el 26/11/2026. La CI del frontend falla en GitHub; el arreglo, autorizado por el PO, está publicado en la rama `fix/ci-aislamiento-pruebas-frontend` con su PR.
 
-1. Pendiente del PO: revisar el PR, con la CI en verde, y fusionarlo.
+1. Pendiente del PO: fusionar el PR del arreglo de la CI cuando salga en verde.
 2. **Siguiente unidad (decidida por el PO el 26/11/2026):** arrastre de tarjetas en escritorio y alternativa táctil en móvil (especificación §11). Es lo único del hito que falta en la pantalla.
 3. Pasos manuales pendientes del informe (§12): tableta y móvil real, y persistencia tras reinicio con la base de desarrollo.
 4. **Rediseño visual (cuando el PO lo pida):** se hace cambiando valores en `frontend/src/styles/_tokens.scss` y, si cambia la forma de botones, avisos o formularios, en `_components.scss`. La distribución de cada pantalla está en su propio `.scss`.
@@ -151,6 +151,11 @@
   - **Pruebas:** backend 162/162; frontend 45/45 en 9 archivos (nuevo `board-page.spec.ts`); `ng build` sin avisos. Prueba manual en la app real contra un PostgreSQL desechable, a 1280 px y 375 px (detalle en el informe, §10). Contenedor eliminado; `kanban-postgres` y `kanban-sonarqube` intactos.
   - **Queda para la siguiente unidad:** arrastre de tarjetas y alternativa táctil en móvil.
 
+- **Fallo de la CI tras el PR #8 (26/11/2026, Claude):** rama `fix/ci-aislamiento-pruebas-frontend`, publicada con PR.
+  - **Síntoma:** en GitHub fallan las 2 pruebas de `board-realtime.service.spec.ts` (`Cannot read properties of undefined (reading 'config')`); en local pasaban las 45. La aplicación no tiene ningún defecto: es un problema de cómo se ejecutan las pruebas.
+  - **Causa:** el ejecutor de pruebas de Angular comparte un mismo entorno entre archivos de prueba si no se pide aislamiento (`isolate` es `false` por defecto). Esa prueba sustituye la librería STOMP por una falsa con `vi.mock`, y la sustitución solo funciona si la librería no estaba ya cargada. El nuevo `board-page.spec.ts` carga la pantalla del tablero, que carga la librería real. En GitHub, con menos procesadores, los dos archivos caen en el mismo hilo y la prueba de tiempo real acaba usando la librería real. En esta máquina, con 8 hilos, caían separados. Reproducido en local forzando un solo hilo: 2 fallos idénticos.
+  - **Arreglo:** `"isolate": true` en las opciones de `test` de `frontend/angular.json`: cada archivo de prueba arranca en limpio. Resultado: 45/45 en modo normal y 45/45 con un solo hilo. Coste: la batería pasa de unos 13 s a unos 30 s en un solo hilo.
+
 ## En curso
 
 - Nada en curso.
@@ -214,7 +219,8 @@ Para deuda técnica que no sea necesaria para cerrar este incremento, consultar 
 
 ### Última ejecución registrada
 
-- **Cierre del incremento 4 (26/11/2026), local, rama `feat/cierre-incremento-4`:** backend 162/162, frontend 45/45 en 9 archivos, `ng build` sin avisos, prueba manual en la app real. La CI todavía no se ha ejecutado.
+- **Arreglo de la CI (26/11/2026), local, rama `fix/ci-aislamiento-pruebas-frontend`:** frontend 45/45 en modo normal y 45/45 forzando un solo hilo, como en GitHub.
+- **Cierre del incremento 4 (26/11/2026), CI de GitHub Actions:** en rojo sobre `59f6742` (PR #8) y sobre `2401128` (`master`): el backend pasa (162/162) y fallan las 2 pruebas de `board-realtime.service.spec.ts`. En local: backend 162/162, frontend 45/45, `ng build` sin avisos, prueba manual en la app real.
 - **Tiempo real (26/11/2026), CI de GitHub Actions:** verde sobre `b3c600c` (PR #7) y sobre `00a09d1` (`master`). En local: backend 161/161, frontend 36/36 en 8 suites, y prueba manual con dos sesiones.
 - **Base de estilos (26/11/2026), CI de GitHub Actions:** verde sobre `7eab18d` (PR #6) y sobre `a2103a7` (`master`).
 - **Restaurar, eliminar y archivo (26/11/2026), CI de GitHub Actions:** verde sobre `960813d` (PR #5) y sobre `1106815` (`master`).
@@ -245,9 +251,9 @@ No se debe marcar una capacidad como validada solo porque exista código o una p
 
 ## G. Estado Git
 
-- **Rama actual:** `feat/cierre-incremento-4`, creada desde `00a09d1` y publicada en GitHub con PR, pendiente de fusión.
-- **Último commit publicado en `origin/master`:** `00a09d1` — `Merge pull request #7 from JorgeLFD/feat/tiempo-real`. Fusionado por el PO el 26/11/2026.
-- **Ramas fusionadas** (`fix/uc-01-coordinacion-tablero`, `feat/uc-02-testcontainers-ci`, `feat/corte-vertical-tareas`, `feat/ajustes-columnas`, `feat/restaurar-eliminar-tareas`, `feat/base-estilos`, `feat/tiempo-real`): borradas en local. En GitHub se conservan a propósito, como registro de trazabilidad (decisión del PO, 26/11/2026).
+- **Rama actual:** `fix/ci-aislamiento-pruebas-frontend`, creada desde `2401128` y publicada en GitHub con PR, pendiente de fusión.
+- **Último commit publicado en `origin/master`:** `2401128` — `Merge pull request #8 from JorgeLFD/feat/cierre-incremento-4`. Fusionado por el PO el 26/11/2026.
+- **Ramas fusionadas** (`fix/uc-01-coordinacion-tablero`, `feat/uc-02-testcontainers-ci`, `feat/corte-vertical-tareas`, `feat/ajustes-columnas`, `feat/restaurar-eliminar-tareas`, `feat/base-estilos`, `feat/tiempo-real`, `feat/cierre-incremento-4`): borradas en local. En GitHub se conservan a propósito, como registro de trazabilidad (decisión del PO, 26/11/2026).
 - **Cambios locales sin versionar:** `.clinerules/`, que se ha dejado fuera de los commits a propósito.
 - **Autoría:** los commits y PR no llevan atribución a herramientas de IA.
 - No se incluyen secretos ni credenciales.
