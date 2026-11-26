@@ -82,8 +82,8 @@
       @if (canEdit()) { Añade la primera con el campo «Nueva columna». }
     </p>
   } @else if (board()) {
-    <div class="board-scroll">
-      <div class="board-grid" [style.grid-template-columns]="'repeat(' + sortedColumns().length + ', minmax(16rem, 1fr))'">
+    <div class="board-scroll" cdkScrollable>
+      <div class="board-grid" cdkDropListGroup [class.dragging]="dragging()" [style.grid-template-columns]="'repeat(' + sortedColumns().length + ', minmax(16rem, 1fr))'">
         @for (column of sortedColumns(); track column.id) {
           <div class="column-header" [class.wip-exceeded]="column.wipExceeded">
             <h2>{{ column.name }}</h2>
@@ -110,9 +110,13 @@
             </div>
           }
           @for (column of sortedColumns(); track column.id) {
-            <div class="cell">
+            <div class="cell" cdkDropList [cdkDropListData]="{ columnId: column.id, swimlaneId: row.id }"
+                 [cdkDropListDisabled]="!canEdit()" (cdkDropListDropped)="drop($event)">
               @for (task of tasksIn(column.id, row.id); track task.id) {
-                <article class="task-card">
+                <!-- En pantallas tactiles se arrastra con pulsacion larga: un deslizamiento normal desplaza el tablero. -->
+                <article class="task-card" cdkDrag [cdkDragData]="task" [cdkDragDisabled]="!canEdit() || busy()"
+                         [cdkDragStartDelay]="{ touch: 300, mouse: 0 }"
+                         (cdkDragStarted)="dragStarted()" (cdkDragEnded)="dragEnded()">
                   <button class="task-body" type="button" (click)="canEdit() && openEdit(task)"
                           [disabled]="!canEdit()" [attr.aria-label]="'Editar ' + task.code">
                     <span class="task-code">{{ task.code }}</span>
