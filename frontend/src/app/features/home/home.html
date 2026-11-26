@@ -10,7 +10,7 @@
         <span class="user-name">{{ authService.user()!.displayName }}</span>
         <span class="user-role">{{ authService.user()!.role }}</span>
         @if (authService.user()!.role === 'ADMIN') {
-          <a class="nav-link" routerLink="/admin/users">Administrar usuarios</a>
+          <a class="link nav-link" routerLink="/admin/users">Administrar usuarios</a>
         }
         <button class="logout-button"
                 (click)="logout()"
@@ -31,17 +31,17 @@
     }
     <ul class="board-list">
       @for (board of boards(); track board.id) {
-        <li><a [routerLink]="['/boards', board.id]">{{ board.name }}</a></li>
+        <li><a class="link" [routerLink]="['/boards', board.id]">{{ board.name }}</a></li>
       }
       @for (board of archivedBoards(); track board.id) {
-        <li><a [routerLink]="['/boards', board.id]">{{ board.name }}</a> <span class="archived-tag">archivado</span></li>
+        <li><a class="link" [routerLink]="['/boards', board.id]">{{ board.name }}</a> <span class="archived-tag">archivado</span></li>
       }
     </ul>
     @if (authService.user()?.role === 'USER') {
       <form class="new-board" [formGroup]="newBoard" (ngSubmit)="createBoard()">
         <label class="visually-hidden" for="new-board-name">Nombre del nuevo tablero</label>
-        <input id="new-board-name" formControlName="name" placeholder="Nombre del nuevo tablero" maxlength="255" />
-        <button type="submit" [disabled]="newBoard.invalid">Crear tablero</button>
+        <input id="new-board-name" class="input" formControlName="name" placeholder="Nombre del nuevo tablero" maxlength="255" />
+        <button class="btn btn-primary" type="submit" [disabled]="newBoard.invalid">Crear tablero</button>
       </form>
     }
   </section>

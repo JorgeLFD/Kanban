@@ -7,18 +7,18 @@
 - **Proyecto:** Kanban, aplicación web de gestión de tableros para equipos de 5–15 usuarios.
 - **Objetivo actual:** completar el Hito 2a, Incremento 4: ciclo de vida de tareas, WIP, archivado/restauración, concurrencia y sincronización en tiempo real.
 - **Hito e incremento:** Hito 2a — Incremento 4, diseño técnico Rev18.
-- **Estado general:** **EN DESARROLLO — UC-01, UC-02, CORTE VERTICAL Y AJUSTES DE COLUMNAS PUBLICADOS EN `master`; RESTAURAR, ELIMINAR Y ARCHIVO IMPLEMENTADOS Y PROBADOS EN LOCAL, SIN COMMIT** (156/156 backend, 34/34 frontend). El incremento 4 sigue abierto.
-- **Último commit publicado:** `dda0e40` en `master` (fusión del PR #4, ajustes de columnas). CI en verde sobre ese commit.
+- **Estado general:** **EN DESARROLLO — UC-01, UC-02, CORTE VERTICAL, AJUSTES DE COLUMNAS Y RESTAURAR/ELIMINAR/ARCHIVO PUBLICADOS EN `master`; BASE DE ESTILOS IMPLEMENTADA EN LOCAL, SIN COMMIT** (34/34 frontend). El incremento 4 sigue abierto.
+- **Último commit publicado:** `1106815` en `master` (fusión del PR #5, restaurar, eliminar y archivo). CI en verde sobre ese commit.
 - **Última actualización del registro:** 26/11/2026.
 - **Modelo de trabajo:** [`ADR-002`](ADR-002-modelo-de-trabajo.md), vigente desde el 25/11/2026. Claude implementa el núcleo y sus pruebas, Cline hace las tareas mecánicas con prompts cortos, y se trabaja una unidad por sesión.
 
 ## Siguiente sesión — empezar aquí
 
-**Estado:** ajustes de columnas fusionados en `master` (PR #4, `dda0e40`) el 26/11/2026, con la CI en verde. Restaurar, eliminar y archivo implementados y probados en local en la rama `feat/restaurar-eliminar-tareas` (ver «Restaurar, eliminar y archivo» en §B). Sin commit.
+**Estado:** restaurar, eliminar y archivo fusionados en `master` (PR #5, `1106815`) el 26/11/2026, con la CI en verde. Base de estilos implementada en la rama `feat/base-estilos` (ver «Base de estilos» en §B). Sin commit.
 
-1. Pendiente del PO: autorizar commit, push y PR de restaurar, eliminar y archivo.
-2. **Siguiente unidad recomendada: base de estilos**, antes de WebSocket, porque cada pantalla nueva añade más estilos repetidos. Ver el punto 3.
-3. **Unidad de base de estilos (propuesta):** el CSS está repetido en cada pantalla (`.btn`, `.alert`, `.form-group` en 3–4 archivos; el azul `#4a90e2` escrito 15 veces; ninguna variable CSS). Se centralizarán colores, espaciados y tipografía en variables de `styles.scss` y las clases comunes en un solo sitio; cada componente conservará solo su distribución. Así un cambio de estilo futuro se hace en un sitio y no deja restos.
+1. Pendiente del PO: autorizar commit, push y PR de la base de estilos.
+2. **Siguiente unidad recomendada: WebSocket/STOMP** (Rev18 §11): eventos `AFTER_COMMIT` y sincronización en tiempo real del tablero.
+3. **Rediseño visual (cuando el PO lo pida):** se hace cambiando valores en `frontend/src/styles/_tokens.scss` y, si cambia la forma de botones, avisos o formularios, en `_components.scss`. La distribución de cada pantalla está en su propio `.scss`.
 4. Leer este archivo, `ADR-001`, `ADR-002` y `ADR-003`. No hace falta releer la auditoría ni los prompts de `docs/cline/`.
 
 ## B. Situación actual
@@ -122,6 +122,17 @@
   - **Frontend:** `TaskArchiveComponent` en `/boards/:boardId/archive` con buscador, Restaurar (desactivado, con explicación, si la columna sigue archivada) y Eliminar con confirmación. Avisos de columna alternativa y de WIP. Enlace «Archivo» en la cabecera del tablero. 2 pruebas del componente.
   - **Ejecución local:** backend 156/156, frontend 34/34. Prueba manual en la app contra un PostgreSQL desechable: listado con la tarea bloqueada por su columna, restaurar a su posición, buscar con y sin resultados, eliminar, y restaurar en la columna alternativa con el aviso. Contenedor eliminado; `kanban-postgres` y `kanban-sonarqube` intactos.
 
+- **Base de estilos (26/11/2026, Claude):** rama `feat/base-estilos`, sin commit. Unidad de solo frontend; no cambia comportamiento.
+  - **Estructura nueva en `frontend/src/styles/`:** `_tokens.scss` (todas las variables CSS: colores, radios, sombras, tipografía), `_base.scss` (reset y elementos sin clase) y `_components.scss` (botones, enlaces, avisos, formularios, diálogos, insignias). `styles.scss` solo los importa.
+  - **Cada pantalla conserva únicamente su distribución** y usa `var(--…)`. Ya no queda ningún color escrito a mano en los `.scss` de las pantallas (antes, 63 apariciones; el azul principal, 18). Los estilos de pantalla pasan de 495 a 145 líneas cambiadas; la base común suma 322.
+  - **Clases comunes:** `.btn` (+ `-primary`, `-secondary`, `-danger`, `-success`, `-outline-danger`, `-sm`, `-block`, `-icon`), `.link`, `.back-link`, `.alert` (+ `-error`, `-success`, `-info`), `.form-group`, `.input`, `.field-error`, `.form-actions`, `.dialog` y compañía, `.badge`, `.empty`, `.visually-hidden`. La pantalla de acceso pasa de `.field`/`.error-banner`/`.submit-button` a las comunes (prueba `login.spec.ts` ajustada).
+  - **Verificación:** se midieron los estilos calculados por el navegador de cada elemento de 9 pantallas (acceso, inicio de admin y de usuario, administración con y sin formulario, tablero, diálogo de tarea, diálogo de columna, archivo) antes y después, a 1024×768. Diferencias que quedan, todas deliberadas al unificar:
+    - el botón de acceso usa el azul principal en lugar de un azul algo más oscuro que solo existía allí;
+    - la página de inicio usa la tipografía de toda la aplicación (antes forzaba `sans-serif`);
+    - en administración, la cabecera de la tabla, la insignia «Activo» y el fondo de los botones pequeños toman los tonos comunes, casi idénticos a los anteriores; los campos del formulario se apilan con el mismo espaciado que el resto;
+    - el texto de algunos botones pasa de negro puro a casi negro (`#1a1a1a`, el color de texto general).
+  - **Pruebas:** frontend 34/34, `ng build` de producción sin avisos de tamaño. Contenedor desechable eliminado; `kanban-postgres` y `kanban-sonarqube` intactos.
+
 ## En curso
 
 - Nada en curso.
@@ -185,7 +196,8 @@ Para deuda técnica que no sea necesaria para cerrar este incremento, consultar 
 
 ### Última ejecución registrada
 
-- **Restaurar, eliminar y archivo (26/11/2026), local, rama `feat/restaurar-eliminar-tareas` sin commit:** backend 156/156, frontend 34/34 en 7 suites. Prueba manual en la app real. La CI todavía no se ha ejecutado.
+- **Base de estilos (26/11/2026), local, rama `feat/base-estilos` sin commit:** frontend 34/34 en 7 suites; comparación de estilos calculados en 9 pantallas. La CI todavía no se ha ejecutado.
+- **Restaurar, eliminar y archivo (26/11/2026), CI de GitHub Actions:** verde sobre `960813d` (PR #5) y sobre `1106815` (`master`).
 - **Ajustes de columnas (26/11/2026), CI de GitHub Actions:** verde sobre `cef7e31` (PR #4) y sobre `dda0e40` (`master`).
 - **Corte vertical (26/11/2026), CI de GitHub Actions:** verde sobre `a26deef` (PR #3). En local: backend 141/141, frontend 32/32 en 6 suites, y prueba manual en la app real.
 - **UC-02 (25/11/2026), CI de GitHub Actions:** verde sobre `916f8e3` (PR #2, 1 min 30 s) y sobre `b65fffa` (`master`, 1 min 24 s). En local: backend 125/125 con Testcontainers (`postgres:16`), frontend 27/27. Java 25, Node 24.22.1.
@@ -213,9 +225,9 @@ No se debe marcar una capacidad como validada solo porque exista código o una p
 
 ## G. Estado Git
 
-- **Rama actual:** `feat/restaurar-eliminar-tareas`, creada desde `dda0e40`. Cambios sin commit.
-- **Último commit publicado en `origin/master`:** `dda0e40` — `Merge pull request #4 from JorgeLFD/feat/ajustes-columnas` (ajustes de columnas). Fusionado por el PO el 26/11/2026.
-- **Ramas fusionadas** (`fix/uc-01-coordinacion-tablero`, `feat/uc-02-testcontainers-ci`, `feat/corte-vertical-tareas`, `feat/ajustes-columnas`): borradas en local. En GitHub se conservan a propósito, como registro de trazabilidad (decisión del PO, 26/11/2026).
+- **Rama actual:** `feat/base-estilos`, creada desde `1106815`. Cambios sin commit.
+- **Último commit publicado en `origin/master`:** `1106815` — `Merge pull request #5 from JorgeLFD/feat/restaurar-eliminar-tareas`. Fusionado por el PO el 26/11/2026.
+- **Ramas fusionadas** (`fix/uc-01-coordinacion-tablero`, `feat/uc-02-testcontainers-ci`, `feat/corte-vertical-tareas`, `feat/ajustes-columnas`, `feat/restaurar-eliminar-tareas`): borradas en local. En GitHub se conservan a propósito, como registro de trazabilidad (decisión del PO, 26/11/2026).
 - **Cambios locales sin versionar:** `.clinerules/`, que se ha dejado fuera de los commits a propósito.
 - **Autoría:** los commits y PR no llevan atribución a herramientas de IA.
 - No se incluyen secretos ni credenciales.

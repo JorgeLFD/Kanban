@@ -1,0 +1,78 @@
+/* =============================================================================
+   Variables de diseño (design tokens)
+
+   Único sitio donde se definen colores, formas, sombras y tipografía.
+   Los componentes usan siempre var(--...): para cambiar el aspecto de la
+   aplicación basta con cambiar los valores de aquí. Son propiedades CSS y no
+   variables Sass para poder cambiarlas en tiempo de ejecución (por ejemplo,
+   un tema oscuro redefiniéndolas bajo otro selector).
+   ============================================================================= */
+
+:root {
+  /* Marca */
+  --color-primary: #4a90e2;
+  --color-primary-soft: #e8f1fb;      /* fondos suaves: avisos informativos, hover */
+  --color-primary-softer: #dbe8f8;    /* hover de botones de icono */
+  --color-primary-border: #c4dcf5;
+  --color-primary-text: #1f4f82;      /* texto sobre fondo suave */
+  --color-accent-bg: #d4edff;         /* insignia de rol administrador */
+  --color-accent-text: #0056b3;
+  --color-focus-ring: rgba(74, 144, 226, 0.15);
+
+  /* Texto */
+  --color-text: #1a1a1a;
+  --color-heading: #1a1a2e;
+  --color-text-strong: #333;
+  --color-text-secondary: #555;
+  --color-text-muted: #666;
+  --color-text-subtle: #888;
+  --color-text-faint: #aaa;
+  --color-text-on-primary: #fff;
+
+  /* Superficies y bordes */
+  --color-bg: #f5f5f5;
+  --color-surface: #fff;
+  --color-surface-alt: #fafafa;
+  --color-surface-muted: #f0f2f4;     /* celdas del tablero */
+  --color-surface-strong: #e9ecef;    /* cabeceras de columna */
+  --color-border: #ccc;
+  --color-border-soft: #ddd;
+  --color-border-faint: #eee;
+  --color-neutral: #e0e0e0;           /* botón secundario, insignias */
+  --color-neutral-strong: #adb5bd;    /* bordes de acento neutros */
+
+  /* Estados */
+  --color-danger: #c0392b;
+  --color-danger-strong: #e74c3c;
+  --color-danger-bg: #fde8e8;
+  --color-danger-border: #f5c6cb;
+  --color-danger-border-soft: #e8b4ae;
+  --color-success: #1e7e34;
+  --color-success-strong: #27ae60;
+  --color-success-bg: #e8f8e8;
+  --color-success-border: #c3e6cb;
+  --color-warning: #e67e22;
+  --color-warning-text: #b35900;
+  --color-warning-text-strong: #8a5a00;
+  --color-warning-bg: #fff8e1;
+  --color-warning-border: #ffe082;
+
+  /* Forma */
+  --radius-sm: 3px;
+  --radius: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-pill: 999px;
+
+  /* Sombras */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.12);
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.08);
+  --shadow-card-strong: 0 2px 12px rgba(0, 0, 0, 0.1);
+  --shadow-dialog: 0 10px 30px rgba(0, 0, 0, 0.2);
+  --color-overlay: rgba(0, 0, 0, 0.35);
+
+  /* Tipografía */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+}

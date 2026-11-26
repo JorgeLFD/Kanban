@@ -1,3 +1,6 @@
+// Solo la distribución del tablero y sus piezas exclusivas. Botones, avisos, formularios y diálogos son comunes
+// (src/styles/_components.scss).
+
 .board-page {
   padding: 1rem 1.25rem 2rem;
   min-height: 100%;
@@ -22,24 +25,14 @@
   h1 { font-size: 1.5rem; }
 }
 
-.back-link {
-  font-size: 0.85rem;
-  color: #4a90e2;
-  &:hover { text-decoration: underline; }
-}
-
-.archive-link {
-  font-size: 0.85rem;
-  color: #4a90e2;
-  &:hover { text-decoration: underline; }
-}
+.archive-link { font-size: 0.85rem; }
 
 .read-only-badge {
   font-size: 0.75rem;
   padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  background: #eee;
-  color: #555;
+  border-radius: var(--radius-pill);
+  background: var(--color-border-faint);
+  color: var(--color-text-secondary);
 }
 
 .board-tools {
@@ -48,54 +41,15 @@
   gap: 0.5rem 1rem;
 }
 
+// Campos compactos en la cabecera, a la altura de los botones.
 .inline-form {
   display: flex;
   gap: 0.4rem;
 
-  input { width: 11rem; }
+  .input { width: 11rem; padding: 0.4rem 0.55rem; }
 }
 
-input, select {
-  padding: 0.4rem 0.55rem;
-  border: 1px solid #ccc;
-  border-radius: 4px;
-  font: inherit;
-  font-size: 0.9rem;
-}
-
-.btn {
-  padding: 0.4rem 0.8rem;
-  border: 1px solid #ccc;
-  border-radius: 4px;
-  background: #fff;
-  font: inherit;
-  font-size: 0.875rem;
-  cursor: pointer;
-
-  &:disabled { opacity: 0.5; cursor: default; }
-}
-
-.btn-primary {
-  background: #4a90e2;
-  border-color: #4a90e2;
-  color: #fff;
-}
-
-.alert {
-  padding: 0.6rem 1rem;
-  border-radius: 4px;
-  margin-bottom: 1rem;
-  font-size: 0.9rem;
-}
-.alert-error { background: #fde8e8; color: #c0392b; border: 1px solid #f5c6cb; }
-.alert-info  { background: #e8f1fb; color: #1f4f82; border: 1px solid #c4dcf5; }
-
-.empty {
-  color: #666;
-  padding: 2rem 0;
-}
-
-// En pantallas estrechas el tablero se desplaza en horizontal; las columnas conservan su ancho minimo.
+// En pantallas estrechas el tablero se desplaza en horizontal; las columnas conservan su ancho mínimo.
 .board-scroll {
   overflow-x: auto;
   padding-bottom: 0.5rem;
@@ -112,9 +66,9 @@ input, select {
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 0.6rem;
-  background: #e9ecef;
-  border-radius: 6px 6px 0 0;
-  border-bottom: 3px solid #adb5bd;
+  background: var(--color-surface-strong);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  border-bottom: 3px solid var(--color-neutral-strong);
 
   h2 {
     flex: 1;
@@ -125,25 +79,15 @@ input, select {
     white-space: nowrap;
   }
 
-  &.wip-exceeded { border-bottom-color: #e67e22; .wip { color: #b35900; font-weight: 600; } }
+  &.wip-exceeded {
+    border-bottom-color: var(--color-warning);
+    .wip { color: var(--color-warning-text); font-weight: 600; }
+  }
 }
 
 .wip {
   font-size: 0.8rem;
-  color: #555;
-}
-
-.btn-icon {
-  width: 1.75rem;
-  height: 1.75rem;
-  border: none;
-  border-radius: 4px;
-  background: #fff;
-  font-size: 1.1rem;
-  line-height: 1;
-  cursor: pointer;
-
-  &:hover { background: #dbe8f8; }
+  color: var(--color-text-secondary);
 }
 
 .row-title {
@@ -156,13 +100,8 @@ input, select {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #666;
-  border-bottom: 1px dashed #ccc;
-}
-
-.archive-dialog {
-  margin-right: auto;
-  color: #c0392b;
+  color: var(--color-text-muted);
+  border-bottom: 1px dashed var(--color-border);
 }
 
 .cell {
@@ -171,14 +110,14 @@ input, select {
   gap: 0.5rem;
   min-height: 3rem;
   padding: 0.5rem;
-  background: #f0f2f4;
+  background: var(--color-surface-muted);
 }
 
 .task-card {
-  background: #fff;
-  border-radius: 4px;
-  border-left: 4px solid #4a90e2;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  background: var(--color-surface);
+  border-radius: var(--radius);
+  border-left: 4px solid var(--color-primary);
+  box-shadow: var(--shadow-sm);
 }
 
 .task-body {
@@ -200,7 +139,7 @@ input, select {
 .task-code {
   font-size: 0.75rem;
   font-weight: 600;
-  color: #4a90e2;
+  color: var(--color-primary);
 }
 
 .task-title {
@@ -216,70 +155,32 @@ input, select {
   button {
     min-width: 1.9rem;
     padding: 0.15rem 0.3rem;
-    border: 1px solid #ddd;
-    border-radius: 3px;
-    background: #fafafa;
+    border: 1px solid var(--color-border-soft);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-alt);
     font-size: 0.8rem;
     cursor: pointer;
 
     &:disabled { opacity: 0.35; cursor: default; }
-    &:not(:disabled):hover { background: #e8f1fb; }
+    &:not(:disabled):hover { background: var(--color-primary-soft); }
   }
 
   .archive { margin-left: auto; }
 }
 
-.dialog-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.35);
+// Diálogos del tablero: formulario compacto.
+.dialog .form-group {
+  margin-bottom: 0.85rem;
+
+  label { font-size: 0.85rem; color: inherit; }
+  input, select { padding: 0.4rem 0.55rem; }
 }
 
-.dialog {
-  position: fixed;
-  top: 12vh;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(28rem, calc(100vw - 2rem));
-  padding: 1.25rem;
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
-
-  h2 { font-size: 1.15rem; }
-}
+// En el diálogo de columna, Archivar va a la izquierda, separado de Cancelar y Guardar.
+.dialog-actions .btn-outline-danger { margin-right: auto; }
 
 .dialog-context {
   margin: 0.25rem 0 1rem;
   font-size: 0.85rem;
-  color: #666;
-}
-
-.form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  margin-bottom: 0.85rem;
-
-  label { font-size: 0.85rem; font-weight: 600; }
-}
-
-.field-error {
-  font-size: 0.8rem;
-  color: #c0392b;
-}
-
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
+  color: var(--color-text-muted);
 }
