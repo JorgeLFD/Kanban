@@ -7,18 +7,18 @@
 - **Proyecto:** Kanban, aplicación web de gestión de tableros para equipos de 5–15 usuarios.
 - **Objetivo actual:** completar el Hito 2a, Incremento 4: ciclo de vida de tareas, WIP, archivado/restauración, concurrencia y sincronización en tiempo real.
 - **Hito e incremento:** Hito 2a — Incremento 4, diseño técnico Rev18.
-- **Estado general:** **EN DESARROLLO — UC-01 Y UC-02 PUBLICADAS EN `master`; CORTE VERTICAL IMPLEMENTADO Y PROBADO EN LOCAL, SIN COMMIT** (141/141 backend, 32/32 frontend, probado a mano en la app). El incremento 4 sigue abierto.
+- **Estado general:** **EN DESARROLLO — UC-01 Y UC-02 PUBLICADAS EN `master`; CORTE VERTICAL EN EL PR #3, CI EN VERDE, PENDIENTE DE FUSIÓN** (141/141 backend, 32/32 frontend, probado a mano en la app). El incremento 4 sigue abierto.
 - **Último commit publicado:** `b65fffa` en `master` (fusión del PR #2, UC-02). CI en verde sobre ese commit.
 - **Última actualización del registro:** 26/11/2026.
 - **Modelo de trabajo:** [`ADR-002`](ADR-002-modelo-de-trabajo.md), vigente desde el 25/11/2026. Claude implementa el núcleo y sus pruebas, Cline hace las tareas mecánicas con prompts cortos, y se trabaja una unidad por sesión.
 
 ## Siguiente sesión — empezar aquí
 
-**Estado:** corte vertical implementado y probado en local el 26/11/2026 en la rama `feat/corte-vertical-tareas` (ver «Corte vertical» en §B). Sin commit.
+**Estado:** corte vertical en el PR #3 (`a26deef`), CI en verde el 26/11/2026. Pendiente de que el PO lo fusione (ver «Corte vertical» en §B).
 
-1. Pendiente del PO: probar la pantalla y autorizar commit, push y PR. La CI del PR es la validación.
-2. Siguiente unidad propuesta (ADR-001 D5, «después»): restaurar y eliminar tareas individualmente, y la pantalla de archivo con buscador. Después, WebSocket.
-3. Tareas para Cline (mecánicas, siguen el patrón de `features/boards/`): renombrar/archivar columnas y swimlanes y configurar WIP desde la pantalla de tablero.
+1. **Siguiente unidad (decidida el 26/11/2026):** restaurar y eliminar tareas individualmente y pantalla de archivo con buscador (`/boards/:boardId/archive`). Rev18 §6.5, §8.7, §9 y §10; especificación §7.7, §7.8 y la regla de que una tarea archivada por su columna no se restaura sola. Después, WebSocket.
+2. **Encargo a Cline (26/11/2026):** ajustes de columnas (renombrar, WIP, archivar) y renombrar swimlanes desde la pantalla de tablero, en la rama `feat/ajustes-columnas` desde `master` tras fusionar el PR #3.
+3. **Unidad de base de estilos (propuesta, después del archivo):** el CSS está repetido en cada pantalla (`.btn`, `.alert`, `.form-group` en 3–4 archivos; el azul `#4a90e2` escrito 15 veces; ninguna variable CSS). Se centralizarán colores, espaciados y tipografía en variables de `styles.scss` y las clases comunes en un solo sitio; cada componente conservará solo su distribución. Así un cambio de estilo futuro se hace en un sitio y no deja restos.
 4. Leer este archivo, `ADR-001`, `ADR-002` y `ADR-003`. No hace falta releer la auditoría ni los prompts de `docs/cline/`.
 
 ## B. Situación actual
@@ -167,7 +167,7 @@ Para deuda técnica que no sea necesaria para cerrar este incremento, consultar 
 
 ### Última ejecución registrada
 
-- **Corte vertical (26/11/2026), local, rama `feat/corte-vertical-tareas` sin commit:** backend 141/141, frontend 32/32 en 6 suites. Prueba manual en la app real. La CI todavía no se ha ejecutado.
+- **Corte vertical (26/11/2026), CI de GitHub Actions:** verde sobre `a26deef` (PR #3). En local: backend 141/141, frontend 32/32 en 6 suites, y prueba manual en la app real.
 - **UC-02 (25/11/2026), CI de GitHub Actions:** verde sobre `916f8e3` (PR #2, 1 min 30 s) y sobre `b65fffa` (`master`, 1 min 24 s). En local: backend 125/125 con Testcontainers (`postgres:16`), frontend 27/27. Java 25, Node 24.22.1.
 
 ### Ejecución de regresión de noviembre
@@ -193,7 +193,7 @@ No se debe marcar una capacidad como validada solo porque exista código o una p
 
 ## G. Estado Git
 
-- **Rama actual:** `feat/corte-vertical-tareas`, creada desde `b65fffa`. Cambios del corte vertical y de la documentación de UC-02 sin commit.
+- **Rama actual:** `feat/corte-vertical-tareas`, creada desde `b65fffa`, publicada con el PR #3 (`a26deef`, CI en verde). Pendiente de fusión por el PO.
 - **Último commit publicado en `origin/master`:** `b65fffa` — `Merge pull request #2 from JorgeLFD/feat/uc-02-testcontainers-ci`, que incorpora `916f8e3` (UC-02). Fusionado por el PO el 25/11/2026.
 - **Ramas `fix/uc-01-coordinacion-tablero` y `feat/uc-02-testcontainers-ci`:** fusionadas y borradas en local; en GitHub siguen existiendo y se pueden borrar.
 - **Cambios locales sin versionar:** `.clinerules/`, que se ha dejado fuera de los commits a propósito.
