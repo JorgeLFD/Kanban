@@ -123,6 +123,16 @@ export class AuthService {
   }
 
   /**
+   * La sesión del servidor ya no existe (por ejemplo, se reinició o caducó): se limpia el estado local y se vuelve al
+   * acceso. No llama al servidor, porque no hay sesión que cerrar.
+   */
+  sessionExpired(): void {
+    this._user.set(null);
+    this._state.set('unauthenticated');
+    this.navigateToLogin();
+  }
+
+  /**
    * La navegación es posterior a la operación de autenticación y no debe
    * cambiar su resultado. Se consume tanto el resultado booleano como el
    * rechazo de la promesa para evitar promesas no gestionadas.

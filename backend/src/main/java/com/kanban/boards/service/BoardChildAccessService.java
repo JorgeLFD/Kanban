@@ -1,6 +1,9 @@
 package com.kanban.boards.service;
 
 import com.kanban.boards.entity.Board;
+import com.kanban.boards.realtime.BoardEvent;
+import com.kanban.boards.realtime.BoardEventPublisher;
+import com.kanban.boards.realtime.BoardEventType;
 import com.kanban.boards.repository.BoardCoordinationRepository;
 import com.kanban.boards.repository.BoardMemberRepository;
 import com.kanban.boards.repository.BoardRepository;
@@ -14,6 +17,7 @@ import org.springframework.stereotype.Service;
 import jakarta.persistence.EntityManager;
 
 import java.util.UUID;
+import java.util.function.Supplier;
 
 @Service
 public class BoardChildAccessService {
@@ -22,14 +26,17 @@ public class BoardChildAccessService {
     private final BoardMemberRepository memberRepository;
     private final UserRepository userRepository;
     private final EntityManager entityManager;
+    private final BoardEventPublisher events;
 
     public BoardChildAccessService(BoardRepository boardRepository, BoardCoordinationRepository coordinationRepository,
-                                   BoardMemberRepository memberRepository, UserRepository userRepository, EntityManager entityManager) {
+                                   BoardMemberRepository memberRepository, UserRepository userRepository, EntityManager entityManager,
+                                   BoardEventPublisher events) {
         this.boardRepository = boardRepository;
         this.coordinationRepository = coordinationRepository;
         this.memberRepository = memberRepository;
         this.userRepository = userRepository;
         this.entityManager = entityManager;
+        this.events = events;
     }
 
     public Board authorizeRead(UUID boardId, UserDetails principal) {
@@ -58,6 +65,19 @@ public class BoardChildAccessService {
     public void finishWrite(Board board) {
         entityManager.flush();
         board.setUpdatedAt(boardRepository.touchUpdatedAt(board.getId()));
+    }
+
+    /**
+     * Como {@link #finishWrite(Board)} y además registra el aviso de tiempo real, que se envía tras el commit.
+     * La versión se lee después del flush, cuando ya es la definitiva.
+     *
+     * @param version versión de la entidad tras el cambio; null si se eliminó
+     */
+    public void finishWrite(Board board, BoardEventType type, UUID entityId, Supplier<Long> version,
+                            UserDetails principal) {
+        finishWrite(board);
+        events.publish(BoardEvent.of(type, board.getId(), entityId, version == null ? null : version.get(),
+                principal.getUsername()));
     }
 
     public boolean isReadOnly(UserDetails principal) {

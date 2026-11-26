@@ -35,6 +35,16 @@
   color: var(--color-text-secondary);
 }
 
+// Aviso discreto de pérdida de conexión en tiempo real (especificación §10.3).
+.sync-badge {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  color: var(--color-warning-text-strong);
+}
+
 .board-tools {
   display: flex;
   flex-wrap: wrap;
