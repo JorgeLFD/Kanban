@@ -7,17 +7,17 @@
 - **Proyecto:** Kanban, aplicación web de gestión de tableros para equipos de 5–15 usuarios.
 - **Objetivo actual:** completar el Hito 2a, Incremento 4: ciclo de vida de tareas, WIP, archivado/restauración, concurrencia y sincronización en tiempo real.
 - **Hito e incremento:** Hito 2a — Incremento 4, diseño técnico Rev18.
-- **Estado general:** **EN DESARROLLO — UC-01 Y UC-02 PUBLICADAS EN `master`; CORTE VERTICAL EN EL PR #3, CI EN VERDE, PENDIENTE DE FUSIÓN** (141/141 backend, 32/32 frontend, probado a mano en la app). El incremento 4 sigue abierto.
-- **Último commit publicado:** `b65fffa` en `master` (fusión del PR #2, UC-02). CI en verde sobre ese commit.
+- **Estado general:** **EN DESARROLLO — UC-01, UC-02 Y CORTE VERTICAL PUBLICADOS EN `master`; AJUSTES DE COLUMNAS REVISADOS, PENDIENTES DE COMMIT.** El incremento 4 sigue abierto.
+- **Último commit publicado:** `9750aff` en `master` (fusión del PR #3, corte vertical). CI en verde sobre ese commit.
 - **Última actualización del registro:** 26/11/2026.
 - **Modelo de trabajo:** [`ADR-002`](ADR-002-modelo-de-trabajo.md), vigente desde el 25/11/2026. Claude implementa el núcleo y sus pruebas, Cline hace las tareas mecánicas con prompts cortos, y se trabaja una unidad por sesión.
 
 ## Siguiente sesión — empezar aquí
 
-**Estado:** corte vertical en el PR #3 (`a26deef`), CI en verde el 26/11/2026. Pendiente de que el PO lo fusione (ver «Corte vertical» en §B).
+**Estado:** corte vertical fusionado en `master` (PR #3, `9750aff`) el 26/11/2026, con la CI en verde. Ajustes de columnas (Cline) en la rama `feat/ajustes-columnas`, revisados por Claude y pendientes de commit.
 
 1. **Siguiente unidad (decidida el 26/11/2026):** restaurar y eliminar tareas individualmente y pantalla de archivo con buscador (`/boards/:boardId/archive`). Rev18 §6.5, §8.7, §9 y §10; especificación §7.7, §7.8 y la regla de que una tarea archivada por su columna no se restaura sola. Después, WebSocket.
-2. **Encargo a Cline (26/11/2026):** ajustes de columnas (renombrar, WIP, archivar) y renombrar swimlanes desde la pantalla de tablero, en la rama `feat/ajustes-columnas` desde `master` tras fusionar el PR #3.
+2. **Ajustes de columnas (Cline, 26/11/2026):** hechos y revisados (ver «Ajustes de columnas» en §B). Pendiente de commit y PR.
 3. **Unidad de base de estilos (propuesta, después del archivo):** el CSS está repetido en cada pantalla (`.btn`, `.alert`, `.form-group` en 3–4 archivos; el azul `#4a90e2` escrito 15 veces; ninguna variable CSS). Se centralizarán colores, espaciados y tipografía en variables de `styles.scss` y las clases comunes en un solo sitio; cada componente conservará solo su distribución. Así un cambio de estilo futuro se hace en un sitio y no deja restos.
 4. Leer este archivo, `ADR-001`, `ADR-002` y `ADR-003`. No hace falta releer la auditoría ni los prompts de `docs/cline/`.
 
@@ -104,9 +104,17 @@
   - **Ejecución local:** backend 141/141, frontend 32/32. Prueba manual en la app real contra un PostgreSQL desechable: crear tablero, columnas, swimlane y tareas; código duplicado rechazado con el formulario abierto; subir, mover de columna, editar y archivar; conflicto de versión desde otra sesión (aviso y recarga con el dato nuevo); aviso WIP flexible y columna marcada. Vista móvil: funciona con desplazamiento horizontal. Contenedor desechable eliminado; `kanban-postgres` y `kanban-sonarqube` intactos.
   - **Fuera de esta unidad:** restaurar y eliminar tareas, archivo con buscador, drag & drop, alternativa móvil propia, WebSocket.
 
-### En curso
+- **Ajustes de columnas (26/11/2026, Cline; revisado y corregido por Claude):** rama `feat/ajustes-columnas`, sin commit.
+  - **Cline:** botón «⋯» en columnas y swimlanes (solo con `canEdit()`); diálogo de columna (renombrar, límite WIP con modo Flexible/Estricto, archivar con confirmación) y de swimlane (renombrar); cuatro métodos nuevos en `BoardApiService`, todos con `expectedVersion`. No tocó backend, `board-layout.ts` ni el movimiento de tareas.
+  - **Correcciones de Claude en `board-page.ts`:**
+    - Guardar sin cambios enviaba igualmente las dos peticiones. Ahora solo se envía lo que cambia.
+    - Con nombre y límite cambiados a la vez, si el límite fallaba el nombre quedaba guardado y el diálogo se quedaba con la versión vieja: el siguiente intento daba siempre «modificado por otro usuario». Ahora el límite por debajo de las tareas activas se rechaza antes de enviar nada, y si una petición falla se cierra el diálogo y se recarga el tablero (nuevo parámetro `onError` de `run`).
+    - Vaciar el límite WIP no lo quitaba: el campo numérico entrega `null` y el código esperaba `''`.
+  - **Pruebas:** frontend 32/32, `ng build` correcto. Prueba manual en la app contra un PostgreSQL desechable: guardar sin cambios, solo nombre, solo WIP, ambos, quitar límite, límite menor que las tareas, conflicto desde otra sesión, archivar columna y renombrar swimlane. Contenedor eliminado; `kanban-postgres` y `kanban-sonarqube` intactos.
 
-- Implantación del sistema permanente de continuidad del desarrollo: este registro, sus reglas de mantenimiento y su enlace desde el README.
+## En curso
+
+- Nada en curso.
 
 ### Bloqueos
 
@@ -193,9 +201,9 @@ No se debe marcar una capacidad como validada solo porque exista código o una p
 
 ## G. Estado Git
 
-- **Rama actual:** `feat/corte-vertical-tareas`, creada desde `b65fffa`, publicada con el PR #3 (`a26deef`, CI en verde). Pendiente de fusión por el PO.
-- **Último commit publicado en `origin/master`:** `b65fffa` — `Merge pull request #2 from JorgeLFD/feat/uc-02-testcontainers-ci`, que incorpora `916f8e3` (UC-02). Fusionado por el PO el 25/11/2026.
-- **Ramas `fix/uc-01-coordinacion-tablero` y `feat/uc-02-testcontainers-ci`:** fusionadas y borradas en local; en GitHub siguen existiendo y se pueden borrar.
+- **Rama actual:** `feat/ajustes-columnas`, creada desde `9750aff`. Cambios sin commit.
+- **Último commit publicado en `origin/master`:** `9750aff` — `Merge pull request #3 from JorgeLFD/feat/corte-vertical-tareas` (corte vertical). Fusionado por el PO el 26/11/2026.
+- **Ramas fusionadas** (`fix/uc-01-coordinacion-tablero`, `feat/uc-02-testcontainers-ci`, `feat/corte-vertical-tareas`): borradas en local. En GitHub se conservan a propósito, como registro de trazabilidad (decisión del PO, 26/11/2026).
 - **Cambios locales sin versionar:** `.clinerules/`, que se ha dejado fuera de los commits a propósito.
 - **Autoría:** los commits y PR no llevan atribución a herramientas de IA.
 - No se incluyen secretos ni credenciales.
