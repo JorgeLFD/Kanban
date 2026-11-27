@@ -137,7 +137,7 @@ public class BoardService {
     }
 
     /** Respuesta desde el punto de vista de {@code user} (diseño 2b §6.1). */
-    private BoardResponse toResponse(Board board, AppUser user) {
+    BoardResponse toResponse(Board board, AppUser user) {
         BoardMember member = user.getRole() == UserRole.ADMIN ? null
                 : memberRepository.findById(new BoardMemberId(board.getId(), user.getId())).orElse(null);
         return toResponse(board, user, member, memberRepository.countByBoardId(board.getId()));

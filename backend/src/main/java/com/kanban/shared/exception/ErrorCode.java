@@ -51,6 +51,13 @@ public enum ErrorCode {
     TASK_NOT_FOUND,
     INVALID_OPERATION,
 
+    // Miembros de un tablero (Hito 2b, diseno tecnico §4)
+    MEMBER_NOT_FOUND,
+    MEMBER_ALREADY_EXISTS,
+    MEMBER_INACTIVE,
+    BOARD_OWNER_PROTECTED,
+    SELF_MEMBERSHIP_CHANGE,
+
     // Errores tecnicos
     VALIDATION_ERROR,
     INTERNAL_ERROR

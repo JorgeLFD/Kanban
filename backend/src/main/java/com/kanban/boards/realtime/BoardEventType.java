@@ -25,5 +25,12 @@ public enum BoardEventType {
     TASK_REORDERED,
     TASK_ARCHIVED,
     TASK_RESTORED,
-    TASK_DELETED
+    TASK_DELETED,
+
+    /** Miembros (diseño 2b §5.1): {@code entityId} es el usuario afectado; para el traspaso, el nuevo propietario. */
+    MEMBER_ADDED,
+    MEMBER_PERMISSIONS_CHANGED,
+    MEMBER_REMOVED,
+    MEMBER_LEFT,
+    OWNERSHIP_TRANSFERRED
 }

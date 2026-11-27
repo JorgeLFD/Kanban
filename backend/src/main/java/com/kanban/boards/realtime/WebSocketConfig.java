@@ -7,6 +7,7 @@ import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration;
 
 /**
  * STOMP sobre WebSocket en {@code /ws} con el broker simple en memoria (Rev3.4 §15.1; sin brokers externos, §18).
@@ -18,7 +19,9 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
  *       web no pueda abrir el WebSocket con la sesión del usuario. En producción, frontend y backend comparten
  *       origen y la lista queda vacía; en desarrollo incluye el servidor de Angular.</li>
  *   <li>Suscripción: {@link BoardSubscriptionInterceptor} solo deja suscribirse a {@code /topic/boards/{id}} a quien
- *       puede leer ese tablero (propietario o ADMIN).</li>
+ *       puede leer ese tablero (miembro o ADMIN).</li>
+ *   <li>Corte: {@link BoardSessionRegistry} cierra con 4403 la conexión de quien deja de ser miembro (diseño 2b
+ *       §5.2).</li>
  *   <li>Los clientes no pueden enviar mensajes: no hay prefijo de aplicación y el interceptor rechaza SEND.</li>
  * </ul>
  */
@@ -26,11 +29,13 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final BoardSubscriptionInterceptor subscriptions;
+    private final BoardSessionRegistry sessions;
     private final String[] allowedOrigins;
 
-    public WebSocketConfig(BoardSubscriptionInterceptor subscriptions,
+    public WebSocketConfig(BoardSubscriptionInterceptor subscriptions, BoardSessionRegistry sessions,
                            @Value("${kanban.websocket.allowed-origins:}") String[] allowedOrigins) {
         this.subscriptions = subscriptions;
+        this.sessions = sessions;
         this.allowedOrigins = allowedOrigins;
     }
 
@@ -42,6 +47,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
         registry.enableSimpleBroker("/topic");
+    }
+
+    @Override
+    public void configureWebSocketTransport(WebSocketTransportRegistration registration) {
+        registration.addDecoratorFactory(sessions);
     }
 
     @Override

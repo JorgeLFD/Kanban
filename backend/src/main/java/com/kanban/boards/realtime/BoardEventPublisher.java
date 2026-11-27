@@ -22,4 +22,9 @@ public class BoardEventPublisher {
     public void publish(BoardEvent event) {
         events.publishEvent(event);
     }
+
+    /** Registra el corte del tiempo real de un usuario en un tablero, para hacerlo tras el commit (diseño 2b §5.2). */
+    public void revokeAccess(BoardAccessRevoked revoked) {
+        events.publishEvent(revoked);
+    }
 }

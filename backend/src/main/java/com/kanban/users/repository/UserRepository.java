@@ -2,10 +2,13 @@ package com.kanban.users.repository;
 
 import com.kanban.users.entity.AppUser;
 import com.kanban.users.entity.UserRole;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -62,4 +65,15 @@ public interface UserRepository extends JpaRepository<AppUser, UUID> {
      */
     @Query("SELECT COUNT(u) FROM AppUser u WHERE u.role = 'ADMIN' AND u.active = true")
     long countActiveAdmins();
+
+    /**
+     * Usuarios que se pueden añadir a un tablero (diseño 2b §4.3, PO-2): activos, con el rol indicado (USER), que no
+     * son ya miembros y cuyo usuario o nombre contiene el patrón (en minúsculas, con {@code !} como carácter de escape).
+     */
+    @Query("SELECT u FROM AppUser u WHERE u.active = true AND u.role = :role "
+            + "AND (LOWER(u.username) LIKE :pattern ESCAPE '!' OR LOWER(u.displayName) LIKE :pattern ESCAPE '!') "
+            + "AND NOT EXISTS (SELECT m FROM BoardMember m WHERE m.id.boardId = :boardId AND m.id.userId = u.id) "
+            + "ORDER BY LOWER(u.displayName), LOWER(u.username)")
+    List<AppUser> findMemberCandidates(@Param("boardId") UUID boardId, @Param("role") UserRole role,
+                                       @Param("pattern") String pattern, Pageable page);
 }
