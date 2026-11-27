@@ -36,7 +36,7 @@ class BoardPersistenceTest {
         AppUser owner = user("board_owner");
         Board board = boardRepository.saveAndFlush(new Board(owner.getId(), "Board", "Description"));
         coordinationRepository.save(new BoardCoordination(board));
-        memberRepository.save(new BoardMember(board, owner));
+        memberRepository.save(BoardMember.owner(board, owner));
         BoardColumn column = columnRepository.save(new BoardColumn(board.getId(), "Doing", -1));
         Swimlane swimlane = swimlaneRepository.save(new Swimlane(board.getId(), "Default", -1));
         Task task = taskRepository.saveAndFlush(new Task(board.getId(), column.getId(), swimlane.getId(), "KAN-1", "First task", -1));
@@ -51,7 +51,7 @@ class BoardPersistenceTest {
     void codigoActivoEsUnicoSinDistinguirMayusculas() {
         AppUser owner = user("duplicate_owner");
         Board board = boardRepository.saveAndFlush(new Board(owner.getId(), "Codes", null));
-        memberRepository.saveAndFlush(new BoardMember(board, owner));
+        memberRepository.saveAndFlush(BoardMember.owner(board, owner));
         BoardColumn column = columnRepository.saveAndFlush(new BoardColumn(board.getId(), "Todo", 0));
         taskRepository.saveAndFlush(new Task(board.getId(), column.getId(), null, "ABC-1", "First", 0));
 
@@ -64,7 +64,7 @@ class BoardPersistenceTest {
     void codigoArchivadoPuedeReutilizarse_yBorrarSwimlaneLoDesasigna() {
         AppUser owner = user("archive_owner");
         Board board = boardRepository.saveAndFlush(new Board(owner.getId(), "Archive", null));
-        memberRepository.saveAndFlush(new BoardMember(board, owner));
+        memberRepository.saveAndFlush(BoardMember.owner(board, owner));
         BoardColumn column = columnRepository.saveAndFlush(new BoardColumn(board.getId(), "Todo", 0));
         Swimlane swimlane = swimlaneRepository.saveAndFlush(new Swimlane(board.getId(), "Lane", 0));
         Task archived = taskRepository.saveAndFlush(new Task(board.getId(), column.getId(), swimlane.getId(), "ABC-1", "Archived", 0));
@@ -84,7 +84,7 @@ class BoardPersistenceTest {
     void columnaArchivadaNoAdmiteTareaActiva() {
         AppUser owner = user("archived_column_owner");
         Board board = boardRepository.saveAndFlush(new Board(owner.getId(), "Archived", null));
-        memberRepository.saveAndFlush(new BoardMember(board, owner));
+        memberRepository.saveAndFlush(BoardMember.owner(board, owner));
         BoardColumn column = columnRepository.saveAndFlush(new BoardColumn(board.getId(), "Todo", 0));
         Task task = taskRepository.saveAndFlush(new Task(board.getId(), column.getId(), null, "OLD-1", "Existing", 0));
         task.setArchivedAt(Instant.now());
@@ -101,7 +101,7 @@ class BoardPersistenceTest {
     void borrarColumnaBorraSusTareas() {
         AppUser owner = user("column_owner");
         Board board = boardRepository.saveAndFlush(new Board(owner.getId(), "Columns", null));
-        memberRepository.saveAndFlush(new BoardMember(board, owner));
+        memberRepository.saveAndFlush(BoardMember.owner(board, owner));
         BoardColumn column = columnRepository.saveAndFlush(new BoardColumn(board.getId(), "Todo", 0));
         Task task = taskRepository.saveAndFlush(new Task(board.getId(), column.getId(), null, "DEL-1", "Delete", 0));
         columnRepository.delete(column);

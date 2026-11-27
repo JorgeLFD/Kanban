@@ -56,7 +56,7 @@ class BoardControllerIntegrationTest {
     void listadoSinBusquedaYConBusquedaFuncionaParaUserYAdmin() throws Exception {
         Board board = boardRepository.saveAndFlush(new Board(owner.getId(), "Plan Trimestral", null));
         coordinationRepository.saveAndFlush(new BoardCoordination(board));
-        memberRepository.saveAndFlush(new BoardMember(board, owner));
+        memberRepository.saveAndFlush(BoardMember.owner(board, owner));
         var asOwner = SecurityMockMvcRequestPostProcessors.user(owner.getUsername()).roles("USER");
         var asAdmin = SecurityMockMvcRequestPostProcessors.user(admin.getUsername()).roles("ADMIN");
 
@@ -148,7 +148,7 @@ class BoardControllerIntegrationTest {
     private Board createBoard(String name) {
         Board board = boardRepository.saveAndFlush(new Board(owner.getId(), name, null));
         coordinationRepository.saveAndFlush(new BoardCoordination(board));
-        memberRepository.saveAndFlush(new BoardMember(board, owner));
+        memberRepository.saveAndFlush(BoardMember.owner(board, owner));
         return board;
     }
 

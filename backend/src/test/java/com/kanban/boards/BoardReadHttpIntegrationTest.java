@@ -75,7 +75,7 @@ class BoardReadHttpIntegrationTest {
 
             Board board = boardRepository.saveAndFlush(new Board(owner.getId(), "Read diagnostics", null));
             coordinationRepository.saveAndFlush(new BoardCoordination(board));
-            memberRepository.saveAndFlush(new BoardMember(board, owner));
+            memberRepository.saveAndFlush(BoardMember.owner(board, owner));
 
             BoardColumn column = columnRepository.saveAndFlush(new BoardColumn(board.getId(), "Todo", 0));
             Swimlane swimlane = swimlaneRepository.saveAndFlush(new Swimlane(board.getId(), "Backend", 0));

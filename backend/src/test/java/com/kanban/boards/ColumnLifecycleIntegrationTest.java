@@ -52,7 +52,7 @@ class ColumnLifecycleIntegrationTest {
                     "lifecycle-" + suffix + "@test.local"));
             Board board = boards.saveAndFlush(new Board(owner.getId(), "Lifecycle", null));
             coordination.saveAndFlush(new BoardCoordination(board));
-            members.saveAndFlush(new BoardMember(board, owner));
+            members.saveAndFlush(BoardMember.owner(board, owner));
             UUID b = board.getId();
             BoardColumn colA = columns.saveAndFlush(new BoardColumn(b, "A", 0));
             BoardColumn colB = columns.saveAndFlush(new BoardColumn(b, "B", 1));

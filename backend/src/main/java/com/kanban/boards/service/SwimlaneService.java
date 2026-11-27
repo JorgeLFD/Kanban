@@ -2,6 +2,7 @@ package com.kanban.boards.service;
 
 import com.kanban.boards.dto.*;
 import com.kanban.boards.entity.Board;
+import com.kanban.boards.entity.BoardPermission;
 import com.kanban.boards.entity.Swimlane;
 import com.kanban.boards.entity.Task;
 import com.kanban.boards.realtime.BoardEventType;
@@ -61,7 +62,7 @@ public class SwimlaneService {
 
     @Transactional
     public SwimlaneResponse create(UUID boardId, CreateSwimlaneRequest request, UserDetails principal) {
-        Board board = access.lockForWrite(boardId, principal);
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.SWIMLANE_MANAGE);
         List<Swimlane> lanes = swimlaneRepository.findForBoard(boardId);
         Swimlane lane = swimlaneRepository.save(new Swimlane(boardId, name(request.name()),
                 lanes.stream().mapToLong(Swimlane::getPosition).max().orElse(-1) + 1));
@@ -71,7 +72,7 @@ public class SwimlaneService {
 
     @Transactional
     public SwimlaneResponse rename(UUID boardId, UUID swimlaneId, UpdateSwimlaneRequest request, UserDetails principal) {
-        Board board = access.lockForWrite(boardId, principal);
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.SWIMLANE_MANAGE);
         Swimlane lane = swimlaneRepository.findByIdAndBoardId(swimlaneId, boardId).orElseThrow(this::notFound);
         checkVersion(lane.getVersion(), request.expectedVersion());
         lane.setName(name(request.name()));
@@ -81,7 +82,7 @@ public class SwimlaneService {
 
     @Transactional
     public SwimlaneResponse reorder(UUID boardId, UUID swimlaneId, SwimlanePositionRequest request, UserDetails principal) {
-        Board board = access.lockForWrite(boardId, principal);
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.SWIMLANE_MANAGE);
         List<Swimlane> lanes = swimlaneRepository.findForBoard(boardId);
         Swimlane target = lanes.stream().filter(s -> s.getId().equals(swimlaneId)).findFirst().orElseThrow(this::notFound);
         checkVersion(target.getVersion(), request.expectedVersion());
@@ -97,7 +98,7 @@ public class SwimlaneService {
     @Transactional
     public void delete(UUID boardId, UUID swimlaneId, long expectedTaskCount, UserDetails principal) {
         if (expectedTaskCount < 0) throw KanbanException.badRequest(ErrorCode.VALIDATION_ERROR);
-        Board board = access.lockForWrite(boardId, principal);
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.SWIMLANE_DELETE);
         Swimlane lane = swimlaneRepository.findByIdAndBoardId(swimlaneId, boardId).orElseThrow(this::notFound);
         List<Task> allTasks = taskRepository.findByBoardIdOrderByColumnIdAscPositionAscIdAsc(boardId);
         long laneCount = allTasks.stream().filter(t -> swimlaneId.equals(t.getSwimlaneId())).count();

@@ -76,7 +76,7 @@ class TaskLifecycleHttpIntegrationTest {
     private UUID board(AppUser o, String name) {
         Board b = boards.saveAndFlush(new Board(o.getId(), name, null));
         coordination.saveAndFlush(new BoardCoordination(b));
-        members.saveAndFlush(new BoardMember(b, o));
+        members.saveAndFlush(BoardMember.owner(b, o));
         return b.getId();
     }
 

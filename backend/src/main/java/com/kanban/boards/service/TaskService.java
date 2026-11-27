@@ -7,6 +7,7 @@ import com.kanban.boards.dto.TaskResponse;
 import com.kanban.boards.dto.UpdateTaskRequest;
 import com.kanban.boards.entity.ArchiveOrigin;
 import com.kanban.boards.entity.Board;
+import com.kanban.boards.entity.BoardPermission;
 import com.kanban.boards.entity.BoardColumn;
 import com.kanban.boards.entity.Task;
 import com.kanban.boards.entity.WipMode;
@@ -74,7 +75,7 @@ public class TaskService {
     /** Rev18 §6.2 y §8.1: alta al final del grupo (columna, swimlane). */
     @Transactional
     public TaskMutationResponse create(UUID boardId, CreateTaskRequest request, UserDetails principal) {
-        Board board = access.lockForWrite(boardId, principal);
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.TASK_EDIT);
         String code = code(request.code());
         String title = title(request.title());
         BoardColumn column = activeColumn(boardId, request.columnId());
@@ -92,7 +93,7 @@ public class TaskService {
     /** Rev18 §6.3 y §8.2: solo codigo y titulo; no cambia ubicacion ni posicion. */
     @Transactional
     public TaskMutationResponse update(UUID boardId, UUID taskId, UpdateTaskRequest request, UserDetails principal) {
-        Board board = access.lockForWrite(boardId, principal);
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.TASK_EDIT);
         Task task = activeTask(boardId, taskId, request.expectedVersion());
         String code = code(request.code());
         String title = title(request.title());
@@ -111,7 +112,7 @@ public class TaskService {
      */
     @Transactional
     public TaskMutationResponse move(UUID boardId, UUID taskId, MoveTaskRequest request, UserDetails principal) {
-        Board board = access.lockForWrite(boardId, principal);
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.TASK_MOVE);
         Task task = activeTask(boardId, taskId, request.expectedVersion());
         BoardColumn target = activeColumn(boardId, request.columnId());
         requireSwimlane(boardId, request.swimlaneId());
@@ -154,7 +155,7 @@ public class TaskService {
     /** Rev18 §8.5: guarda la posicion logica, retira la tarea y normaliza el grupo restante. */
     @Transactional
     public TaskMutationResponse archive(UUID boardId, UUID taskId, long expectedVersion, UserDetails principal) {
-        Board board = access.lockForWrite(boardId, principal);
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.TASK_ARCHIVE);
         Task task = activeTask(boardId, taskId, expectedVersion);
         List<Task> group = activeGroup(task.getColumnId(), task.getSwimlaneId());
         // archived_position cuenta para @Version: se asigna despues del flush de releasePositions, junto al resto
@@ -177,7 +178,7 @@ public class TaskService {
      */
     @Transactional
     public TaskMutationResponse restore(UUID boardId, UUID taskId, long expectedVersion, UserDetails principal) {
-        Board board = access.lockForWrite(boardId, principal);
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.TASK_ARCHIVE);
         Task task = archivedTask(boardId, taskId, expectedVersion);
         BoardColumn original = columns.findByIdAndBoardId(task.getColumnId(), boardId)
                 .orElseThrow(() -> KanbanException.notFound(ErrorCode.COLUMN_NOT_FOUND));
@@ -219,7 +220,7 @@ public class TaskService {
     /** Rev18 §8.7: borrado definitivo de una tarea activa o archivada. Si estaba activa, se renumera su grupo. */
     @Transactional
     public void delete(UUID boardId, UUID taskId, long expectedVersion, UserDetails principal) {
-        Board board = access.lockForWrite(boardId, principal);
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.TASK_DELETE);
         Task task = taskRepository.findByIdAndBoardId(taskId, boardId).orElseThrow(this::taskNotFound);
         checkVersion(task, expectedVersion);
         if (task.getArchivedAt() == null) {

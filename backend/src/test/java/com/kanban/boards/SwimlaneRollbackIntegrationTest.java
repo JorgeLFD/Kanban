@@ -49,7 +49,7 @@ class SwimlaneRollbackIntegrationTest {
             jdbc.update("INSERT INTO app_user(id, username, password_hash, display_name, role, email) VALUES (?, ?, ?, ?, 'USER', ?)",
                     ownerId, username, "hash", "Rollback", username + "@test.local");
             jdbc.update("INSERT INTO board(id, owner_id, name) VALUES (?, ?, ?)", boardId, ownerId, "Rollback");
-            jdbc.update("INSERT INTO board_member(board_id, user_id) VALUES (?, ?)", boardId, ownerId);
+            com.kanban.test.BoardMemberSql.insertOwner(jdbc, boardId, ownerId);
             jdbc.update("INSERT INTO board_coordination(board_id) VALUES (?)", boardId);
             jdbc.update("INSERT INTO board_column(id, board_id, name, position) VALUES (?, ?, ?, 0)", columnId, boardId, "Todo");
             jdbc.update("INSERT INTO swimlane(id, board_id, name, position) VALUES (?, ?, ?, 0)", laneId, boardId, "Lane");

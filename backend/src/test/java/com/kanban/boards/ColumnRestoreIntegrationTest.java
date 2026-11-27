@@ -94,7 +94,7 @@ class ColumnRestoreIntegrationTest {
                     "restore-" + suffix + "@test.local"));
             Board board = boards.saveAndFlush(new Board(owner.getId(), "Restore", null));
             coordination.saveAndFlush(new BoardCoordination(board));
-            members.saveAndFlush(new BoardMember(board, owner));
+            members.saveAndFlush(BoardMember.owner(board, owner));
             BoardColumn column = columns.saveAndFlush(new BoardColumn(board.getId(), "Doing", 2));
             column.setWipLimit(3);
             column.setWipMode(WipMode.STRICT);

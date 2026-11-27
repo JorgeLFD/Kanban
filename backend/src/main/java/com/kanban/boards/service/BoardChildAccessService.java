@@ -1,6 +1,9 @@
 package com.kanban.boards.service;
 
 import com.kanban.boards.entity.Board;
+import com.kanban.boards.entity.BoardMember;
+import com.kanban.boards.entity.BoardMemberId;
+import com.kanban.boards.entity.BoardPermission;
 import com.kanban.boards.realtime.BoardEvent;
 import com.kanban.boards.realtime.BoardEventPublisher;
 import com.kanban.boards.realtime.BoardEventType;
@@ -48,17 +51,37 @@ public class BoardChildAccessService {
         return board;
     }
 
-    public Board lockForWrite(UUID boardId, UserDetails principal) {
+    /**
+     * Única puerta de las escrituras sobre un tablero (diseño 2b §3.1, ADR-001 D1). Orden fijo, en la transacción
+     * del llamador: lock de coordinación (404), usuario (401), ADMIN global (403), miembro (404), permisos (403) y
+     * tablero archivado (409). Los permisos se leen después del lock, así que una retirada o un recorte del mismo
+     * miembro se ponen en fila con la escritura.
+     *
+     * @param required permisos que exige la operación; falta cualquiera, 403
+     */
+    public Board lockForWrite(UUID boardId, UserDetails principal, BoardPermission... required) {
+        Board board = lockAndAuthorize(boardId, principal, required);
+        if (board.getArchivedAt() != null) throw KanbanException.conflict(ErrorCode.BOARD_ARCHIVED);
+        return board;
+    }
+
+    /** Como {@link #lockForWrite} para restaurar el tablero: exige {@code BOARD_ARCHIVE} y que esté archivado. */
+    public Board lockForBoardRestore(UUID boardId, UserDetails principal) {
+        Board board = lockAndAuthorize(boardId, principal, BoardPermission.BOARD_ARCHIVE);
+        if (board.getArchivedAt() == null) throw KanbanException.conflict(ErrorCode.BOARD_ALREADY_ACTIVE);
+        return board;
+    }
+
+    private Board lockAndAuthorize(UUID boardId, UserDetails principal, BoardPermission... required) {
         coordinationRepository.findByBoardIdForUpdate(boardId).orElseThrow(this::notFound);
         AppUser user = user(principal);
+        if (user.getRole() != UserRole.USER) throw KanbanException.forbidden(ErrorCode.INSUFFICIENT_PERMISSIONS);
         Board board = boardRepository.findById(boardId).orElseThrow(this::notFound);
-        if (user.getRole() != UserRole.ADMIN && !memberRepository.existsByIdBoardIdAndIdUserId(boardId, user.getId())) {
-            throw notFound();
+        BoardMember member = memberRepository.findById(new BoardMemberId(boardId, user.getId()))
+                .orElseThrow(this::notFound);
+        for (BoardPermission permission : required) {
+            if (!member.has(permission)) throw KanbanException.forbidden(ErrorCode.INSUFFICIENT_PERMISSIONS);
         }
-        if (user.getRole() != UserRole.USER || !board.getOwnerId().equals(user.getId())) {
-            throw KanbanException.forbidden(ErrorCode.INSUFFICIENT_PERMISSIONS);
-        }
-        if (board.getArchivedAt() != null) throw KanbanException.conflict(ErrorCode.BOARD_ARCHIVED);
         return board;
     }
 

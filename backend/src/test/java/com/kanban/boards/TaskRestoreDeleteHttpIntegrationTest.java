@@ -63,7 +63,7 @@ class TaskRestoreDeleteHttpIntegrationTest {
             users.saveAndFlush(new AppUser(outsider, "hash", outsider, UserRole.USER, outsider + "@test.local"));
             Board b = boards.saveAndFlush(new Board(o.getId(), "Restaurar", null));
             coordination.saveAndFlush(new BoardCoordination(b));
-            members.saveAndFlush(new BoardMember(b, o));
+            members.saveAndFlush(BoardMember.owner(b, o));
             boardId = b.getId();
             todo = columns.saveAndFlush(new BoardColumn(boardId, "Todo", 0)).getId();
             doing = columns.saveAndFlush(new BoardColumn(boardId, "Doing", 1)).getId();

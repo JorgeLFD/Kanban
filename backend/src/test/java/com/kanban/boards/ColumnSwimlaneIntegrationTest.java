@@ -55,7 +55,7 @@ class ColumnSwimlaneIntegrationTest {
         admin = user("column-admin-" + suffix, UserRole.ADMIN);
         board = boardRepository.saveAndFlush(new Board(owner.getId(), "Child operations", null));
         coordinationRepository.saveAndFlush(new BoardCoordination(board));
-        memberRepository.saveAndFlush(new BoardMember(board, owner));
+        memberRepository.saveAndFlush(BoardMember.owner(board, owner));
     }
 
     @Test
