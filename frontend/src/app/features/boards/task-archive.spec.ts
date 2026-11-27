@@ -6,7 +6,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { vi } from 'vitest';
 import { TaskArchiveComponent } from './task-archive';
 import { AuthService } from '../../core/services/auth.service';
-import { BoardApiService, ColumnResponse, TaskResponse } from '../../core/services/board-api.service';
+import { BoardApiService, BoardResponse, ColumnResponse, TaskResponse } from '../../core/services/board-api.service';
+import { memberView, testBoard } from './test-boards';
 
 function column(id: string, archivedAt: string | null): ColumnResponse {
   return {
@@ -27,18 +28,17 @@ describe('TaskArchiveComponent', () => {
   const restoreColumn = vi.fn();
   const deleteColumn = vi.fn();
   let archivedColumns: ColumnResponse[];
+  let currentBoard: BoardResponse;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    currentBoard = testBoard({ version: 0 });
     archivedColumns = [column('old', '2026-11-25T00:00:00Z')];
   });
 
   async function create() {
     const api: Partial<BoardApiService> = {
-      getBoard: () => of({
-        id: 'b', name: 'Tablero', description: null, ownerId: 'u1', ownerDisplayName: null, createdAt: '',
-        updatedAt: '', archivedAt: null, version: 0, readOnly: false
-      }),
+      getBoard: () => of(currentBoard),
       listColumns: (_: string, archived = false) => of(archived ? archivedColumns : [column('todo', null)]),
       listArchivedTasks: () => of([task('A', 'todo', 'INDIVIDUAL'), task('C', 'old', 'COLUMN')]),
       restoreTask,
@@ -118,5 +118,65 @@ describe('TaskArchiveComponent', () => {
     archivedColumns = [];
     const fixture = await create();
     expect(fixture.nativeElement.textContent).not.toContain('Columnas archivadas');
+  });
+});
+
+describe('TaskArchiveComponent segun permisos (diseno 2b §6.2)', () => {
+  async function create(board: BoardResponse) {
+    const api: Partial<BoardApiService> = {
+      getBoard: () => of(board),
+      listColumns: (_: string, archived = false) => of(archived ? [column('old', '2026-11-25T00:00:00Z')] : [column('todo', null)]),
+      listArchivedTasks: () => of([task('A', 'todo', 'INDIVIDUAL')])
+    };
+    await TestBed.configureTestingModule({
+      imports: [TaskArchiveComponent],
+      providers: [provideRouter([]), { provide: BoardApiService, useValue: api }]
+    }).compileComponents();
+    const fixture = TestBed.createComponent(TaskArchiveComponent);
+    fixture.componentRef.setInput('boardId', 'b');
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function buttons(fixture: { nativeElement: HTMLElement }): string[] {
+    return [...fixture.nativeElement.querySelectorAll('button')].map(b => b.textContent!.trim()).filter(t => t !== 'Buscar');
+  }
+
+  it('un Lector consulta el Archivo sin botones', async () => {
+    const fixture = await create(memberView('READER', []));
+    expect(fixture.nativeElement.textContent).toContain('Columnas archivadas');
+    expect(buttons(fixture)).toEqual([]);
+  });
+
+  it('restaurar tareas con TASK_ARCHIVE; eliminarlas con TASK_DELETE; columnas con sus dos permisos', async () => {
+    const fixture = await create(memberView('CUSTOM', ['TASK_ARCHIVE']));
+    expect(buttons(fixture)).toEqual(['Restaurar']);
+    TestBed.resetTestingModule();
+    const other = await create(memberView('CUSTOM', ['COLUMN_MANAGE', 'TASK_ARCHIVE', 'COLUMN_DELETE', 'TASK_DELETE']));
+    expect(buttons(other)).toEqual(['Restaurar', 'Eliminar', 'Restaurar', 'Eliminar']);
+  });
+
+  it('un 403 explica que le cambiaron los permisos y relee el tablero', async () => {
+    let board = memberView('CUSTOM', ['TASK_ARCHIVE']);
+    const restore = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 403, error: { code: 'INSUFFICIENT_PERMISSIONS', message: 'x' } })));
+    const api: Partial<BoardApiService> = {
+      getBoard: () => of(board),
+      listColumns: () => of([column('todo', null)]),
+      listArchivedTasks: () => of([task('A', 'todo', 'INDIVIDUAL')]),
+      restoreTask: restore
+    };
+    await TestBed.configureTestingModule({
+      imports: [TaskArchiveComponent],
+      providers: [provideRouter([]), { provide: BoardApiService, useValue: api }]
+    }).compileComponents();
+    const fixture = TestBed.createComponent(TaskArchiveComponent);
+    fixture.componentRef.setInput('boardId', 'b');
+    fixture.detectChanges();
+    board = memberView('READER', []);
+    fixture.componentInstance.restore(fixture.componentInstance.tasks()[0]);
+    fixture.detectChanges();
+    expect(restore).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.error()).toContain('Ya no tienes permiso');
+    expect(buttons(fixture)).toEqual([]);
   });
 });

@@ -4,13 +4,19 @@
       <a class="back-link" routerLink="/">&larr; Tableros</a>
       <h1>{{ board()?.name ?? 'Tablero' }}</h1>
       <a class="link archive-link" [routerLink]="['/boards', boardId(), 'archive']">Archivo</a>
-      @if (canEdit()) {
+      @if (board(); as current) {
+        <button class="btn btn-sm members-button" type="button" (click)="openMembers()"
+                [attr.aria-label]="'Miembros del tablero: ' + current.memberCount" title="Miembros">
+          <span aria-hidden="true">👥</span> {{ current.memberCount }}
+        </button>
+      }
+      @if (canOpenBoardSettings()) {
         <button class="btn-icon" type="button" (click)="openBoardSettings()" aria-label="Ajustes del tablero"
                 title="Ajustes del tablero">⋯</button>
       }
       @if (board()?.archivedAt) {
         <span class="read-only-badge">Archivado: solo lectura</span>
-      } @else if (board() && !canEdit()) {
+      } @else if (board() && readOnlyView()) {
         <span class="read-only-badge">Solo lectura</span>
       }
       @if (canRestoreBoard()) {
@@ -26,12 +32,14 @@
         <input id="board-search" class="input" formControlName="q" placeholder="Buscar tareas" autocomplete="off" />
         <button class="btn" type="submit">Buscar</button>
       </form>
-      @if (canEdit()) {
+      @if (canManageColumns()) {
         <form class="inline-form" [formGroup]="columnForm" (ngSubmit)="addColumn()">
           <label class="visually-hidden" for="new-column">Nueva columna</label>
           <input id="new-column" class="input" formControlName="name" placeholder="Nueva columna" maxlength="255" />
           <button class="btn" type="submit" [disabled]="columnForm.invalid || busy()">Añadir columna</button>
         </form>
+      }
+      @if (canManageSwimlanes()) {
         <form class="inline-form" [formGroup]="swimlaneForm" (ngSubmit)="addSwimlane()">
           <label class="visually-hidden" for="new-swimlane">Nuevo swimlane</label>
           <input id="new-swimlane" class="input" formControlName="name" placeholder="Nuevo swimlane" maxlength="255" />
@@ -79,7 +87,7 @@
   } @else if (board() && sortedColumns().length === 0) {
     <p class="empty">
       Este tablero todavia no tiene columnas.
-      @if (canEdit()) { Añade la primera con el campo «Nueva columna». }
+      @if (canManageColumns()) { Añade la primera con el campo «Nueva columna». }
     </p>
   } @else if (board()) {
     <div class="board-scroll" cdkScrollable>
@@ -90,9 +98,11 @@
             <span class="wip" [title]="column.wipLimit === null ? 'Tareas activas' : 'Tareas activas / limite WIP (' + column.wipMode + ')'">
               {{ wipLabel(column) }}
             </span>
-            @if (canEdit()) {
+            @if (canManageColumns() || canDeleteColumn(column)) {
               <button class="btn-icon" type="button" (click)="openColumnSettings(column)"
                       [attr.aria-label]="'Ajustes de ' + column.name" title="Ajustes de columna">⋯</button>
+            }
+            @if (canEditTasks()) {
               <button class="btn-icon" type="button" (click)="openCreate(column.id)"
                       [attr.aria-label]="'Nueva tarea en ' + column.name" title="Nueva tarea">+</button>
             }
@@ -103,7 +113,7 @@
           @if (row.name) {
             <div class="row-title" [style.grid-column]="'1 / -1'">
               <span>{{ row.name }}</span>
-              @if (canEdit() && row.id !== null) {
+              @if ((canManageSwimlanes() || canDeleteSwimlanes()) && row.id !== null) {
                 <button class="btn-icon" type="button" (click)="openSwimlaneSettings(swimlanes().find(lane => lane.id === row.id)!)"
                         [attr.aria-label]="'Ajustes de ' + row.name" title="Ajustes de swimlane">⋯</button>
               }
@@ -111,19 +121,20 @@
           }
           @for (column of sortedColumns(); track column.id) {
             <div class="cell" cdkDropList [cdkDropListData]="{ columnId: column.id, swimlaneId: row.id }"
-                 [cdkDropListDisabled]="!canEdit()" (cdkDropListDropped)="drop($event)">
+                 [cdkDropListDisabled]="!canMoveTasks()" (cdkDropListDropped)="drop($event)">
               @for (task of tasksIn(column.id, row.id); track task.id) {
                 <!-- En pantallas tactiles se arrastra con pulsacion larga: un deslizamiento normal desplaza el tablero. -->
-                <article class="task-card" cdkDrag [cdkDragData]="task" [cdkDragDisabled]="!canEdit() || busy()"
+                <article class="task-card" cdkDrag [cdkDragData]="task" [cdkDragDisabled]="!canMoveTasks() || busy()"
                          [cdkDragStartDelay]="{ touch: 300, mouse: 0 }"
                          (cdkDragStarted)="dragStarted()" (cdkDragEnded)="dragEnded()">
-                  <button class="task-body" type="button" (click)="canEdit() && openEdit(task)"
-                          [disabled]="!canEdit()" [attr.aria-label]="'Editar ' + task.code">
+                  <button class="task-body" type="button" (click)="canEditTasks() && openEdit(task)"
+                          [disabled]="!canEditTasks()" [attr.aria-label]="'Editar ' + task.code">
                     <span class="task-code">{{ task.code }}</span>
                     <span class="task-title">{{ task.title }}</span>
                   </button>
-                  @if (canEdit()) {
+                  @if (hasTaskActions()) {
                     <div class="task-actions">
+                      @if (canMoveTasks()) {
                       <button type="button" (click)="move(task, 'left')" [disabled]="busy() || !canMove(task, 'left')"
                               aria-label="Mover a la columna anterior" title="Columna anterior">&larr;</button>
                       <button type="button" (click)="move(task, 'up')" [disabled]="busy() || !canMove(task, 'up')"
@@ -132,8 +143,11 @@
                               aria-label="Bajar" title="Bajar">&darr;</button>
                       <button type="button" (click)="move(task, 'right')" [disabled]="busy() || !canMove(task, 'right')"
                               aria-label="Mover a la columna siguiente" title="Columna siguiente">&rarr;</button>
+                      }
+                      @if (canArchiveTasks()) {
                       <button type="button" class="archive" (click)="archive(task)" [disabled]="busy()"
                               [attr.aria-label]="'Archivar ' + task.code" title="Archivar">Archivar</button>
+                      }
                     </div>
                   }
                 </article>
@@ -192,7 +206,8 @@
       <h2 id="board-element-form-title">
         {{ current.mode === 'column' ? 'Ajustar columna' : current.mode === 'swimlane' ? 'Ajustar swimlane' : 'Ajustar tablero' }}
       </h2>
-      @if (current.mode !== 'board' && elementIndex().count > 1) {
+      @if (current.mode !== 'board' && elementIndex().count > 1
+           && (current.mode === 'column' ? canManageColumns() : canManageSwimlanes())) {
         <div class="reorder-actions">
           <span>Orden:</span>
           <button class="btn btn-sm" type="button" (click)="moveElement(-1)" [disabled]="busy() || elementIndex().index === 0">
@@ -206,18 +221,25 @@
       }
       @if (current.mode === 'board') {
         <form [formGroup]="boardSettingsForm" (ngSubmit)="submitBoardSettings()">
-          <div class="form-group">
-            <label for="board-name">Nombre</label>
-            <input id="board-name" formControlName="name" maxlength="255" autocomplete="off" />
-          </div>
+          @if (canEditBoard()) {
+            <div class="form-group">
+              <label for="board-name">Nombre</label>
+              <input id="board-name" formControlName="name" maxlength="255" autocomplete="off" />
+            </div>
+          }
           <div class="dialog-actions">
-            <button class="btn btn-outline-danger" type="button" (click)="archiveBoard()" [disabled]="busy()">Archivar tablero</button>
+            @if (canArchiveBoard()) {
+              <button class="btn btn-outline-danger" type="button" (click)="archiveBoard()" [disabled]="busy()">Archivar tablero</button>
+            }
             <button class="btn" type="button" (click)="closeBoardElementForm()">Cancelar</button>
-            <button class="btn btn-primary" type="submit" [disabled]="busy()">Guardar</button>
+            @if (canEditBoard()) {
+              <button class="btn btn-primary" type="submit" [disabled]="busy()">Guardar</button>
+            }
           </div>
         </form>
       } @else if (current.mode === 'column') {
         <form [formGroup]="columnSettingsForm" (ngSubmit)="submitColumnSettings()">
+          @if (canManageColumns()) {
           <div class="form-group">
             <label for="column-name">Nombre</label>
             <input id="column-name" formControlName="name" maxlength="255" autocomplete="off" />
@@ -233,26 +255,43 @@
               <option value="STRICT">Estricto</option>
             </select>
           </div>
+          }
           <div class="dialog-actions">
-            <button class="btn btn-outline-danger" type="button" (click)="archiveColumn()" [disabled]="busy()">Archivar columna</button>
-            <button class="btn btn-danger" type="button" (click)="deleteColumn()" [disabled]="busy()">Eliminar columna</button>
+            @if (canArchiveColumns()) {
+              <button class="btn btn-outline-danger" type="button" (click)="archiveColumn()" [disabled]="busy()">Archivar columna</button>
+            }
+            @if (canDeleteColumn(current.column)) {
+              <button class="btn btn-danger" type="button" (click)="deleteColumn()" [disabled]="busy()">Eliminar columna</button>
+            }
             <button class="btn" type="button" (click)="closeBoardElementForm()">Cancelar</button>
-            <button class="btn btn-primary" type="submit" [disabled]="busy()">Guardar</button>
+            @if (canManageColumns()) {
+              <button class="btn btn-primary" type="submit" [disabled]="busy()">Guardar</button>
+            }
           </div>
         </form>
       } @else {
         <form [formGroup]="swimlaneSettingsForm" (ngSubmit)="submitSwimlaneSettings()">
-          <div class="form-group">
-            <label for="swimlane-name">Nombre</label>
-            <input id="swimlane-name" formControlName="name" maxlength="255" autocomplete="off" />
-          </div>
+          @if (canManageSwimlanes()) {
+            <div class="form-group">
+              <label for="swimlane-name">Nombre</label>
+              <input id="swimlane-name" formControlName="name" maxlength="255" autocomplete="off" />
+            </div>
+          }
           <div class="dialog-actions">
-            <button class="btn btn-danger" type="button" (click)="deleteSwimlane()" [disabled]="busy()">Eliminar swimlane</button>
+            @if (canDeleteSwimlanes()) {
+              <button class="btn btn-danger" type="button" (click)="deleteSwimlane()" [disabled]="busy()">Eliminar swimlane</button>
+            }
             <button class="btn" type="button" (click)="closeBoardElementForm()">Cancelar</button>
-            <button class="btn btn-primary" type="submit" [disabled]="busy()">Guardar</button>
+            @if (canManageSwimlanes()) {
+              <button class="btn btn-primary" type="submit" [disabled]="busy()">Guardar</button>
+            }
           </div>
         </form>
       }
     </div>
+  }
+
+  @if (membersOpen() && board(); as current) {
+    <app-board-members [board]="current" (closed)="closeMembers()" (boardChanged)="reload()" (leave)="leaveBoard()" />
   }
 </div>

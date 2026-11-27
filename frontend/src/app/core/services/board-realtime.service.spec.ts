@@ -3,10 +3,11 @@ import { vi } from 'vitest';
 
 // Cliente STOMP falso: guarda la configuracion para poder simular conexiones y avisos.
 // vi.hoisted lo declara antes de que vi.mock (que Vitest sube al principio del archivo) lo use.
-interface FakeConfig { brokerURL: string; onConnect: () => void; onWebSocketClose: () => void }
+interface FakeConfig { brokerURL: string; onConnect: () => void; onWebSocketClose: (event?: { code: number }) => void }
 const fake = vi.hoisted(() => {
   const created: Array<{
     config: FakeConfig;
+    deactivated: number;
     destination: string;
     deliver: (m: { body: string }) => void;
   }> = [];
@@ -14,7 +15,8 @@ const fake = vi.hoisted(() => {
     destination = '';
     deliver: (m: { body: string }) => void = () => undefined;
     activate = () => undefined;
-    deactivate = () => Promise.resolve();
+    deactivated = 0;
+    deactivate = () => { this.deactivated++; return Promise.resolve(); };
     constructor(public config: FakeConfig) { created.push(this); }
     subscribe(destination: string, callback: (m: { body: string }) => void) {
       this.destination = destination;
@@ -61,5 +63,29 @@ describe('BoardRealtimeService', () => {
     client.config.onConnect();
     expect(onSync).toHaveBeenCalledTimes(1);
     expect(service.status()).toBe('live');
+  });
+
+  it('un cierre 4403 (ya no es miembro) no reintenta: se desactiva y avisa a la pantalla', () => {
+    const onSync = vi.fn();
+    const onRevoked = vi.fn();
+    service.connect('b1', vi.fn(), onSync, onRevoked);
+    const client = created[0];
+    client.config.onConnect();
+    client.config.onWebSocketClose({ code: 4403 });
+    expect(client.deactivated).toBe(1);
+    expect(service.status()).toBe('revoked');
+    expect(onRevoked).toHaveBeenCalledTimes(1);
+    expect(onSync).not.toHaveBeenCalled();
+  });
+
+  it('cualquier otro cierre sigue reintentando', () => {
+    const onRevoked = vi.fn();
+    service.connect('b1', vi.fn(), vi.fn(), onRevoked);
+    const client = created[0];
+    client.config.onConnect();
+    client.config.onWebSocketClose({ code: 1006 });
+    expect(client.deactivated).toBe(0);
+    expect(service.status()).toBe('lost');
+    expect(onRevoked).not.toHaveBeenCalled();
   });
 });

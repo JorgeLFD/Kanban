@@ -1,0 +1,116 @@
+<div class="dialog-backdrop" (click)="closed.emit()"></div>
+<div class="dialog members-dialog" role="dialog" aria-modal="true" aria-labelledby="members-title">
+  <h2 id="members-title">Miembros de «{{ board().name }}»</h2>
+
+  @if (error()) {
+    <div class="alert alert-error" role="alert">{{ error() }}</div>
+  }
+  @if (notice()) {
+    <div class="alert alert-info" role="status">{{ notice() }}</div>
+  }
+
+  @if (loading()) {
+    <p class="empty">Cargando miembros...</p>
+  } @else {
+    <ul class="member-list">
+      @for (member of members(); track member.userId) {
+        <li class="member" [class.inactive]="!member.active">
+          <div class="member-info">
+            <span class="member-name">
+              {{ member.displayName }}
+              @if (isSelf(member)) { <span class="member-self">(tú)</span> }
+            </span>
+            <span class="member-meta">
+              {{ member.username }} · {{ accessLabel(member.profile) }}
+              @if (!member.active) { · desactivado }
+            </span>
+          </div>
+          <div class="member-actions">
+            @if (canEditMember(member)) {
+              <button class="btn btn-sm" type="button" (click)="openEdit(member)" [disabled]="busy()"
+                      [attr.aria-label]="'Cambiar permisos de ' + member.displayName">Permisos</button>
+            }
+            @if (canTransferTo(member)) {
+              <button class="btn btn-sm" type="button" (click)="transferTo(member)" [disabled]="busy()"
+                      [attr.aria-label]="'Pasar la propiedad a ' + member.displayName">Hacer propietario</button>
+            }
+            @if (canRemoveMember(member)) {
+              <button class="btn btn-sm btn-outline-danger" type="button" (click)="remove(member)" [disabled]="busy()"
+                      [attr.aria-label]="'Retirar a ' + member.displayName">Retirar</button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (editor(); as current) {
+    <section class="member-editor" aria-labelledby="member-editor-title">
+      <h3 id="member-editor-title">
+        @if (current.mode === 'add') { Añadir a {{ current.candidate.displayName }} } @else { Permisos de {{ current.member.displayName }} }
+      </h3>
+      <div class="form-group">
+        <label for="member-profile">Perfil</label>
+        <select id="member-profile" (change)="selectProfile($any($event.target).value)">
+          @for (code of profileOptions(); track code) {
+            <option [value]="code" [selected]="code === selectedProfile()">{{ accessLabel(code) }}</option>
+          }
+        </select>
+      </div>
+      <div class="permission-groups">
+        @for (group of groups; track group.label) {
+          <fieldset class="permission-group">
+            <legend>{{ group.label }}</legend>
+            @for (permission of group.permissions; track permission.code) {
+              <label class="permission">
+                <input type="checkbox" [checked]="isChecked(permission.code)" [disabled]="!canEditCheckboxes()"
+                       (change)="toggle(permission.code, $any($event.target).checked)" />
+                {{ permission.label }}
+              </label>
+            }
+          </fieldset>
+        }
+      </div>
+      @if (!canEditCheckboxes()) {
+        <p class="hint">Para marcar permisos sueltos («A medida») hace falta el permiso «Cambiar permisos de otros miembros».</p>
+      }
+      <div class="dialog-actions">
+        <button class="btn" type="button" (click)="closeEditor()">Cancelar</button>
+        <button class="btn btn-primary" type="button" (click)="submitEditor()" [disabled]="busy()">
+          {{ current.mode === 'add' ? 'Añadir' : 'Guardar' }}
+        </button>
+      </div>
+    </section>
+  } @else if (canAddOrRemove()) {
+    <section class="member-add" aria-labelledby="member-add-title">
+      <h3 id="member-add-title">Añadir miembro</h3>
+      <form class="inline-form" [formGroup]="searchForm" (ngSubmit)="searchCandidates()" role="search">
+        <label class="visually-hidden" for="member-search">Buscar usuario por nombre o usuario</label>
+        <input id="member-search" class="input" formControlName="q" placeholder="Nombre o usuario" autocomplete="off" />
+        <button class="btn" type="submit" [disabled]="busy()">Buscar</button>
+      </form>
+      @if (candidates(); as found) {
+        @if (found.length === 0) {
+          <p class="hint">Ningún usuario activo coincide, o ya son miembros.</p>
+        } @else {
+          <ul class="candidate-list">
+            @for (candidate of found; track candidate.userId) {
+              <li>
+                <span>{{ candidate.displayName }} <span class="member-meta">{{ candidate.username }}</span></span>
+                <button class="btn btn-sm" type="button" (click)="chooseCandidate(candidate)"
+                        [attr.aria-label]="'Elegir a ' + candidate.displayName">Elegir</button>
+              </li>
+            }
+          </ul>
+        }
+      }
+    </section>
+  }
+
+  <div class="dialog-actions">
+    @if (canLeave()) {
+      <button class="btn btn-outline-danger" type="button" (click)="requestLeave()" [disabled]="busy()">Salir del tablero</button>
+    }
+    <button class="btn" type="button" (click)="closed.emit()">Cerrar</button>
+  </div>
+</div>

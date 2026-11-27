@@ -23,6 +23,9 @@
 
   <section class="welcome-card">
     <h2>Tus tableros</h2>
+    @if (notice()) {
+      <p class="alert alert-info" role="status">{{ notice() }}</p>
+    }
     @if (boardsError()) {
       <p class="boards-error" role="alert">{{ boardsError() }}</p>
     }
@@ -31,10 +34,16 @@
     }
     <ul class="board-list">
       @for (board of boards(); track board.id) {
-        <li><a class="link" [routerLink]="['/boards', board.id]">{{ board.name }}</a></li>
+        <li>
+          <a class="link" [routerLink]="['/boards', board.id]">{{ board.name }}</a>
+          <span class="access-tag">{{ accessLabel(board.accessType) }}</span>
+        </li>
       }
       @for (board of archivedBoards(); track board.id) {
-        <li><a class="link" [routerLink]="['/boards', board.id]">{{ board.name }}</a> <span class="archived-tag">archivado</span></li>
+        <li>
+          <a class="link" [routerLink]="['/boards', board.id]">{{ board.name }}</a> <span class="archived-tag">archivado</span>
+          <span class="access-tag">{{ accessLabel(board.accessType) }}</span>
+        </li>
       }
     </ul>
     @if (authService.user()?.role === 'USER') {

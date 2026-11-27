@@ -5,6 +5,8 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { BoardApiService, BoardResponse } from '../../core/services/board-api.service';
 import { ApiErrorService } from '../../core/services/api-error.service';
+import { FlashMessageService } from '../../core/services/flash-message.service';
+import { accessLabel } from '../boards/board-permissions';
 
 @Component({
   selector: 'app-home',
@@ -18,15 +20,20 @@ export class HomeComponent implements OnInit {
   private readonly boardApi = inject(BoardApiService);
   private readonly apiError = inject(ApiErrorService);
   private readonly router = inject(Router);
+  private readonly flash = inject(FlashMessageService);
 
   readonly boards = signal<BoardResponse[]>([]);
   readonly archivedBoards = signal<BoardResponse[]>([]);
   readonly boardsError = signal<string | null>(null);
+  /** Aviso que deja otra pantalla al volver aqui, p. ej. «Ya no eres miembro de este tablero». */
+  readonly notice = signal<string | null>(null);
+  readonly accessLabel = accessLabel;
   readonly newBoard = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(255)] })
   });
 
   ngOnInit(): void {
+    this.notice.set(this.flash.take());
     this.boardApi.listBoards().subscribe({
       next: list => { this.boards.set(list.active); this.archivedBoards.set(list.archived); },
       error: (err: HttpErrorResponse) => this.boardsError.set(this.apiError.getMessage(err))

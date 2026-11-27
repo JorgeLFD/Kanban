@@ -1,0 +1,71 @@
+// Solo la distribucion del dialogo de miembros. Botones, avisos y campos son comunes (src/styles/_components.scss).
+
+.members-dialog {
+  top: 6vh;
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: 88vh;
+  overflow-y: auto;
+
+  h3 { font-size: 1rem; margin: 1rem 0 0.5rem; }
+}
+
+.member-list,
+.candidate-list {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+}
+
+.member,
+.candidate-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--color-border-faint);
+}
+
+.member.inactive .member-name { color: var(--color-text-subtle); }
+
+.member-info { display: flex; flex-direction: column; min-width: 0; }
+.member-name { font-weight: 600; overflow-wrap: anywhere; }
+.member-self { font-weight: 400; color: var(--color-text-subtle); }
+.member-meta { font-size: 0.8rem; color: var(--color-text-muted); }
+.member-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+.inline-form {
+  display: flex;
+  gap: 0.4rem;
+
+  .input { flex: 1; padding: 0.4rem 0.55rem; }
+}
+
+.permission-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.5rem;
+}
+
+.permission-group {
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--color-border-faint);
+  border-radius: var(--radius);
+
+  legend { font-size: 0.8rem; font-weight: 600; color: var(--color-text-secondary); }
+}
+
+.permission {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  padding: 0.15rem 0;
+}
+
+.hint { font-size: 0.8rem; color: var(--color-text-muted); margin: 0.5rem 0; }
+
+.member-editor,
+.member-add { margin-bottom: 0.75rem; }

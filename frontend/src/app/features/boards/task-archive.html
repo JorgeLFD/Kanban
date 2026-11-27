@@ -27,10 +27,14 @@
                 }
               </span>
             </div>
-            @if (canEdit()) {
+            @if (canRestoreColumns() || canDeleteColumn(column)) {
               <div class="task-actions">
-                <button class="btn" type="button" (click)="restoreColumn(column)" [disabled]="busy()">Restaurar</button>
-                <button class="btn btn-outline-danger" type="button" (click)="removeColumn(column)" [disabled]="busy()">Eliminar</button>
+                @if (canRestoreColumns()) {
+                  <button class="btn" type="button" (click)="restoreColumn(column)" [disabled]="busy()">Restaurar</button>
+                }
+                @if (canDeleteColumn(column)) {
+                  <button class="btn btn-outline-danger" type="button" (click)="removeColumn(column)" [disabled]="busy()">Eliminar</button>
+                }
               </div>
             }
           </li>
@@ -64,13 +68,17 @@
               @if (task.archiveOrigin === 'COLUMN') { · archivada con su columna }
             </span>
           </div>
-          @if (canEdit()) {
+          @if (canRestoreTasks() || canDeleteTasks()) {
             <div class="task-actions">
-              <button class="btn" type="button" (click)="restore(task)" [disabled]="busy() || blockedByColumn(task)"
-                      [title]="blockedByColumn(task) ? 'Restaura antes la columna' : 'Restaurar'">Restaurar</button>
-              <button class="btn btn-outline-danger" type="button" (click)="remove(task)" [disabled]="busy()">Eliminar</button>
+              @if (canRestoreTasks()) {
+                <button class="btn" type="button" (click)="restore(task)" [disabled]="busy() || blockedByColumn(task)"
+                        [title]="blockedByColumn(task) ? 'Restaura antes la columna' : 'Restaurar'">Restaurar</button>
+              }
+              @if (canDeleteTasks()) {
+                <button class="btn btn-outline-danger" type="button" (click)="remove(task)" [disabled]="busy()">Eliminar</button>
+              }
             </div>
-            @if (blockedByColumn(task)) {
+            @if (canRestoreTasks() && blockedByColumn(task)) {
               <p class="blocked">Para restaurarla, restaura antes la columna «{{ columnName(task.columnId) }}».</p>
             }
           }

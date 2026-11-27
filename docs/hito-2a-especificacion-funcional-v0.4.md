@@ -469,6 +469,8 @@ El arrastre y soltado se soportará en escritorio. En móvil se proporcionarán 
 
 Se implementará accesibilidad básica: navegación por teclado, foco visible, etiquetas, contraste razonable, controles de tamaño adecuado y soporte básico para lectores de pantalla. No se exige una certificación formal.
 
+> **Cambio decidido por el PO el 27/11/2026 (`ARCH-006` del [`TECHNICAL_BACKLOG.md`](TECHNICAL_BACKLOG.md)):** mover tareas sin arrastrar (los botones ← ↑ ↓ → de las tarjetas, que son también la vía del teclado y de los lectores de pantalla) deja de estar disponible por defecto y pasa a ser una opción de accesibilidad que activa cada usuario: «Mostrar flechas para mover tareas», desactivada por defecto. Se aplica en la unidad «Mi cuenta», junto con la opción; hasta entonces las flechas siguen visibles para todos. El resto de la accesibilidad básica de este apartado no cambia.
+
 ## 12. Persistencia y rendimiento
 
 PostgreSQL será la fuente de verdad.
