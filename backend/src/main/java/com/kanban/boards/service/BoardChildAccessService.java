@@ -60,29 +60,58 @@ public class BoardChildAccessService {
      * @param required permisos que exige la operación; falta cualquiera, 403
      */
     public Board lockForWrite(UUID boardId, UserDetails principal, BoardPermission... required) {
-        Board board = lockAndAuthorize(boardId, principal, required);
+        Board board = lockAndAuthorize(boardId, principal, required).board();
         if (board.getArchivedAt() != null) throw KanbanException.conflict(ErrorCode.BOARD_ARCHIVED);
         return board;
     }
 
     /** Como {@link #lockForWrite} para restaurar el tablero: exige {@code BOARD_ARCHIVE} y que esté archivado. */
     public Board lockForBoardRestore(UUID boardId, UserDetails principal) {
-        Board board = lockAndAuthorize(boardId, principal, BoardPermission.BOARD_ARCHIVE);
+        Board board = lockAndAuthorize(boardId, principal, BoardPermission.BOARD_ARCHIVE).board();
         if (board.getArchivedAt() == null) throw KanbanException.conflict(ErrorCode.BOARD_ALREADY_ACTIVE);
         return board;
     }
 
-    private Board lockAndAuthorize(UUID boardId, UserDetails principal, BoardPermission... required) {
+    /**
+     * Puerta de las escrituras de miembros (diseño 2b §4): el mismo orden que {@link #lockForWrite} y devuelve también
+     * quien llama y su fila, que las reglas de §6 necesitan. Con {@link ArchivedBoard#ALLOW} no rechaza un tablero
+     * archivado; lo decide el servicio.
+     */
+    public BoardWriteAccess lockForMembership(UUID boardId, UserDetails principal, ArchivedBoard rule,
+                                              BoardPermission... required) {
+        BoardWriteAccess access = lockAndAuthorize(boardId, principal, required);
+        if (rule == ArchivedBoard.REJECT && access.board().getArchivedAt() != null) {
+            throw KanbanException.conflict(ErrorCode.BOARD_ARCHIVED);
+        }
+        return access;
+    }
+
+    /**
+     * Lectura que exige permisos, sin lock (ADR-001 D1.4): usuario (401), tablero (404), ADMIN (403), miembro (404)
+     * y permisos (403). La usa el buscador de candidatos (diseño 2b §4.3).
+     */
+    public BoardWriteAccess authorizeReadWith(UUID boardId, UserDetails principal, BoardPermission... required) {
+        AppUser user = user(principal);
+        Board board = boardRepository.findById(boardId).orElseThrow(this::notFound);
+        return authorizeMember(board, user, required);
+    }
+
+    private BoardWriteAccess lockAndAuthorize(UUID boardId, UserDetails principal, BoardPermission... required) {
         coordinationRepository.findByBoardIdForUpdate(boardId).orElseThrow(this::notFound);
         AppUser user = user(principal);
-        if (user.getRole() != UserRole.USER) throw KanbanException.forbidden(ErrorCode.INSUFFICIENT_PERMISSIONS);
         Board board = boardRepository.findById(boardId).orElseThrow(this::notFound);
-        BoardMember member = memberRepository.findById(new BoardMemberId(boardId, user.getId()))
+        return authorizeMember(board, user, required);
+    }
+
+    /** ADMIN global (403), miembro (404) y permisos (403), en ese orden. */
+    private BoardWriteAccess authorizeMember(Board board, AppUser user, BoardPermission[] required) {
+        if (user.getRole() != UserRole.USER) throw KanbanException.forbidden(ErrorCode.INSUFFICIENT_PERMISSIONS);
+        BoardMember member = memberRepository.findById(new BoardMemberId(board.getId(), user.getId()))
                 .orElseThrow(this::notFound);
         for (BoardPermission permission : required) {
             if (!member.has(permission)) throw KanbanException.forbidden(ErrorCode.INSUFFICIENT_PERMISSIONS);
         }
-        return board;
+        return new BoardWriteAccess(board, user, member);
     }
 
     public void finishWrite(Board board) {

@@ -158,6 +158,11 @@ public class GlobalExceptionHandler {
             case TASK_CODE_ALREADY_EXISTS  -> "Ya existe una tarea activa con ese codigo.";
             case TASK_NOT_FOUND            -> "La tarea no existe o no esta disponible.";
             case INVALID_OPERATION         -> "La operacion no es valida para el estado actual.";
+            case MEMBER_NOT_FOUND          -> "El usuario no es miembro de este tablero.";
+            case MEMBER_ALREADY_EXISTS     -> "El usuario ya es miembro de este tablero.";
+            case MEMBER_INACTIVE           -> "El usuario esta desactivado y no puede recibir la propiedad del tablero.";
+            case BOARD_OWNER_PROTECTED     -> "Al propietario del tablero no se le puede retirar ni cambiar los permisos, y no puede salir del tablero.";
+            case SELF_MEMBERSHIP_CHANGE    -> "No puedes cambiar tus propios permisos, retirarte ni pasarte la propiedad a ti mismo. Para dejar el tablero, usa Salir.";
             case VALIDATION_ERROR        -> "Los datos introducidos no son validos.";
             case INTERNAL_ERROR          -> "Se ha producido un error inesperado. Intentalo de nuevo.";
         };
