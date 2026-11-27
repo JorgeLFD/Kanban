@@ -55,7 +55,7 @@ public class AppUser {
 
     @NotNull
     @Enumerated(EnumType.STRING)
-    @Column(name = "role", nullable = false, length = 20)
+    @Column(name = "role", nullable = false, length = 20, updatable = false)
     private UserRole role;
 
     @Column(name = "active", nullable = false)
@@ -135,7 +135,6 @@ public class AppUser {
     public void setDisplayName(String displayName) { this.displayName = displayName; }
 
     public UserRole getRole() { return role; }
-    public void setRole(UserRole role) { this.role = role; }
 
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }

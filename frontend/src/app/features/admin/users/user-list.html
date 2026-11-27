@@ -53,13 +53,21 @@
             <span class="field-error">Campo obligatorio.</span>
           }
         </div>
-        <div class="form-group">
-          <label for="admin-user-role">Rol</label>
-          <select id="admin-user-role" formControlName="role">
-            <option value="USER">Usuario</option>
-            <option value="ADMIN">Administrador</option>
-          </select>
-        </div>
+        @if (editingUser(); as editing) {
+          <div class="form-group role-fixed">
+            <label for="admin-user-role-fixed">Rol</label>
+            <output id="admin-user-role-fixed">{{ editing.role === 'ADMIN' ? 'Administrador' : 'Usuario' }}</output>
+            <small>El rol se elige al crear la cuenta y no se puede cambiar.</small>
+          </div>
+        } @else {
+          <div class="form-group">
+            <label for="admin-user-role">Rol</label>
+            <select id="admin-user-role" formControlName="role">
+              <option value="USER">Usuario</option>
+              <option value="ADMIN">Administrador</option>
+            </select>
+          </div>
+        }
         <div class="form-actions">
           <button type="submit" class="btn btn-primary" [disabled]="form.invalid">Guardar</button>
           <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>

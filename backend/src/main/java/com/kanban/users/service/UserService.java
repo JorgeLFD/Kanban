@@ -84,14 +84,9 @@ public class UserService {
         if (userRepository.existsByEmailAndIdNot(req.email(), id)) {
             throw new KanbanException(ErrorCode.EMAIL_ALREADY_EXISTS, HttpStatus.CONFLICT);
         }
-        if (user.getRole() == UserRole.ADMIN
-                && req.role() != UserRole.ADMIN
-                && userRepository.countActiveAdmins() <= 1) {
-            throw new KanbanException(ErrorCode.LAST_ACTIVE_ADMIN, HttpStatus.CONFLICT);
-        }
+        // El rol no se edita: se fija al crear la cuenta (ADR-004).
         user.setEmail(req.email());
         user.setDisplayName(req.displayName());
-        user.setRole(req.role());
         return UserAdminResponse.from(user);
     }
 
