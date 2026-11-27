@@ -11,12 +11,10 @@ import { BoardRealtimeService } from '../../core/services/board-realtime.service
 import {
   BoardApiService, BoardResponse, ColumnResponse, SwimlaneResponse, TaskResponse
 } from '../../core/services/board-api.service';
+import { testBoard } from './test-boards';
 
 function board(archivedAt: string | null = null): BoardResponse {
-  return {
-    id: 'b', name: 'Tablero', description: null, ownerId: 'u1', ownerDisplayName: null, createdAt: '', updatedAt: '',
-    archivedAt, version: 3, readOnly: false
-  };
+  return testBoard({ archivedAt });
 }
 
 function column(id: string, position: number): ColumnResponse {
@@ -124,7 +122,7 @@ describe('BoardPageComponent', () => {
     const fixture = await create();
     const page = fixture.componentInstance;
     const text = fixture.nativeElement.textContent as string;
-    expect(page.canEdit()).toBe(false);
+    expect(page.canEditTasks()).toBe(false);
     expect(page.canRestoreBoard()).toBe(true);
     expect(text).toContain('Archivado: solo lectura');
     expect(fixture.nativeElement.querySelector('#new-column')).toBeNull();
@@ -135,7 +133,7 @@ describe('BoardPageComponent', () => {
     page.restoreBoard();
     expect(restoreBoard).toHaveBeenCalled();
     expect(page.notice()).toBe('Tablero restaurado.');
-    expect(page.canEdit()).toBe(true);
+    expect(page.canEditTasks()).toBe(true);
   });
 
   it('cada celda admite soltar y cada tarjeta se puede arrastrar si se puede editar', async () => {

@@ -55,6 +55,27 @@ Todo lo que necesita enviar correos se hace junto, en un bloque propio:
 - **Registro libre** con correo de confirmación. El alta de usuarios por el administrador **se queda** (ADR-004, decisión del PO del 27/11/2026): como mínimo para crear administradores y otros roles de plataforma futuros, como uno de soporte. Si también sigue sirviendo para crear usuarios normales, y qué pasa con su token de invitación (`SEC-003`), se decide al especificar este bloque.
 - **Invitar a un tablero por correo** a quien no tiene cuenta: la persona recibe un enlace, se crea la cuenta y entra en el tablero con el perfil elegido. Las cuentas creadas así se activan solas, sin aprobación del administrador (D7).
 - **Recuperación de contraseña** (`ARCH-004`).
+- **Cambiar el propio correo** con confirmación en la dirección nueva (ver `ARCH-006`).
+
+### ARCH-006 — «Mi cuenta»: datos propios y opciones de la interfaz
+
+**Estado:** Decidido por el PO el 27/11/2026. Pendiente de especificación; unidad propia, después de la 2b-3. Su orden respecto a la 2b-4 lo decide el PO.
+**Decidido en:** revisión de la unidad 2b-3 (miembros en pantalla)
+
+Cada usuario con sesión tendrá un menú propio con:
+
+- **Cambiar contraseña.** El servidor ya lo permite (`POST /api/users/me/password`); falta la pantalla.
+- **Cambiar su nombre visible.** Hoy solo lo cambia el administrador.
+- **Cambiar su correo.** Lo normal es confirmarlo con un mensaje a la dirección nueva, así que va con el bloque de correo (`ARCH-005`). Hasta entonces lo sigue cambiando el administrador. Se decidirá al especificar si «Mi cuenta» lo muestra ya como dato de solo lectura.
+- **Opciones de la interfaz**, guardadas en el servidor con el usuario para que le sigan en cualquier dispositivo. La primera, de accesibilidad: **«Mostrar flechas para mover tareas»**.
+
+**Flechas de las tarjetas (decisión del PO, 27/11/2026).** Las tarjetas del tablero tienen hoy los botones ← ↑ ↓ → para mover tareas, además del arrastre. El PO decide que:
+
+1. **Por defecto no se muestran**, ni con el ratón ni con el teclado. Las tareas se mueven arrastrando (con ratón, o manteniendo pulsada la tarjeta en pantallas táctiles).
+2. Quien las necesite las activa con la opción de accesibilidad «Mostrar flechas para mover tareas», que está **desactivada por defecto**. Con ella activa, las tarjetas las muestran como hasta ahora.
+3. **Se quitan en esta unidad, junto con la opción**, no antes: hasta que exista la opción, las flechas siguen visibles para todos, de modo que nunca hay un periodo en que no se pueda mover una tarea sin arrastrar.
+4. Consecuencia aceptada por el PO: con la opción por defecto, mover tareas con el teclado o con un lector de pantalla no es posible. Cambia la accesibilidad básica de la especificación v0.4 §11 (anotado allí).
+5. Las flechas siguen sujetas al permiso «Mover tareas» (`TASK_MOVE`), como el arrastre: la opción solo decide si se ven, no quién puede usarlas.
 
 ---
 

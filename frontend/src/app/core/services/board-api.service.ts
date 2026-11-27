@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import type { AccessType, BoardPermission, MemberProfile } from '../../features/boards/board-permissions';
 
 export type WipMode = 'FLEXIBLE' | 'STRICT';
 
@@ -14,7 +15,40 @@ export interface BoardResponse {
   updatedAt: string;
   archivedAt: string | null;
   version: number;
+  /** Todos los miembros, activos o no. */
+  memberCount: number;
+  /** Tipo de acceso de quien pide (diseno 2b §6.1). */
+  accessType: AccessType;
+  /** Permisos guardados de quien pide, en el orden del catalogo; vacio para el ADMIN. */
+  permissions: BoardPermission[];
+  /** Solo para el administrador de la plataforma. */
   readOnly: boolean;
+}
+
+/** Miembro de un tablero (diseno 2b §4). Nunca lleva el correo. */
+export interface MemberResponse {
+  userId: string;
+  username: string;
+  displayName: string;
+  active: boolean;
+  owner: boolean;
+  permissions: BoardPermission[];
+  profile: MemberProfile;
+  /** Version de su fila: para cambiar sus permisos o retirarlo. */
+  version: number;
+  joinedAt: string;
+}
+
+/** Plantilla fija de permisos (diseno 2b §4.2). */
+export interface BoardProfileResponse {
+  code: 'READER' | 'BASIC' | 'COLLABORATOR';
+  permissions: BoardPermission[];
+}
+
+export interface MemberCandidateResponse {
+  userId: string;
+  username: string;
+  displayName: string;
 }
 
 export interface BoardListResponse {
@@ -120,6 +154,48 @@ export class BoardApiService {
     return this.http.post<BoardResponse>(`${this.base}/${board.id}/restore`, null,
       { params: { expectedVersion: String(board.version) } });
   }
+
+  // ------------------------------------------------------------------ miembros (diseno 2b §4)
+
+  listMembers(boardId: string): Observable<MemberResponse[]> {
+    return this.http.get<MemberResponse[]>(`${this.base}/${boardId}/members`);
+  }
+
+  listProfiles(): Observable<BoardProfileResponse[]> {
+    return this.http.get<BoardProfileResponse[]>('/api/board-profiles');
+  }
+
+  /** Usuarios activos que se pueden anadir: al menos 2 caracteres, como mucho 10 resultados. */
+  searchMemberCandidates(boardId: string, query: string): Observable<MemberCandidateResponse[]> {
+    return this.http.get<MemberCandidateResponse[]>(`${this.base}/${boardId}/member-candidates`,
+      { params: { q: query.trim() } });
+  }
+
+  addMember(boardId: string, userId: string, permissions: BoardPermission[]): Observable<MemberResponse> {
+    return this.http.post<MemberResponse>(`${this.base}/${boardId}/members`, { userId, permissions });
+  }
+
+  updateMemberPermissions(boardId: string, member: MemberResponse, permissions: BoardPermission[]): Observable<MemberResponse> {
+    return this.http.put<MemberResponse>(`${this.base}/${boardId}/members/${member.userId}/permissions`,
+      { permissions, expectedVersion: member.version });
+  }
+
+  removeMember(boardId: string, member: MemberResponse): Observable<void> {
+    return this.http.delete<void>(`${this.base}/${boardId}/members/${member.userId}`,
+      { params: { expectedVersion: String(member.version) } });
+  }
+
+  leaveBoard(boardId: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/${boardId}/leave`, null);
+  }
+
+  /** Con la version del tablero, que guarda al propietario. Devuelve el tablero visto por quien llama. */
+  transferOwnership(board: BoardResponse, newOwnerId: string): Observable<BoardResponse> {
+    return this.http.post<BoardResponse>(`${this.base}/${board.id}/transfer-ownership`,
+      { newOwnerId, expectedVersion: board.version });
+  }
+
+  // ------------------------------------------------------------------ columnas
 
   listColumns(boardId: string, archived = false): Observable<ColumnResponse[]> {
     return this.http.get<ColumnResponse[]>(`${this.base}/${boardId}/columns`,

@@ -1,8 +1,8 @@
-import { ChangeDetectorRef, Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
 import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, forkJoin, switchMap } from 'rxjs';
 import {
@@ -16,6 +16,12 @@ import {
 import { ApiErrorService } from '../../core/services/api-error.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BoardEvent, BoardRealtimeService } from '../../core/services/board-realtime.service';
+import { FlashMessageService } from '../../core/services/flash-message.service';
+import { BoardMembersComponent } from './board-members';
+import {
+  BoardPermission, PERMISSION_LOST_MESSAGE, can, canArchiveColumn, canDeleteColumn, canManageMembers, canRestoreBoard,
+  isReadOnlyFor
+} from './board-permissions';
 import {
   BoardRow, MoveDirection, applyMove, boardRows, deleteColumnQuestion, deleteSwimlaneQuestion, dropTarget, groupKey, groupTasks,
   moveTarget
@@ -33,12 +39,19 @@ type BoardElementForm = { mode: 'column'; column: ColumnResponse } | { mode: 'sw
   | { mode: 'board' };
 
 /** Codigos que indican que la vista local esta desfasada: se recarga el tablero (Rev18 §12.4). */
-const STALE_CODES = ['RESOURCE_VERSION_CONFLICT', 'TASK_NOT_FOUND', 'COLUMN_NOT_FOUND', 'SWIMLANE_NOT_FOUND', 'COLUMN_ARCHIVED'];
+const STALE_CODES = ['RESOURCE_VERSION_CONFLICT', 'TASK_NOT_FOUND', 'COLUMN_NOT_FOUND', 'SWIMLANE_NOT_FOUND', 'COLUMN_ARCHIVED',
+  'BOARD_ARCHIVED'];
+
+/** Avisos de miembros (diseno 2b §5.1): ademas del tablero, se relee la lista de miembros si esta abierta. */
+const MEMBER_EVENTS = ['MEMBER_ADDED', 'MEMBER_PERMISSIONS_CHANGED', 'MEMBER_REMOVED', 'MEMBER_LEFT', 'OWNERSHIP_TRANSFERRED'];
+
+/** Se muestra en la lista de tableros al volver porque quien miraba dejo de ser miembro (especificacion 2b §6). */
+export const NO_LONGER_MEMBER_MESSAGE = 'Ya no eres miembro de este tablero.';
 
 @Component({
   selector: 'app-board-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, CdkDropListGroup, CdkDropList, CdkDrag, CdkScrollable],
+  imports: [ReactiveFormsModule, RouterLink, CdkDropListGroup, CdkDropList, CdkDrag, CdkScrollable, BoardMembersComponent],
   templateUrl: './board-page.html',
   styleUrl: './board-page.scss',
   providers: [BoardRealtimeService]
@@ -49,6 +62,8 @@ export class BoardPageComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
   private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly router = inject(Router);
+  private readonly flash = inject(FlashMessageService);
   readonly realtime = inject(BoardRealtimeService);
 
   /** Parametro de ruta /boards/:boardId. */
@@ -70,19 +85,35 @@ export class BoardPageComponent implements OnInit {
   readonly dragging = signal(false);
   /** Llego un aviso de cambio durante el arrastre. */
   private reloadAfterDrag = false;
+  /** Dialogo de miembros abierto. */
+  readonly membersOpen = signal(false);
+  private readonly membersDialog = viewChild(BoardMembersComponent);
+  /** Ya se salio de la pantalla (retirado o salio): no se hace nada mas con lo que llegue. */
+  private gone = false;
+  /** Se esta saliendo del tablero por voluntad propia. */
+  private leaving = false;
 
   readonly groups = computed(() => groupTasks(this.tasks()));
   readonly rows = computed<BoardRow[]>(() => boardRows(this.swimlanes(), this.tasks(), this.dragging()));
   readonly sortedColumns = computed(() => [...this.columns()].sort((a, b) => a.position - b.position));
-  readonly canEdit = computed(() => {
-    const board = this.board();
-    return !!board && !board.readOnly && !board.archivedAt && board.ownerId === this.auth.user()?.id;
-  });
-  /** Especificacion §5: un tablero archivado es de solo lectura; solo su propietario puede restaurarlo. */
-  readonly canRestoreBoard = computed(() => {
-    const board = this.board();
-    return !!board && !board.readOnly && !!board.archivedAt && board.ownerId === this.auth.user()?.id;
-  });
+  /** Diseno 2b §6.2: cada boton con su permiso; el servidor lo vuelve a comprobar siempre. */
+  readonly canEditTasks = computed(() => can(this.board(), 'TASK_EDIT'));
+  readonly canMoveTasks = computed(() => can(this.board(), 'TASK_MOVE'));
+  readonly canArchiveTasks = computed(() => can(this.board(), 'TASK_ARCHIVE'));
+  readonly canManageColumns = computed(() => can(this.board(), 'COLUMN_MANAGE'));
+  readonly canArchiveColumns = computed(() => canArchiveColumn(this.board()));
+  readonly canDeleteColumns = computed(() => can(this.board(), 'COLUMN_DELETE'));
+  readonly canManageSwimlanes = computed(() => can(this.board(), 'SWIMLANE_MANAGE'));
+  readonly canDeleteSwimlanes = computed(() => can(this.board(), 'SWIMLANE_DELETE'));
+  readonly canEditBoard = computed(() => can(this.board(), 'BOARD_EDIT'));
+  readonly canArchiveBoard = computed(() => can(this.board(), 'BOARD_ARCHIVE'));
+  readonly canOpenBoardSettings = computed(() => this.canEditBoard() || this.canArchiveBoard());
+  readonly canRestoreBoard = computed(() => canRestoreBoard(this.board()));
+  readonly canManageMembers = computed(() => canManageMembers(this.board()));
+  /** Tiene algun boton en la tarjeta: flechas o Archivar. */
+  readonly hasTaskActions = computed(() => this.canMoveTasks() || this.canArchiveTasks());
+  /** Sin ningun permiso de escritura en este tablero (Lector, archivado o ADMIN). */
+  readonly readOnlyView = computed(() => isReadOnlyFor(this.board()));
   readonly sortedSwimlanes = computed(() => [...this.swimlanes()].sort((a, b) => a.position - b.position));
 
   readonly form = this.fb.nonNullable.group({
@@ -106,20 +137,36 @@ export class BoardPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.reload();
-    this.realtime.connect(this.boardId(), event => this.onBoardEvent(event), () => this.reload());
+    this.connectRealtime();
+  }
+
+  private connectRealtime(): void {
+    this.realtime.connect(this.boardId(), event => this.onBoardEvent(event), () => this.reload(), () => this.onAccessRevoked());
+  }
+
+  /** La pantalla del tablero puede pedir este permiso. */
+  can(permission: BoardPermission): boolean {
+    return can(this.board(), permission);
+  }
+
+  /** Eliminar columna: con tareas exige tambien eliminar tareas. */
+  canDeleteColumn(column: ColumnResponse): boolean {
+    return canDeleteColumn(this.board(), column);
   }
 
   /**
    * Alguien cambió el tablero: se relee entero por REST (Rev18 §12.2).
    *
-   * No se filtran los avisos propios: en el Hito 2a solo el propietario escribe, así que el mismo usuario puede
-   * estar cambiando el tablero desde otra pestaña u otro dispositivo, y esos cambios también hay que verlos. El
-   * coste es una lectura de más tras cada cambio hecho en esta pantalla.
+   * No se filtran los avisos propios: el mismo usuario puede estar cambiando el tablero desde otra pestaña u otro
+   * dispositivo, y esos cambios también hay que verlos. El coste es una lectura de más tras cada cambio hecho aquí.
    *
    * Un formulario abierto se conserva: si su dato quedó desfasado, al guardar el servidor responde con conflicto y la
    * pantalla avisa.
    */
-  private onBoardEvent(_event: BoardEvent): void {
+  private onBoardEvent(event: BoardEvent): void {
+    // Diseno 2b §5.1: los avisos de miembros cambian la lista y, si tocan a quien mira, sus permisos (que llegan con
+    // el tablero). La lista se relee aunque haya una tarjeta en el aire: no esta debajo.
+    if (MEMBER_EVENTS.includes(event.type)) this.membersDialog()?.reload();
     // Con una tarjeta en el aire no se repinta el tablero debajo: se relee al soltarla.
     if (this.dragging()) {
       this.reloadAfterDrag = true;
@@ -128,7 +175,50 @@ export class BoardPageComponent implements OnInit {
     this.reload();
   }
 
+  /**
+   * El servidor cerro la conexion con 4403: quien mira ya no es miembro (diseno 2b §5.2). No se reintenta; se relee el
+   * tablero. 404: se avisa y se vuelve a la lista. 200 (le han vuelto a anadir entretanto): se vuelve a conectar.
+   */
+  private onAccessRevoked(): void {
+    // Al salir uno mismo, el servidor tambien cierra esta conexion: lo resuelve leaveBoard().
+    if (this.gone || this.leaving) return;
+    this.api.getBoard(this.boardId()).subscribe({
+      next: () => {
+        this.reload();
+        this.connectRealtime();
+      },
+      error: (err: HttpErrorResponse) => this.handleReadError(err)
+    });
+  }
+
+  /** Vuelve a la lista de tableros dejando un aviso. */
+  private leaveScreen(message: string): void {
+    if (this.gone) return;
+    this.gone = true;
+    this.realtime.disconnect();
+    this.membersOpen.set(false);
+    this.flash.set(message);
+    void this.router.navigate(['/']);
+  }
+
+  /** Error al leer el tablero: sin sesion, al acceso; 404 con el tablero ya abierto (le han retirado), a la lista. */
+  private handleReadError(err: HttpErrorResponse): void {
+    // Sin sesión (p. ej. al resincronizar tras un reinicio del servidor): de vuelta al acceso.
+    if (err.status === 401) {
+      this.realtime.disconnect();
+      this.auth.sessionExpired();
+      return;
+    }
+    if (err.status === 404 && err.error?.code === 'BOARD_NOT_FOUND' && this.board()) {
+      this.leaveScreen(NO_LONGER_MEMBER_MESSAGE);
+      return;
+    }
+    this.error.set(this.apiError.getMessage(err));
+    this.loading.set(false);
+  }
+
   reload(): void {
+    if (this.gone) return;
     const id = this.boardId();
     forkJoin({
       board: this.api.getBoard(id),
@@ -144,15 +234,37 @@ export class BoardPageComponent implements OnInit {
         this.loading.set(false);
         if (this.searchResults() !== null) this.search();
       },
+      error: (err: HttpErrorResponse) => this.handleReadError(err)
+    });
+  }
+
+  // ------------------------------------------------------------------ miembros (especificacion 2b §6 y §7)
+
+  openMembers(): void {
+    this.clearMessages();
+    this.membersOpen.set(true);
+  }
+
+  closeMembers(): void {
+    this.membersOpen.set(false);
+  }
+
+  /** Salir del tablero (diseno 2b §4.7). El servidor cierra tambien las otras pestanas de quien sale. */
+  leaveBoard(): void {
+    const name = this.board()?.name ?? '';
+    this.leaving = true;
+    this.busy.set(true);
+    this.api.leaveBoard(this.boardId()).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.leaveScreen(`Has salido del tablero «${name}».`);
+      },
       error: (err: HttpErrorResponse) => {
-        // Sin sesión (p. ej. al resincronizar tras un reinicio del servidor): de vuelta al acceso.
-        if (err.status === 401) {
-          this.realtime.disconnect();
-          this.auth.sessionExpired();
-          return;
-        }
+        this.leaving = false;
+        this.busy.set(false);
+        this.closeMembers();
         this.error.set(this.apiError.getMessage(err));
-        this.loading.set(false);
+        this.reload();
       }
     });
   }
@@ -427,7 +539,7 @@ export class BoardPageComponent implements OnInit {
     const task = event.item.data;
     const { columnId, swimlaneId } = event.container.data;
     const target = dropTarget(task, columnId, swimlaneId, event.currentIndex, this.groups());
-    if (!target || !this.canEdit() || this.busy()) return;
+    if (!target || !this.canMoveTasks() || this.busy()) return;
     const before = this.tasks();
     this.tasks.set(applyMove(before, task.id, target));
     this.clearMessages();
@@ -473,9 +585,18 @@ export class BoardPageComponent implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.busy.set(false);
-        this.error.set(this.apiError.getMessage(err));
+        // 403: le han quitado el permiso con la pantalla abierta (diseno 2b §6.2). Mensaje claro, sin reintento, y se
+        // relee el tablero, que trae los permisos vigentes y oculta lo que ya no puede hacer.
+        const forbidden = err.status === 403;
+        this.error.set(forbidden ? PERMISSION_LOST_MESSAGE : this.apiError.getMessage(err));
         onError?.();
-        if (onError || STALE_CODES.includes(err.error?.code)) this.reload();
+        if (forbidden) {
+          this.closeForm();
+          this.closeBoardElementForm();
+        }
+        // 404 del tablero: le han retirado; la relectura lo confirma y vuelve a la lista.
+        const removed = err.status === 404 && err.error?.code === 'BOARD_NOT_FOUND';
+        if (forbidden || removed || onError || STALE_CODES.includes(err.error?.code)) this.reload();
       }
     });
   }

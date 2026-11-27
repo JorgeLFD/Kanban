@@ -11,9 +11,8 @@ import {
   TaskResponse
 } from '../../core/services/board-api.service';
 import { ApiErrorService } from '../../core/services/api-error.service';
-import { AuthService } from '../../core/services/auth.service';
-
 import { deleteColumnQuestion } from './board-layout';
+import { PERMISSION_LOST_MESSAGE, can, canArchiveColumn, canDeleteColumn } from './board-permissions';
 
 /** Codigos que indican que la lista local esta desfasada: se recarga (Rev18 §12.4). */
 const STALE_CODES = ['RESOURCE_VERSION_CONFLICT', 'TASK_NOT_FOUND', 'COLUMN_NOT_FOUND', 'COLUMN_ALREADY_ACTIVE'];
@@ -32,7 +31,6 @@ const STALE_CODES = ['RESOURCE_VERSION_CONFLICT', 'TASK_NOT_FOUND', 'COLUMN_NOT_
 export class TaskArchiveComponent implements OnInit {
   private readonly api = inject(BoardApiService);
   private readonly apiError = inject(ApiErrorService);
-  private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
 
   /** Parametro de ruta /boards/:boardId/archive. */
@@ -51,10 +49,15 @@ export class TaskArchiveComponent implements OnInit {
     this.columns().filter(c => c.archivedAt).sort((a, b) => a.name.localeCompare(b.name)));
 
   readonly searchForm = this.fb.nonNullable.group({ q: [''] });
-  readonly canEdit = computed(() => {
-    const board = this.board();
-    return !!board && !board.readOnly && !board.archivedAt && board.ownerId === this.auth.user()?.id;
-  });
+  /** Diseno 2b §6.2: restaurar tareas con TASK_ARCHIVE, eliminarlas con TASK_DELETE. */
+  readonly canRestoreTasks = computed(() => can(this.board(), 'TASK_ARCHIVE'));
+  readonly canDeleteTasks = computed(() => can(this.board(), 'TASK_DELETE'));
+  /** Restaurar una columna exige gestionar columnas y archivar tareas. */
+  readonly canRestoreColumns = computed(() => canArchiveColumn(this.board()));
+
+  canDeleteColumn(column: ColumnResponse): boolean {
+    return canDeleteColumn(this.board(), column);
+  }
 
   ngOnInit(): void {
     this.reload();
@@ -176,6 +179,12 @@ export class TaskArchiveComponent implements OnInit {
   private fail(err: HttpErrorResponse): void {
     this.busy.set(false);
     this.loading.set(false);
+    // 403: le han quitado el permiso con la pantalla abierta. Se explica y se relee el tablero con sus permisos.
+    if (err.status === 403) {
+      this.error.set(PERMISSION_LOST_MESSAGE);
+      this.reload();
+      return;
+    }
     this.error.set(this.apiError.getMessage(err));
     if (STALE_CODES.includes(err.error?.code)) this.search();
   }

@@ -13,8 +13,14 @@ export interface BoardEvent {
   payload: Record<string, unknown>;
 }
 
-/** connecting: aún no hay conexión; live: recibiendo avisos; lost: se perdió y se está reintentando. */
-export type RealtimeStatus = 'connecting' | 'live' | 'lost';
+/**
+ * connecting: aún no hay conexión; live: recibiendo avisos; lost: se perdió y se está reintentando;
+ * revoked: el servidor cerró la conexión porque quien mira dejó de ser miembro (4403), y no se reintenta.
+ */
+export type RealtimeStatus = 'connecting' | 'live' | 'lost' | 'revoked';
+
+/** Código de cierre del servidor al retirar a alguien del tablero o al salir él (diseño 2b §5.2). */
+export const ACCESS_REVOKED_CLOSE_CODE = 4403;
 
 /**
  * Conexión STOMP con el tablero abierto (Rev18 §11 y §12.4).
@@ -41,8 +47,10 @@ export class BoardRealtimeService {
    * @param onSync  se llama al reconectar y en cada reintento fallido: el estado local puede estar desfasado y hay que
    *                releer el tablero. Si la sesión del servidor ya no existe, esa lectura responde 401 y la pantalla
    *                vuelve al acceso; sin esto, la pantalla seguiría reintentando el WebSocket para siempre.
+   * @param onRevoked se llama cuando el servidor cierra con 4403: quien mira dejó de ser miembro. No se reintenta; la
+   *                pantalla relee el tablero y decide (404: ya no es miembro; 200: le han vuelto a añadir y reconecta).
    */
-  connect(boardId: string, onEvent: (event: BoardEvent) => void, onSync: () => void): void {
+  connect(boardId: string, onEvent: (event: BoardEvent) => void, onSync: () => void, onRevoked: () => void = () => undefined): void {
     this.disconnect();
     let connectedBefore = false;
     const client = new Client({
@@ -59,8 +67,15 @@ export class BoardRealtimeService {
         if (connectedBefore) onSync();
         connectedBefore = true;
       },
-      onWebSocketClose: () => {
+      onWebSocketClose: (event?: CloseEvent) => {
         this.subscription = null;
+        if (event?.code === ACCESS_REVOKED_CLOSE_CODE) {
+          // El cliente se desactiva aquí mismo, antes de que programe el reintento.
+          if (this.client === client) this.disconnect();
+          this._status.set('revoked');
+          onRevoked();
+          return;
+        }
         if (!connectedBefore) return;
         // Cada cierre tras haber estado conectado (la caída y los reintentos fallidos) comprueba la sesión por REST.
         if (this._status() === 'lost') onSync();
