@@ -7,19 +7,30 @@
 - **Proyecto:** Kanban, aplicación web de gestión de tableros para equipos de 5–15 usuarios.
 - **Objetivo actual:** completar el Hito 2a, Incremento 4: ciclo de vida de tareas, WIP, archivado/restauración, concurrencia y sincronización en tiempo real.
 - **Hito e incremento:** Hito 2a — Incremento 4, diseño técnico Rev18.
-- **Estado general:** **EN DESARROLLO — CIERRE DEL INCREMENTO 4 PUBLICADO EN `master` CON LA CI EN VERDE; ARRASTRE DE TARJETAS PUBLICADO EN LA RAMA `feat/arrastre-tarjetas` CON PR, PENDIENTE DE CI Y FUSIÓN** (162/162 backend, 56/56 frontend). Informe: [`INFORME-CIERRE-INCREMENTO-4.md`](INFORME-CIERRE-INCREMENTO-4.md), aprobado por el PO el 26/11/2026.
-- **Último commit publicado:** `9e87e30` en `master` (fusión del PR #9, arreglo de la CI). CI en verde sobre ese commit.
-- **Última actualización del registro:** 26/11/2026.
+- **Estado general:** **EN DESARROLLO — INCREMENTO 4 Y ARRASTRE DE TARJETAS PUBLICADOS EN `master` CON LA CI EN VERDE; LA PANTALLA TIENE TODO LO QUE PIDE EL HITO 2a** (162/162 backend, 56/56 frontend). Informe: [`INFORME-CIERRE-INCREMENTO-4.md`](INFORME-CIERRE-INCREMENTO-4.md), aprobado por el PO el 26/11/2026.
+- **Último commit publicado:** `530bce2` en `master` (fusión del PR #10, arrastre de tarjetas). CI en verde sobre ese commit.
+- **Última actualización del registro:** 27/11/2026.
 - **Modelo de trabajo:** [`ADR-002`](ADR-002-modelo-de-trabajo.md), vigente desde el 25/11/2026. Claude implementa el núcleo y sus pruebas, Cline hace las tareas mecánicas con prompts cortos, y se trabaja una unidad por sesión.
 
 ## Siguiente sesión — empezar aquí
 
-**Estado:** cierre del incremento 4 (PR #8) y arreglo de la CI (PR #9) fusionados en `master` el 26/11/2026, con la CI en verde sobre `9e87e30`. El arrastre de tarjetas está terminado, probado y publicado en la rama `feat/arrastre-tarjetas` con su PR.
+**Estado:** cierre del incremento 4 (PR #8), arreglo de la CI (PR #9) y arrastre de tarjetas (PR #10) fusionados en `master` el 26/11/2026, con la CI en verde sobre `530bce2`. Unidad 2b-0 aprobada y corrección del cambio de rol hecha, en la rama `docs/hito-2b-diseno-tecnico`, sin commit: el diseño técnico, la corrección del rol, la especificación aprobada del Hito 2b, `ADR-004`, `ARCH-005` en el backlog, el índice de `docs/` y la puesta al día de este archivo.
 
-1. Pendiente del PO: fusionar el PR de `feat/arrastre-tarjetas` cuando la CI salga en verde (ya lo probó en Chrome, en escritorio y emulando un móvil).
-2. Pasos manuales pendientes del informe (§12): tableta y móvil real, y persistencia tras reinicio con la base de desarrollo.
+1. **Hito 2b (colaboración y permisos por tablero).** Especificación [`hito-2b-especificacion-funcional-v1.0.md`](hito-2b-especificacion-funcional-v1.0.md), **aprobada por el PO el 27/11/2026**. Cinco unidades (§11). Si en el desarrollo o las pruebas sale algo mejorable, se estudia con el PO y se cambia la especificación.
+   - **2b-0, diseño técnico: APROBADO por el PO el 27/11/2026.** [`hito-2b-diseno-tecnico.md`](hito-2b-diseno-tecnico.md) (27/11/2026). Resumen: 12 columnas booleanas y `version` en `board_member` (V10); los propietarios actuales reciben los 12 y el trigger del propietario exige que los tenga todos; una sola puerta `lockForWrite(boardId, principal, permisos…)` para las 20 escrituras de un tablero (tabla de §3.2); siete endpoints de miembros con cinco códigos de error nuevos; cinco avisos nuevos y cierre del WebSocket (código 4403) al retirar a alguien; `BoardResponse` con `accessType` real y `permissions`; plan de pruebas por criterio. Decisiones PO-1 a PO-9 en §10 del diseño; PO-7 a PO-9 son las de roles de plataforma ([`ADR-004`](ADR-004-roles-de-plataforma.md)).
+   - **Roles de plataforma ([`ADR-004`](ADR-004-roles-de-plataforma.md), aprobada el 27/11/2026):** el administrador de la plataforma lo ve todo pero solo lee; el propietario de un tablero es siempre un usuario normal; el rol de una cuenta se elige al crearla y **no cambia nunca**; el alta de usuarios por el administrador se queda.
+   - **Corrección del cambio de rol (PO-8, 27/11/2026, Claude): implementada y probada, sin commit,** en la misma rama `docs/hito-2b-diseno-tecnico` (el PO pidió hacerla en esta sesión).
+     - **Servidor:** `UpdateUserRequest` ya no tiene `role`; `UserService.updateUser` no lo toca y deja de comprobar el «último administrador» (sigue al desactivar). `AppUser.role` pasa a `updatable = false` y pierde `setRole`, así que ningún código puede cambiarlo. Un cliente que siga mandando `role` recibe 200 y el rol no cambia (Jackson ignora el campo).
+     - **Pantalla:** al editar, el rol se muestra como texto con la explicación «El rol se elige al crear la cuenta y no se puede cambiar»; al crear, el selector sigue igual.
+     - **Pruebas:** `UserRoleImmutableHttpIntegrationTest` (3 casos HTTP sin `@Transactional`, rol leído de la base: USER no pasa a ADMIN, ADMIN no pasa a USER, editar sin `role` funciona); con el código anterior fallan las 3. `UserServiceTest`: el caso del último administrador al editar se sustituye por uno que comprueba que el rol no cambia. `user-list.spec.ts`, nuevo, 3 casos. Backend **165/165**, frontend **59/59**, `ng build` sin avisos.
+     - **Prueba manual** en la app real contra un PostgreSQL desechable propio (`kanban-rol-pg`, puertos 8094/4302): editar sin selector de rol; guardar cambia solo el nombre; peticiones a mano con `role` en los dos sentidos, sin cambio en la base; crear un segundo administrador desde la pantalla. Contenedor y servidores eliminados; `kanban-postgres` y `kanban-sonarqube` intactos.
+     - **No cambia:** las cuentas ya existentes; `POST /api/users` sigue aceptando cualquier rol, solo para el administrador.
+   - **Después:** 2b-1, permisos en el servidor.
+   - **Cambio respecto a v0.4 §9 (PO, D3):** quien tiene el permiso de cambiar permisos puede dar cualquiera, aunque no lo tenga él; solo se mantiene que nadie se cambia los suyos ni toca al propietario.
+   - **Correo electrónico (decisión del PO, 27/11/2026):** todo lo que lo necesita va en un bloque propio después del 2b: invitar al tablero por correo, registro libre con confirmación, y recuperación de contraseña. El alta de usuarios por el administrador se queda ([`ADR-004`](ADR-004-roles-de-plataforma.md)). Ver `ARCH-005` en el backlog. No implementar nada hasta que se apruebe.
+2. Pasos manuales del informe (§12), **aplazados por el PO el 27/11/2026, sin prioridad:** tableta y móvil reales (exigen montar una infraestructura de prueba que no compensa hoy) y persistencia tras reinicio con la base de desarrollo (la hará el PO cuando le venga bien).
 3. **Rediseño visual (cuando el PO lo pida):** se hace cambiando valores en `frontend/src/styles/_tokens.scss` y, si cambia la forma de botones, avisos o formularios, en `_components.scss`. La distribución de cada pantalla está en su propio `.scss`.
-4. Leer este archivo, `ADR-001`, `ADR-002` y `ADR-003`. No hace falta releer la auditoría ni los prompts de `docs/cline/`.
+4. Leer este archivo, `ADR-001`, `ADR-002`, `ADR-003` y `ADR-004`. No hace falta releer la auditoría ni los prompts de `docs/cline/`.
 
 ## B. Situación actual
 
@@ -155,7 +166,7 @@
   - **Causa:** el ejecutor de pruebas de Angular comparte un mismo entorno entre archivos de prueba si no se pide aislamiento (`isolate` es `false` por defecto). Esa prueba sustituye la librería STOMP por una falsa con `vi.mock`, y la sustitución solo funciona si la librería no estaba ya cargada. El nuevo `board-page.spec.ts` carga la pantalla del tablero, que carga la librería real. En GitHub, con menos procesadores, los dos archivos caen en el mismo hilo y la prueba de tiempo real acaba usando la librería real. En esta máquina, con 8 hilos, caían separados. Reproducido en local forzando un solo hilo: 2 fallos idénticos.
   - **Arreglo:** `"isolate": true` en las opciones de `test` de `frontend/angular.json`: cada archivo de prueba arranca en limpio. Resultado: 45/45 en modo normal y 45/45 con un solo hilo. Coste: la batería pasa de unos 13 s a unos 30 s en un solo hilo.
 
-- **Arrastre de tarjetas (26/11/2026, Claude):** rama `feat/arrastre-tarjetas`, publicada con PR. Especificación §11. Sin cambios en el servidor.
+- **Arrastre de tarjetas (26/11/2026, Claude):** rama `feat/arrastre-tarjetas`, publicada en `master` (PR #10). Especificación §11. Sin cambios en el servidor.
   - **Librería:** `@angular/cdk` 22.2.7 (`@angular/cdk/drag-drop`), licencia MIT, del equipo de Angular; admite Angular 22 y 23.
   - **Cómo funciona:** cada celda (columna × swimlane, «Sin asignar» incluido) admite soltar, y todas están conectadas. Con ratón, la tarjeta se arrastra en cuanto se mueve; un clic sin mover sigue abriendo la edición. En pantallas táctiles hay que **mantener pulsada la tarjeta unos 0,3 s** antes de moverla: un deslizamiento normal sigue desplazando el tablero. Al acercar la tarjeta al borde, el tablero se desplaza solo hacia la columna siguiente. Mientras se arrastra aparece «Sin asignar» aunque esté vacío, para poder soltar allí.
   - **Lógica:** `dropTarget` en `board-layout.ts` (función pura) calcula `{ expectedVersion, columnId, swimlaneId, position }` con el índice en el destino sin la propia tarea, limitado al tamaño del grupo; devuelve `null` si la tarjeta vuelve a su sitio. `applyMove` coloca la tarjeta en local mientras llega la respuesta.
@@ -232,7 +243,8 @@ Para deuda técnica que no sea necesaria para cerrar este incremento, consultar 
 
 ### Última ejecución registrada
 
-- **Arrastre de tarjetas (26/11/2026), local, rama `feat/arrastre-tarjetas`:** frontend 56/56, `ng build` sin avisos, prueba manual en la app real (escritorio y móvil emulado). El backend no cambia. CI: todavía no se ha ejecutado sobre esta rama.
+- **Corrección del cambio de rol (27/11/2026), en local, sin commit:** backend 165/165 (Testcontainers), frontend 59/59, `ng build` sin avisos, prueba manual en la app real. CI pendiente hasta que haya PR.
+- **Arrastre de tarjetas (26/11/2026), CI de GitHub Actions:** verde sobre `1a0d7d6` (PR #10) y sobre `530bce2` (`master`). En local: frontend 56/56, `ng build` sin avisos, prueba manual en la app real (escritorio y móvil emulado). El backend no cambia.
 - **Arreglo de la CI (26/11/2026), CI de GitHub Actions:** verde sobre `300e3e2` (PR #9) y sobre `9e87e30` (`master`). En local: frontend 45/45 en modo normal y 45/45 forzando un solo hilo.
 - **Cierre del incremento 4 (26/11/2026), CI de GitHub Actions:** en rojo sobre `59f6742` (PR #8) y sobre `2401128` (`master`): el backend pasa (162/162) y fallan las 2 pruebas de `board-realtime.service.spec.ts`. En local: backend 162/162, frontend 45/45, `ng build` sin avisos, prueba manual en la app real.
 - **Tiempo real (26/11/2026), CI de GitHub Actions:** verde sobre `b3c600c` (PR #7) y sobre `00a09d1` (`master`). En local: backend 161/161, frontend 36/36 en 8 suites, y prueba manual con dos sesiones.
@@ -265,9 +277,9 @@ No se debe marcar una capacidad como validada solo porque exista código o una p
 
 ## G. Estado Git
 
-- **Rama actual:** `feat/arrastre-tarjetas`, creada desde `9e87e30` (`master`) y publicada en GitHub con PR, pendiente de CI y fusión. Lleva el arrastre de tarjetas y la puesta al día de este archivo y del informe de cierre tras la CI en verde.
-- **Último commit publicado en `origin/master`:** `9e87e30` — `Merge pull request #9 from JorgeLFD/fix/ci-aislamiento-pruebas-frontend`. Fusionado por el PO el 26/11/2026.
-- **Ramas fusionadas** (`fix/uc-01-coordinacion-tablero`, `feat/uc-02-testcontainers-ci`, `feat/corte-vertical-tareas`, `feat/ajustes-columnas`, `feat/restaurar-eliminar-tareas`, `feat/base-estilos`, `feat/tiempo-real`, `feat/cierre-incremento-4`, `fix/ci-aislamiento-pruebas-frontend`): borradas en local. En GitHub se conservan a propósito, como registro de trazabilidad (decisión del PO, 26/11/2026).
+- **Rama actual:** `docs/hito-2b-diseno-tecnico`, creada desde `master` en `530bce2`; sin commit: el diseño técnico 2b-0, la especificación del Hito 2b, `ADR-004` y la corrección del cambio de rol (código y pruebas), `ARCH-005`, el índice de `docs/` y la puesta al día de este archivo y de `INFORME-CIERRE-INCREMENTO-4.md`. Commit y PR, cuando el PO lo autorice.
+- **Último commit publicado en `origin/master`:** `530bce2` — `Merge pull request #10 from JorgeLFD/feat/arrastre-tarjetas`. Fusionado por el PO el 26/11/2026.
+- **Ramas fusionadas** (`fix/uc-01-coordinacion-tablero`, `feat/uc-02-testcontainers-ci`, `feat/corte-vertical-tareas`, `feat/ajustes-columnas`, `feat/restaurar-eliminar-tareas`, `feat/base-estilos`, `feat/tiempo-real`, `feat/cierre-incremento-4`, `fix/ci-aislamiento-pruebas-frontend`, `feat/arrastre-tarjetas`): borradas en local. En GitHub se conservan a propósito, como registro de trazabilidad (decisión del PO, 26/11/2026).
 - **Cambios locales sin versionar:** `.clinerules/`, que se ha dejado fuera de los commits a propósito.
 - **Autoría:** los commits y PR no llevan atribución a herramientas de IA.
 - No se incluyen secretos ni credenciales.
