@@ -47,7 +47,7 @@ class BoardDeletionIntegrationTest {
                     "delete-owner-" + suffix + "@test.local"));
             Board board = boards.saveAndFlush(new Board(owner.getId(), "Delete board", null));
             coordination.saveAndFlush(new BoardCoordination(board));
-            members.saveAndFlush(new BoardMember(board, owner));
+            members.saveAndFlush(BoardMember.owner(board, owner));
             BoardColumn column = columns.saveAndFlush(new BoardColumn(board.getId(), "Todo", 0));
             Swimlane lane = swimlanes.saveAndFlush(new Swimlane(board.getId(), "Backend", 0));
             Task u0 = tasks.saveAndFlush(new Task(board.getId(), column.getId(), null, "U0", "Unassigned 0", 0));

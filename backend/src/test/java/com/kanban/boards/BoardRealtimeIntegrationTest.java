@@ -72,7 +72,7 @@ class BoardRealtimeIntegrationTest {
             users.saveAndFlush(new AppUser(outsider, hash, outsider, UserRole.USER, outsider + "@test.local"));
             Board b = boards.saveAndFlush(new Board(o.getId(), "Tiempo real", null));
             coordination.saveAndFlush(new BoardCoordination(b));
-            members.saveAndFlush(new BoardMember(b, o));
+            members.saveAndFlush(BoardMember.owner(b, o));
             boardId = b.getId();
             columnId = columns.saveAndFlush(new BoardColumn(boardId, "Todo", 0)).getId();
         });

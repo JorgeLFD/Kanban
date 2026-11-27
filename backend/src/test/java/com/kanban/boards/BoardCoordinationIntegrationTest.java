@@ -56,7 +56,7 @@ class BoardCoordinationIntegrationTest {
             AppUser owner = users.saveAndFlush(new AppUser(username, "hash", "Coord", UserRole.USER, username + "@test.local"));
             Board board = boards.saveAndFlush(new Board(owner.getId(), "Coordination", null));
             coordination.saveAndFlush(new BoardCoordination(board));
-            members.saveAndFlush(new BoardMember(board, owner));
+            members.saveAndFlush(BoardMember.owner(board, owner));
             boardId = board.getId();
             columnId = columns.saveAndFlush(new BoardColumn(boardId, "Todo", 0)).getId();
         });

@@ -51,7 +51,7 @@ public class ColumnService {
 
     @Transactional
     public ColumnResponse create(UUID boardId, CreateColumnRequest request, UserDetails principal) {
-        Board board = access.lockForWrite(boardId, principal);
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.COLUMN_MANAGE);
         String name = name(request.name());
         List<BoardColumn> locked = columnRepository.findByBoardIdAndArchivedAtIsNullOrderByPositionAscIdAsc(boardId);
         BoardColumn column = columnRepository.save(new BoardColumn(boardId, name,
@@ -62,7 +62,7 @@ public class ColumnService {
 
     @Transactional
     public ColumnResponse rename(UUID boardId, UUID columnId, UpdateColumnRequest request, UserDetails principal) {
-        Board board = access.lockForWrite(boardId, principal);
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.COLUMN_MANAGE);
         BoardColumn column = columnRepository.findByIdAndBoardId(columnId, boardId).orElseThrow(this::columnNotFound);
         checkVersion(column.getVersion(), request.expectedVersion());
         if (column.getArchivedAt() != null) throw KanbanException.conflict(ErrorCode.COLUMN_ARCHIVED);
@@ -73,7 +73,7 @@ public class ColumnService {
 
     @Transactional
     public ColumnResponse reorder(UUID boardId, UUID columnId, ColumnPositionRequest request, UserDetails principal) {
-        Board board = access.lockForWrite(boardId, principal);
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.COLUMN_MANAGE);
         List<BoardColumn> columns = columnRepository.findByBoardIdAndArchivedAtIsNullOrderByPositionAscIdAsc(boardId);
         BoardColumn target = columns.stream().filter(c -> c.getId().equals(columnId)).findFirst().orElseThrow(this::columnNotFound);
         checkVersion(target.getVersion(), request.expectedVersion());
@@ -88,7 +88,7 @@ public class ColumnService {
 
     @Transactional
     public ColumnResponse configureWip(UUID boardId, UUID columnId, ColumnWipRequest request, UserDetails principal) {
-        Board board = access.lockForWrite(boardId, principal);
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.COLUMN_MANAGE);
         BoardColumn column = columnRepository.findByIdAndBoardId(columnId, boardId).orElseThrow(this::columnNotFound);
         checkVersion(column.getVersion(), request.expectedVersion());
         if (column.getArchivedAt() != null) throw KanbanException.conflict(ErrorCode.COLUMN_ARCHIVED);
@@ -103,7 +103,7 @@ public class ColumnService {
 
     @Transactional
     public ColumnResponse archive(UUID boardId, UUID columnId, long expectedVersion, UserDetails principal) {
-        Board board = access.lockForWrite(boardId, principal);
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.COLUMN_MANAGE, BoardPermission.TASK_ARCHIVE);
         BoardColumn column = columnRepository.findByIdAndBoardId(columnId, boardId).orElseThrow(this::columnNotFound);
         checkVersion(column.getVersion(), expectedVersion);
         if (column.getArchivedAt() != null) throw KanbanException.conflict(ErrorCode.COLUMN_ALREADY_ARCHIVED);
@@ -125,7 +125,7 @@ public class ColumnService {
 
     @Transactional
     public ColumnResponse restore(UUID boardId, UUID columnId, long expectedVersion, UserDetails principal) {
-        Board board = access.lockForWrite(boardId, principal);
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.COLUMN_MANAGE, BoardPermission.TASK_ARCHIVE);
         BoardColumn column = columnRepository.findByIdAndBoardId(columnId, boardId).orElseThrow(this::columnNotFound);
         checkVersion(column.getVersion(), expectedVersion);
         if (column.getArchivedAt() == null) throw KanbanException.conflict(ErrorCode.COLUMN_ALREADY_ACTIVE);
@@ -168,7 +168,9 @@ public class ColumnService {
     @Transactional
     public void delete(UUID boardId, UUID columnId, long expectedTaskCount, UserDetails principal) {
         if (expectedTaskCount < 0) throw KanbanException.badRequest(ErrorCode.VALIDATION_ERROR);
-        Board board = access.lockForWrite(boardId, principal);
+        Board board = access.lockForWrite(boardId, principal, expectedTaskCount > 0
+                ? new BoardPermission[] {BoardPermission.COLUMN_DELETE, BoardPermission.TASK_DELETE}
+                : new BoardPermission[] {BoardPermission.COLUMN_DELETE});
         BoardColumn column = columnRepository.findByIdAndBoardId(columnId, boardId).orElseThrow(this::columnNotFound);
         List<Task> tasks = taskRepository.findByColumnIdOrderByPositionAscIdAsc(columnId);
         if (tasks.size() != expectedTaskCount) throw KanbanException.conflict(ErrorCode.RESOURCE_VERSION_CONFLICT);

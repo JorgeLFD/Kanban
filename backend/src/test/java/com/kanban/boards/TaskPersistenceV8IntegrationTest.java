@@ -105,7 +105,7 @@ class TaskPersistenceV8IntegrationTest {
         AppUser owner = users.saveAndFlush(new AppUser("v8-" + suffix, "hash", "V8", UserRole.USER,
                 "v8-" + suffix + "@test.local"));
         Board board = boards.saveAndFlush(new Board(owner.getId(), "V8", null));
-        members.saveAndFlush(new BoardMember(board, owner));
+        members.saveAndFlush(BoardMember.owner(board, owner));
         BoardColumn column = columns.saveAndFlush(new BoardColumn(board.getId(), "Todo", 0));
         return new Fixture(board, column);
     }
