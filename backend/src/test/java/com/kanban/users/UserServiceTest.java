@@ -155,19 +155,18 @@ class UserServiceTest {
     // -------------------------------------------------------------------------
 
     @Test
-    void updateUser_impideRebajarUltimoAdmin() {
+    void updateUser_cambiaCorreoYNombreSinTocarElRol() {
         UUID id = UUID.randomUUID();
         AppUser admin = usuario("admin", "admin@test.com", UserRole.ADMIN);
         when(userRepository.findById(id)).thenReturn(Optional.of(admin));
         when(userRepository.existsByEmailAndIdNot(anyString(), any())).thenReturn(false);
-        when(userRepository.countActiveAdmins()).thenReturn(1L);
 
-        UpdateUserRequest req = new UpdateUserRequest("admin@test.com", "Admin", UserRole.USER);
+        UserAdminResponse res = userService.updateUser(id, new UpdateUserRequest("nuevo@test.com", "Admin Nuevo"));
 
-        assertThatThrownBy(() -> userService.updateUser(id, req))
-                .isInstanceOf(KanbanException.class)
-                .satisfies(ex -> assertThat(((KanbanException) ex).getCode())
-                        .isEqualTo(ErrorCode.LAST_ACTIVE_ADMIN));
+        assertThat(res.email()).isEqualTo("nuevo@test.com");
+        assertThat(res.displayName()).isEqualTo("Admin Nuevo");
+        assertThat(res.role()).isEqualTo(UserRole.ADMIN);
+        verify(userRepository, never()).countActiveAdmins();
     }
 
     // -------------------------------------------------------------------------

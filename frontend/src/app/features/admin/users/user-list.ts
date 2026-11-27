@@ -56,6 +56,7 @@ export class UserListComponent implements OnInit {
     this.editingUser.set(null);
     this.form.reset({ role: 'USER' });
     this.form.get('username')!.enable();
+    this.form.get('role')!.enable();
     this.showForm.set(true);
     this.successMsg.set(null);
     this.invitationToken.set(null);
@@ -70,6 +71,7 @@ export class UserListComponent implements OnInit {
       role: user.role
     });
     this.form.get('username')!.disable();
+    this.form.get('role')!.disable();
     this.showForm.set(true);
     this.successMsg.set(null);
     this.invitationToken.set(null);
@@ -88,8 +90,7 @@ export class UserListComponent implements OnInit {
     if (editing) {
       const req: UpdateUserRequest = {
         email: this.form.value.email!,
-        displayName: this.form.value.displayName!,
-        role: this.form.value.role as 'ADMIN' | 'USER'
+        displayName: this.form.value.displayName!
       };
       this.svc.updateUser(editing.id, req).subscribe({
         next: () => { this.closeForm(); this.loadUsers(); this.successMsg.set('Usuario actualizado.'); },

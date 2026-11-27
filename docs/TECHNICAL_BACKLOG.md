@@ -13,7 +13,7 @@ Cada entrada incluye: identificador, prioridad, estado y contexto suficiente par
 **Estado:** Decisión aprobada. No implementar permisos por tablero hasta el hito correspondiente.
 **Aprobado en:** Hito 1c
 
-Los roles globales `ADMIN` y `USER` se usan exclusivamente para funciones de administración general. **No determinan los permisos dentro de un tablero.** Cualquier usuario autenticado podrá crear tableros. El creador será el propietario. El administrador global no es automáticamente propietario de todos los tableros.
+Los roles globales `ADMIN` y `USER` se usan exclusivamente para funciones de administración general. **No determinan los permisos dentro de un tablero.** Cualquier usuario `USER` podrá crear tableros; el `ADMIN` no (v0.4 §2). El creador será el propietario. El administrador global no es automáticamente propietario de todos los tableros. El rol de una cuenta se elige al crearla y no cambia nunca ([`ADR-004`](ADR-004-roles-de-plataforma.md)).
 
 ---
 
@@ -22,7 +22,7 @@ Los roles globales `ADMIN` y `USER` se usan exclusivamente para funciones de adm
 **Estado:** Diseño aprobado. Implementar en el hito de tableros.
 **Aprobado en:** Hito 1c
 
-Perfiles iniciales (plantillas): `READER`, `BASIC`, `COLLABORATOR`, `CUSTOM`. Los permisos efectivos se almacenan de forma independiente del perfil usado como plantilla. Grupos de permisos: Tareas, Configuración, Colaboración, Administración. El backend siempre comprueba permisos.
+Perfiles iniciales (plantillas): `READER`, `BASIC`, `COLLABORATOR`, `CUSTOM`. Detalle funcional aprobado en [`hito-2b-especificacion-funcional-v1.0.md`](hito-2b-especificacion-funcional-v1.0.md). Los permisos efectivos se almacenan de forma independiente del perfil usado como plantilla. Grupos de permisos: Tareas, Configuración, Colaboración, Administración. El backend siempre comprueba permisos.
 
 ---
 
@@ -40,7 +40,21 @@ No se implementará una entidad `Team` ni `Workspace`. La colaboración se organ
 **Estado:** Diseño aprobado. Implementar cuando se integre el servicio de correo.
 **Aprobado en:** Hito 1c
 
-Mismo mecanismo que el token de invitación (SEC-003): token aleatorio seguro, hash almacenado, caducidad 24h, uso único. El envío real de correos queda fuera del MVP.
+Mismo mecanismo que el token de invitación (SEC-003): token aleatorio seguro, hash almacenado, caducidad 24h, uso único. El envío real de correos queda fuera del MVP. Se hará dentro del bloque de correo (`ARCH-005`).
+
+---
+
+### ARCH-005 — Bloque de correo electrónico
+
+**Estado:** Decidido por el PO el 27/11/2026. Pendiente de especificación; va después del Hito 2b.
+**Decidido en:** revisión de la especificación del Hito 2b (D1, D6 y D7)
+
+Todo lo que necesita enviar correos se hace junto, en un bloque propio:
+
+- Servicio de envío de correo (proveedor, configuración y secretos; encaja con el despliegue).
+- **Registro libre** con correo de confirmación. El alta de usuarios por el administrador **se queda** (ADR-004, decisión del PO del 27/11/2026): como mínimo para crear administradores y otros roles de plataforma futuros, como uno de soporte. Si también sigue sirviendo para crear usuarios normales, y qué pasa con su token de invitación (`SEC-003`), se decide al especificar este bloque.
+- **Invitar a un tablero por correo** a quien no tiene cuenta: la persona recibe un enlace, se crea la cuenta y entra en el tablero con el perfil elegido. Las cuentas creadas así se activan solas, sin aprobación del administrador (D7).
+- **Recuperación de contraseña** (`ARCH-004`).
 
 ---
 

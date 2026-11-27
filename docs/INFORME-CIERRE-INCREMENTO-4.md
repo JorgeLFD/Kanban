@@ -141,5 +141,7 @@ ADR-001 sustituyó el protocolo de locks de Rev18 por un único lock de tablero.
 
 ## 12. Pasos manuales pendientes
 
+**Aplazados por el PO el 27/11/2026, sin prioridad.** La prueba en dispositivos reales exige montar una infraestructura de prueba que no compensa hoy; la de persistencia la hará el PO más adelante con su base de desarrollo.
+
 - Prueba en **tableta** (768 px) y en un móvil real, además de la emulación de 375 px, incluido el arrastre con el dedo.
 - Prueba de **persistencia tras reinicio** con la base de desarrollo del PO: crear datos, reiniciar el servidor y comprobarlos.

@@ -104,3 +104,6 @@
 .badge-inactive { background: var(--color-danger-bg); color: var(--color-danger); }
 
 .loading { color: var(--color-text-muted); font-style: italic; }
+
+// Rol al editar: se muestra, no se cambia (ADR-004).
+.role-fixed small { color: var(--color-text-muted); font-size: 0.8rem; }

@@ -23,10 +23,10 @@ export interface CreateUserRequest {
   role: UserRole;
 }
 
+/** El rol no se edita: se elige al crear la cuenta y no cambia nunca (ADR-004). */
 export interface UpdateUserRequest {
   email: string;
   displayName: string;
-  role: UserRole;
 }
 
 export interface InvitationTokenResponse {
