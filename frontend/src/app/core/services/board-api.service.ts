@@ -273,6 +273,11 @@ export class BoardApiService {
     return this.http.get<TaskResponse[]>(`${this.base}/${boardId}/tasks`);
   }
 
+  /** Una tarea activa, con su version vigente. 404 TASK_NOT_FOUND si ya no existe o esta archivada. */
+  getTask(boardId: string, taskId: string): Observable<TaskResponse> {
+    return this.http.get<TaskResponse>(`${this.base}/${boardId}/tasks/${taskId}`);
+  }
+
   /** Busqueda del tablero por codigo o titulo: solo tareas activas de columnas activas (especificacion §8.1). */
   searchTasks(boardId: string, query: string): Observable<TaskResponse[]> {
     return this.http.get<TaskResponse[]>(`${this.base}/${boardId}/tasks`, { params: { q: query.trim() } });

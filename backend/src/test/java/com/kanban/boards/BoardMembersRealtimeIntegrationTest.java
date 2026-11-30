@@ -229,6 +229,61 @@ class BoardMembersRealtimeIntegrationTest {
         assertThat(workerTab.isOpen()).isTrue();
     }
 
+    /**
+     * Criterio 8 con dos personas distintas, ninguna propietaria: cada una ve al momento lo que hace la otra y, si
+     * editan la misma tarea a la vez con la misma versión, prevalece la primera y la segunda recibe 409.
+     */
+    @Test
+    void dosMiembrosVenLosCambiosDelOtroYSiChocanPrevaleceElPrimero() throws Exception {
+        jdbc.update("update board_member set perm_task_edit = true, perm_task_move = true where board_id = ? and user_id = ?",
+                boardId, watcherId);
+        Browser workerBrowser = Browser.login(port, worker);
+        Browser watcherBrowser = Browser.login(port, watcher);
+        Connection workerTab = subscribe(workerBrowser, boardId);
+        Connection watcherTab = subscribe(watcherBrowser, boardId);
+
+        HttpResponse<String> created = workerBrowser.postJson("/api/boards/" + boardId + "/tasks",
+                "{\"columnId\":\"" + columnId + "\",\"swimlaneId\":null,\"code\":\"DUO-1\",\"title\":\"Inicial\"}");
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+        String taskId = JsonPath.read(created.body(), "$.task.id");
+        assertThat(watcherTab.next()).as("el otro miembro ve la tarea nueva").containsEntry("type", "TASK_CREATED")
+                .containsEntry("actor", worker).containsEntry("entityId", taskId);
+        assertThat(workerTab.next()).containsEntry("type", "TASK_CREATED");
+
+        String path = "/api/boards/" + boardId + "/tasks/" + taskId;
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService both = Executors.newFixedThreadPool(2);
+        try {
+            Future<HttpResponse<String>> byWorker = both.submit(() -> {
+                start.await();
+                return workerBrowser.patchJson(path, "{\"expectedVersion\":0,\"code\":\"DUO-1\",\"title\":\"De Worker\"}");
+            });
+            Future<HttpResponse<String>> byWatcher = both.submit(() -> {
+                start.await();
+                return watcherBrowser.patchJson(path, "{\"expectedVersion\":0,\"code\":\"DUO-1\",\"title\":\"De Watcher\"}");
+            });
+            start.countDown();
+            HttpResponse<String> w = byWorker.get(10, TimeUnit.SECONDS);
+            HttpResponse<String> v = byWatcher.get(10, TimeUnit.SECONDS);
+
+            assertThat(List.of(w.statusCode(), v.statusCode())).containsExactlyInAnyOrder(200, 409);
+            HttpResponse<String> loser = w.statusCode() == 409 ? w : v;
+            assertThat(JsonPath.<String>read(loser.body(), "$.code")).isEqualTo("RESOURCE_VERSION_CONFLICT");
+            String winner = w.statusCode() == 200 ? worker : watcher;
+            String winnerTitle = w.statusCode() == 200 ? "De Worker" : "De Watcher";
+            assertThat(jdbc.queryForObject("select title from task where id = ?::uuid", String.class, taskId))
+                    .as("en la base queda el primero").isEqualTo(winnerTitle);
+
+            for (Connection connection : List.of(workerTab, watcherTab)) {
+                assertThat(connection.next()).as("los dos ven el cambio que prevaleció")
+                        .containsEntry("type", "TASK_UPDATED").containsEntry("actor", winner).containsEntry("version", 1);
+                assertThat(connection.poll(300)).as("el rechazado no avisa").isNull();
+            }
+        } finally {
+            both.shutdownNow();
+        }
+    }
+
     // ------------------------------------------------------------------ utilidades
 
     private static void createTask(Browser browser, UUID board, UUID column, String code) throws Exception {
@@ -366,6 +421,10 @@ class BoardMembersRealtimeIntegrationTest {
 
         HttpResponse<String> putJson(String path, String body) throws Exception {
             return send(json(path).PUT(HttpRequest.BodyPublishers.ofString(body)));
+        }
+
+        HttpResponse<String> patchJson(String path, String body) throws Exception {
+            return send(json(path).method("PATCH", HttpRequest.BodyPublishers.ofString(body)));
         }
 
         HttpResponse<String> delete(String path) throws Exception {

@@ -6,8 +6,6 @@ import com.kanban.boards.entity.BoardPermission;
 import com.kanban.boards.entity.Swimlane;
 import com.kanban.boards.entity.Task;
 import com.kanban.boards.realtime.BoardEventType;
-import com.kanban.boards.repository.BoardRepository;
-import com.kanban.boards.repository.BoardColumnRepository;
 import com.kanban.boards.repository.SwimlaneRepository;
 import com.kanban.boards.repository.TaskRepository;
 import com.kanban.boards.repository.SwimlaneTaskCountProjection;
@@ -18,7 +16,6 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -33,20 +30,15 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class SwimlaneService {
     private final SwimlaneRepository swimlaneRepository;
-    private final BoardColumnRepository columnRepository;
     private final TaskRepository taskRepository;
-    private final BoardRepository boardRepository;
     private final BoardChildAccessService access;
     private final EntityManager entityManager;
 
-    public SwimlaneService(SwimlaneRepository swimlaneRepository, BoardColumnRepository columnRepository,
-                           TaskRepository taskRepository,
-                           BoardRepository boardRepository, BoardChildAccessService access,
+    public SwimlaneService(SwimlaneRepository swimlaneRepository, TaskRepository taskRepository,
+                           BoardChildAccessService access,
                            EntityManager entityManager) {
         this.swimlaneRepository = swimlaneRepository;
-        this.columnRepository = columnRepository;
         this.taskRepository = taskRepository;
-        this.boardRepository = boardRepository;
         this.access = access;
         this.entityManager = entityManager;
     }
