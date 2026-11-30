@@ -1,0 +1,175 @@
+// Crear columnas y swimlanes en el sitio, en la pantalla del tablero: los botones de insertar de los bordes, su linea
+// discontinua y el cuadro del nombre.
+// Va aparte, como _drag-drop.scss, para no pasar del limite de 4 kB de estilos por componente (angular.json).
+//
+// Un boton en cada borde entre cabeceras (y antes de la primera y despues de la ultima). Con raton aparece al pasar por el
+// borde; con teclado, al llegar con el tabulador; con el, una linea discontinua marca el hueco. En pantallas tactiles el
+// boton se ve siempre, mas pequeno.
+
+// La cabecera de columna es la referencia de sus botones de insertar.
+.board-grid .column-header { position: relative; }
+
+// Margen a los lados y arriba para que los botones de los extremos y el de arriba no queden recortados. Lo que sobresale
+// por abajo (la linea discontinua) se recorta al final del tablero; «clip» no crea una zona de desplazamiento propia.
+.board-grid.with-column-inserters {
+  padding: 0.5rem 1.25rem 0;
+  overflow: clip;
+}
+
+// Icono de insertar: circulo con un «+». Fuera de los bordes (botones «Añadir...») toma el color del texto.
+.plus-icon {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+
+  circle { fill: none; stroke: currentColor; stroke-width: 1.75; }
+  path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+}
+
+.inserter {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-primary);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease-in-out;
+
+  .plus-icon {
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.15));
+
+    circle { fill: var(--color-surface); stroke-width: 1.5; }
+  }
+
+  &:hover, &:focus-visible, &.active {
+    .plus-icon circle { fill: var(--color-primary); stroke: var(--color-primary); }
+    .plus-icon path { stroke: var(--color-text-on-primary); }
+  }
+
+  &:focus-visible { outline: 2px solid var(--color-primary-text); outline-offset: 2px; }
+}
+
+// Linea divisoria discontinua que marca donde quedara lo nuevo. Solo se ve mientras su boton esta a la vista.
+.gap-line {
+  position: absolute;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 0.12s ease-in-out;
+  pointer-events: none;
+}
+
+// Borde entre dos columnas: franja estrecha de la altura de la cabecera, centrada en el hueco de 0.75rem que separa dos
+// columnas (la de la ultima, a su derecha). Pasar el raton por ella muestra el boton y la linea.
+.column-gap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1.375rem;
+  transform: translateX(-50%);
+
+  &.before { left: -0.375rem; }
+  &.after { left: calc(100% + 0.375rem); }
+
+  // Un poco por encima del centro de la cabecera, montado sobre su borde superior.
+  .inserter-column {
+    top: -0.45rem;
+    left: 0;
+  }
+
+  // Baja desde el boton hasta el final del tablero, donde la recorta el «clip» de la rejilla.
+  .gap-line {
+    top: 0.95rem;
+    left: 50%;
+    height: 10000px;
+    border-left: 2px dashed var(--color-primary);
+    transform: translateX(-1px);
+  }
+
+  &:hover, &:focus-within, &.active {
+    .inserter-column, .gap-line { opacity: 1; }
+  }
+}
+
+// Borde entre dos swimlanes: franja fina, sobre el margen que separa las filas, con su boton y su linea discontinua.
+.lane-gap {
+  position: relative;
+  height: 0.75rem;
+  margin-bottom: -0.75rem;
+
+  .inserter-lane {
+    top: 50%;
+    left: 0.6rem;
+    transform: translateY(-50%);
+  }
+
+  .gap-line {
+    left: 2.2rem;
+    right: 0;
+    top: 50%;
+    border-top: 2px dashed var(--color-primary);
+    transform: translateY(-1px);
+  }
+
+  &:hover, &:focus-within, &.active {
+    .inserter-lane, .gap-line { opacity: 1; }
+  }
+}
+
+.lane-first { margin-top: 0.75rem; }
+
+.add-first {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--color-primary-text);
+
+  .plus-icon { color: var(--color-primary); }
+  &.active { background: var(--color-primary-soft); }
+}
+
+// En tactil no hay «pasar por encima»: el boton se ve siempre, mas pequeno; la linea, solo con su cuadro abierto.
+@media (hover: none), (pointer: coarse) {
+  .inserter {
+    width: 1.125rem;
+    height: 1.125rem;
+    opacity: 0.85;
+  }
+
+  .column-gap, .lane-gap {
+    &:hover, &:focus-within { .gap-line { opacity: 0; } }
+    &.active .gap-line { opacity: 1; }
+  }
+
+  .column-gap { width: 1.125rem; }
+}
+
+// Cuadro pequeno del nombre.
+.insert-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: min(16rem, calc(100vw - 1rem));
+  padding: 0.6rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-dialog);
+
+  label { font-size: 0.8rem; color: var(--color-text-secondary); }
+  .input { padding: 0.4rem 0.55rem; }
+}
+
+.insert-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}

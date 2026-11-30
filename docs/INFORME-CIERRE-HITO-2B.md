@@ -1,7 +1,7 @@
 # Informe de cierre — Hito 2b, colaboración y permisos por tablero
 
 - **Fecha:** 30/11/2026.
-- **Estado:** **implementado, probado y aprobado por el PO** el 30/11/2026, con la prueba manual de dos personas superada ese mismo día. Rama `feat/cierre-hito-2b`; se publica con PR.
+- **Estado:** **implementado, probado y aprobado por el PO** el 30/11/2026, con la prueba manual de dos personas superada ese mismo día; publicado en `master` (PR #15) con la CI en verde sobre `e5bbfee`.
 - **Alcance:** miembros de un tablero, 12 permisos por miembro con perfiles de plantilla, comprobación en el servidor de todas las escrituras, pasar la propiedad, pantalla según permisos y tiempo real entre usuarios distintos.
 - **Referencias:** especificación [`hito-2b-especificacion-funcional-v1.0.md`](hito-2b-especificacion-funcional-v1.0.md) (§9 criterios, §11 unidades), diseño [`hito-2b-diseno-tecnico.md`](hito-2b-diseno-tecnico.md) (§7 plan de pruebas, §10 decisiones PO-1 a PO-9), [`ADR-001`](ADR-001-coordinacion-por-tablero.md) (lock por tablero), [`ADR-003`](ADR-003-testcontainers-y-ci.md) (pruebas y CI), [`ADR-004`](ADR-004-roles-de-plataforma.md) (roles de plataforma).
 

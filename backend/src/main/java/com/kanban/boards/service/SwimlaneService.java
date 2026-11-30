@@ -55,9 +55,11 @@ public class SwimlaneService {
     @Transactional
     public SwimlaneResponse create(UUID boardId, CreateSwimlaneRequest request, UserDetails principal) {
         Board board = access.lockForWrite(boardId, principal, BoardPermission.SWIMLANE_MANAGE);
+        String name = name(request.name());
         List<Swimlane> lanes = swimlaneRepository.findForBoard(boardId);
-        Swimlane lane = swimlaneRepository.save(new Swimlane(boardId, name(request.name()),
-                lanes.stream().mapToLong(Swimlane::getPosition).max().orElse(-1) + 1));
+        Swimlane lane = new Swimlane(boardId, name, lanes.size());
+        place(lanes, lane, request.position() == null ? lanes.size() : request.position());
+        lane = swimlaneRepository.save(lane);
         access.finishWrite(board, BoardEventType.SWIMLANE_CREATED, lane.getId(), lane::getVersion, principal);
         return SwimlaneResponse.from(lane, false, taskRepository.countBySwimlaneId(lane.getId()));
     }
@@ -78,11 +80,7 @@ public class SwimlaneService {
         List<Swimlane> lanes = swimlaneRepository.findForBoard(boardId);
         Swimlane target = lanes.stream().filter(s -> s.getId().equals(swimlaneId)).findFirst().orElseThrow(this::notFound);
         checkVersion(target.getVersion(), request.expectedVersion());
-        int position = Math.min(request.position(), lanes.size() - 1);
-        lanes.remove(target);
-        lanes.add(position, target);
-        for (int i = 0; i < lanes.size(); i++) lanes.get(i).setPosition(-1L - i);
-        for (int i = 0; i < lanes.size(); i++) lanes.get(i).setPosition(i);
+        place(lanes, target, request.position());
         access.finishWrite(board, BoardEventType.SWIMLANE_REORDERED, target.getId(), target::getVersion, principal);
         return SwimlaneResponse.from(target, false, taskRepository.countBySwimlaneId(target.getId()));
     }
@@ -130,6 +128,17 @@ public class SwimlaneService {
                 .sorted(Comparator.comparing(Swimlane::getPosition).thenComparing(Swimlane::getId)).toList();
         for (int i = 0; i < remaining.size(); i++) remaining.get(i).setPosition(i);
         access.finishWrite(board, BoardEventType.SWIMLANE_DELETED, swimlaneId, null, principal);
+    }
+
+    /**
+     * Coloca {@code target} en el hueco {@code position} de los swimlanes (limitado al final) y los renumera desde 0,
+     * sin huecos. Sirve para reordenar un swimlane existente y para insertar uno nuevo.
+     */
+    private static void place(List<Swimlane> lanes, Swimlane target, int position) {
+        lanes.remove(target);
+        lanes.add(Math.min(position, lanes.size()), target);
+        for (int i = 0; i < lanes.size(); i++) lanes.get(i).setPosition(-1L - i);
+        for (int i = 0; i < lanes.size(); i++) lanes.get(i).setPosition(i);
     }
 
     private static String name(String value) {

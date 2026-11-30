@@ -127,7 +127,7 @@ describe('BoardPageComponent', () => {
     expect(page.canEditTasks()).toBe(false);
     expect(page.canRestoreBoard()).toBe(true);
     expect(text).toContain('Archivado: solo lectura');
-    expect(fixture.nativeElement.querySelector('#new-column')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button.inserter')).toBeNull();
     expect(fixture.nativeElement.querySelector('#board-search')).not.toBeNull();
 
     restoreBoard.mockReturnValue(of(board()));

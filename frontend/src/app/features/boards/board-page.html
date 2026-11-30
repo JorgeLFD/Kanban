@@ -32,20 +32,6 @@
         <input id="board-search" class="input" formControlName="q" placeholder="Buscar tareas" autocomplete="off" />
         <button class="btn" type="submit">Buscar</button>
       </form>
-      @if (canManageColumns()) {
-        <form class="inline-form" [formGroup]="columnForm" (ngSubmit)="addColumn()">
-          <label class="visually-hidden" for="new-column">Nueva columna</label>
-          <input id="new-column" class="input" formControlName="name" placeholder="Nueva columna" maxlength="255" />
-          <button class="btn" type="submit" [disabled]="columnForm.invalid || busy()">Añadir columna</button>
-        </form>
-      }
-      @if (canManageSwimlanes()) {
-        <form class="inline-form" [formGroup]="swimlaneForm" (ngSubmit)="addSwimlane()">
-          <label class="visually-hidden" for="new-swimlane">Nuevo swimlane</label>
-          <input id="new-swimlane" class="input" formControlName="name" placeholder="Nuevo swimlane" maxlength="255" />
-          <button class="btn" type="submit" [disabled]="swimlaneForm.invalid || busy()">Añadir swimlane</button>
-        </form>
-      }
     </div>
   </header>
 
@@ -85,15 +71,28 @@
   @if (loading()) {
     <p class="empty">Cargando tablero...</p>
   } @else if (board() && sortedColumns().length === 0) {
-    <p class="empty">
-      Este tablero todavia no tiene columnas.
-      @if (canManageColumns()) { Añade la primera con el campo «Nueva columna». }
-    </p>
+    <div class="empty">
+      <p>Este tablero todavía no tiene columnas.</p>
+      @if (canManageColumns()) {
+        <button class="btn add-first" type="button" [class.active]="isInserting('column', 0)"
+                (click)="openInsert('column', 0, $event)"><ng-container *ngTemplateOutlet="plusIcon" /> Añadir la primera columna</button>
+      }
+    </div>
   } @else if (board()) {
     <div class="board-scroll" cdkScrollable>
-      <div class="board-grid" cdkDropListGroup [class.dragging]="dragging()" [style.grid-template-columns]="'repeat(' + sortedColumns().length + ', minmax(16rem, 1fr))'">
-        @for (column of sortedColumns(); track column.id) {
+      <div class="board-grid" cdkDropListGroup [class.dragging]="dragging()" [class.with-column-inserters]="canManageColumns()"
+           [style.grid-template-columns]="'repeat(' + sortedColumns().length + ', minmax(16rem, 1fr))'">
+        @for (column of sortedColumns(); track column.id; let i = $index, last = $last) {
           <div class="column-header" [class.wip-exceeded]="column.wipExceeded">
+            <!-- Insertar en el borde entre cabeceras: antes de cada columna y, en la ultima, tambien despues. -->
+            @if (canManageColumns()) {
+              <ng-container *ngTemplateOutlet="columnGap; context: { $implicit: i, side: 'before',
+                                               label: 'Insertar una columna antes de ' + column.name }" />
+              @if (last) {
+                <ng-container *ngTemplateOutlet="columnGap; context: { $implicit: i + 1, side: 'after',
+                                                 label: 'Insertar una columna después de ' + column.name }" />
+              }
+            }
             <h2>{{ column.name }}</h2>
             <span class="wip" [title]="column.wipLimit === null ? 'Tareas activas' : 'Tareas activas / limite WIP (' + column.wipMode + ')'">
               {{ wipLabel(column) }}
@@ -109,7 +108,10 @@
           </div>
         }
 
-        @for (row of rows(); track row.id) {
+        @for (row of rows(); track row.id; let r = $index) {
+          @if (canManageSwimlanes() && row.id !== null) {
+            <ng-container *ngTemplateOutlet="laneGap; context: { position: r, label: 'Insertar un swimlane antes de ' + row.name }" />
+          }
           @if (row.name) {
             <div class="row-title" [style.grid-column]="'1 / -1'">
               <span>{{ row.name }}</span>
@@ -154,10 +156,77 @@
               }
             </div>
           }
+          <!-- «Sin asignar» va siempre al final: solo se inserta despues del ultimo swimlane de verdad. -->
+          @if (canManageSwimlanes() && row.id !== null && r === swimlanes().length - 1) {
+            <ng-container *ngTemplateOutlet="laneGap; context: { position: r + 1, label: 'Insertar un swimlane después de ' + row.name }" />
+          }
+        }
+
+        @if (canManageSwimlanes() && swimlanes().length === 0) {
+          <div class="lane-first" [style.grid-column]="'1 / -1'">
+            <button class="btn btn-sm add-first" type="button" [class.active]="isInserting('swimlane', 0)"
+                    (click)="openInsert('swimlane', 0, $event)"><ng-container *ngTemplateOutlet="plusIcon" /> Añadir swimlane</button>
+          </div>
         }
       </div>
     </div>
   }
+
+  <!--
+    Borde entre dos columnas: el boton de insertar, sobre el borde superior de la cabecera, y la linea discontinua que
+    baja hasta el final del tablero mientras el boton esta a la vista. {@code side}: a que lado de la cabecera va.
+  -->
+  <ng-template #columnGap let-position let-side="side" let-label="label">
+    <div class="column-gap" [class.before]="side === 'before'" [class.after]="side === 'after'"
+         [class.active]="isInserting('column', position)">
+      <button class="inserter inserter-column" type="button" [class.active]="isInserting('column', position)"
+              (click)="openInsert('column', position, $event)" [attr.aria-label]="label" title="Insertar una columna aquí">
+        <ng-container *ngTemplateOutlet="plusIcon" />
+      </button>
+      <span class="gap-line" aria-hidden="true"></span>
+    </div>
+  </ng-template>
+
+  <!-- Borde entre dos swimlanes (o antes del primero, o despues del ultimo) con su boton y su linea discontinua. -->
+  <ng-template #laneGap let-position="position" let-label="label">
+    <div class="lane-gap" [style.grid-column]="'1 / -1'" [class.active]="isInserting('swimlane', position)">
+      <button class="inserter inserter-lane" type="button" [class.active]="isInserting('swimlane', position)"
+              (click)="openInsert('swimlane', position, $event)" [attr.aria-label]="label" title="Insertar un swimlane aquí">
+        <ng-container *ngTemplateOutlet="plusIcon" />
+      </button>
+      <span class="gap-line" aria-hidden="true"></span>
+    </div>
+  </ng-template>
+
+  <!-- Icono de insertar: circulo con un «+», dibujado para que se vea nitido a cualquier tamano. -->
+  <ng-template #plusIcon>
+    <svg class="plus-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="11" />
+      <path d="M12 7v10M7 12h10" />
+    </svg>
+  </ng-template>
+
+  <!--
+    Cuadro pequeno para escribir el nombre de la columna o el swimlane nuevo. Flota junto al «⊕» pulsado (capa del CDK),
+    asi no lo recorta el desplazamiento del tablero. Escape o pulsar fuera lo cierran, igual que Cancelar (el CDK ya
+    descarta los clics en el propio «⊕»). Escape lo trata el formulario, para devolver el foco al «⊕».
+  -->
+  <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="insertOrigin()!" [cdkConnectedOverlayOpen]="!!insert()"
+               [cdkConnectedOverlayPositions]="insertPositions" [cdkConnectedOverlayViewportMargin]="8"
+               [cdkConnectedOverlayDisableClose]="true" [cdkConnectedOverlayPush]="true"
+               (overlayOutsideClick)="cancelInsert(false)" (detach)="cancelInsert(false)" (attach)="focusInsertName()">
+    <form class="insert-box" [formGroup]="insertForm" (ngSubmit)="submitInsert()" (keydown.escape)="cancelInsert()"
+          role="group" aria-labelledby="insert-name-label">
+      <label id="insert-name-label" for="insert-name">
+        {{ insert()?.kind === 'swimlane' ? 'Nombre del nuevo swimlane' : 'Nombre de la nueva columna' }}
+      </label>
+      <input id="insert-name" class="input" formControlName="name" maxlength="255" autocomplete="off" />
+      <div class="insert-actions">
+        <button class="btn btn-sm" type="button" (click)="cancelInsert()">Cancelar</button>
+        <button class="btn btn-sm btn-primary" type="submit" [disabled]="insertForm.invalid || busy()">Crear</button>
+      </div>
+    </form>
+  </ng-template>
 
   @if (taskForm(); as current) {
     <div class="dialog-backdrop" (click)="closeForm()"></div>
