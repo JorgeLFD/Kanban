@@ -202,8 +202,9 @@ export class BoardApiService {
       archived ? { params: { archived: 'true' } } : {});
   }
 
-  createColumn(boardId: string, name: string): Observable<ColumnResponse> {
-    return this.http.post<ColumnResponse>(`${this.base}/${boardId}/columns`, { name });
+  /** Crea una columna en el hueco {@code position} (0 = la primera); sin posicion, al final. El servidor la limita al final. */
+  createColumn(boardId: string, name: string, position?: number): Observable<ColumnResponse> {
+    return this.http.post<ColumnResponse>(`${this.base}/${boardId}/columns`, { name, position });
   }
 
   updateColumn(boardId: string, column: ColumnResponse, name: string): Observable<ColumnResponse> {
@@ -247,8 +248,9 @@ export class BoardApiService {
     return this.http.get<SwimlaneResponse[]>(`${this.base}/${boardId}/swimlanes`);
   }
 
-  createSwimlane(boardId: string, name: string): Observable<SwimlaneResponse> {
-    return this.http.post<SwimlaneResponse>(`${this.base}/${boardId}/swimlanes`, { name });
+  /** Crea un swimlane en el hueco {@code position} (0 = el primero); sin posicion, al final. El servidor lo limita al final. */
+  createSwimlane(boardId: string, name: string, position?: number): Observable<SwimlaneResponse> {
+    return this.http.post<SwimlaneResponse>(`${this.base}/${boardId}/swimlanes`, { name, position });
   }
 
   updateSwimlane(boardId: string, swimlane: SwimlaneResponse, name: string): Observable<SwimlaneResponse> {

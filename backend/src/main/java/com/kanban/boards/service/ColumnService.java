@@ -51,9 +51,10 @@ public class ColumnService {
     public ColumnResponse create(UUID boardId, CreateColumnRequest request, UserDetails principal) {
         Board board = access.lockForWrite(boardId, principal, BoardPermission.COLUMN_MANAGE);
         String name = name(request.name());
-        List<BoardColumn> locked = columnRepository.findByBoardIdAndArchivedAtIsNullOrderByPositionAscIdAsc(boardId);
-        BoardColumn column = columnRepository.save(new BoardColumn(boardId, name,
-                locked.stream().mapToLong(BoardColumn::getPosition).max().orElse(-1) + 1));
+        List<BoardColumn> columns = columnRepository.findByBoardIdAndArchivedAtIsNullOrderByPositionAscIdAsc(boardId);
+        BoardColumn column = new BoardColumn(boardId, name, columns.size());
+        place(columns, column, request.position() == null ? columns.size() : request.position());
+        column = columnRepository.save(column);
         access.finishWrite(board, BoardEventType.COLUMN_CREATED, column.getId(), column::getVersion, principal);
         return response(column, false, null);
     }
@@ -75,11 +76,7 @@ public class ColumnService {
         List<BoardColumn> columns = columnRepository.findByBoardIdAndArchivedAtIsNullOrderByPositionAscIdAsc(boardId);
         BoardColumn target = columns.stream().filter(c -> c.getId().equals(columnId)).findFirst().orElseThrow(this::columnNotFound);
         checkVersion(target.getVersion(), request.expectedVersion());
-        int position = Math.min(request.position(), columns.size() - 1);
-        columns.remove(target);
-        columns.add(position, target);
-        for (int i = 0; i < columns.size(); i++) columns.get(i).setPosition(-1L - i);
-        for (int i = 0; i < columns.size(); i++) columns.get(i).setPosition(i);
+        place(columns, target, request.position());
         access.finishWrite(board, BoardEventType.COLUMN_REORDERED, target.getId(), target::getVersion, principal);
         return response(target, false, null);
     }
@@ -180,6 +177,17 @@ public class ColumnService {
             for (int i = 0; i < active.size(); i++) active.get(i).setPosition(i);
         }
         access.finishWrite(board, BoardEventType.COLUMN_DELETED, columnId, null, principal);
+    }
+
+    /**
+     * Coloca {@code target} en el hueco {@code position} de las columnas activas (limitado al final) y las renumera
+     * desde 0, sin huecos. Sirve para reordenar una columna existente y para insertar una nueva.
+     */
+    private static void place(List<BoardColumn> columns, BoardColumn target, int position) {
+        columns.remove(target);
+        columns.add(Math.min(position, columns.size()), target);
+        for (int i = 0; i < columns.size(); i++) columns.get(i).setPosition(-1L - i);
+        for (int i = 0; i < columns.size(); i++) columns.get(i).setPosition(i);
     }
 
     private ColumnResponse response(BoardColumn c, boolean readOnly, String warning) {

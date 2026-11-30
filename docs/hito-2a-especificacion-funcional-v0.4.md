@@ -125,6 +125,8 @@ Las columnas tendrán anchura uniforme y fija. Si no caben en pantalla, se utili
 
 Se permite eliminar la última columna. Un tablero puede quedarse temporalmente sin columnas.
 
+> **Cambio decidido por el PO el 30/11/2026 (crear en el sitio):** la columna nueva ya no va siempre al final. Se crea en el hueco que se elija, como al insertar columnas en una tabla: al pasar el ratón o el foco del teclado por el borde entre dos cabeceras, y también antes de la primera y después de la última, aparece un «⊕»; al pulsarlo se abre en ese sitio un cuadro pequeño para escribir el nombre, con Crear y Cancelar, y las columnas de la derecha se desplazan una posición. En pantallas táctiles el «⊕» se ve siempre, en pequeño. Sin columnas, hay un «⊕ Añadir la primera columna» siempre visible. Desaparece el campo «Nueva columna» de la cabecera. Solo ve los «⊕» quien puede gestionar columnas: nadie en un tablero archivado, ni un Lector ni el administrador de la plataforma. En el servidor, crear una columna admite una posición opcional; sin ella la columna va al final, y una posición mayor que el total se limita al final.
+
 ### 4.1. Eliminación
 
 Si la columna está vacía, se solicitará una confirmación estándar.
@@ -183,6 +185,8 @@ Operaciones disponibles:
 - Eliminar.
 
 Los swimlanes no se archivan.
+
+> **Cambio decidido por el PO el 30/11/2026 (crear en el sitio):** el swimlane nuevo se crea en el hueco que se elija, con un «⊕» entre las cabeceras de las filas (antes del primero y después del último), igual que las columnas (§4); los de debajo se desplazan una posición. «Sin asignar» sigue siempre al final y no admite insertar después. Sin swimlanes, hay un «⊕ Añadir swimlane» siempre visible. Desaparece el campo «Nuevo swimlane» de la cabecera. Solo ve los «⊕» quien puede gestionar swimlanes.
 
 ### 5.1. Tareas sin swimlane
 

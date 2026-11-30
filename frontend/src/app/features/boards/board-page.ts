@@ -1,6 +1,8 @@
 import { ChangeDetectorRef, Component, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
+import { CdkConnectedOverlay, ConnectedPosition } from '@angular/cdk/overlay';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -38,6 +40,12 @@ type TaskForm = { mode: 'create'; columnId: string } | { mode: 'edit'; task: Tas
 type BoardElementForm = { mode: 'column'; column: ColumnResponse } | { mode: 'swimlane'; swimlane: SwimlaneResponse }
   | { mode: 'board' };
 
+/** Columna o swimlane que se esta creando desde un «⊕»: en que hueco ({@code position}, 0 = el primero). */
+export interface InsertTarget {
+  kind: 'column' | 'swimlane';
+  position: number;
+}
+
 /** Codigos que indican que la vista local esta desfasada: se recarga el tablero (Rev18 §12.4). */
 const STALE_CODES = ['RESOURCE_VERSION_CONFLICT', 'TASK_NOT_FOUND', 'COLUMN_NOT_FOUND', 'SWIMLANE_NOT_FOUND', 'COLUMN_ARCHIVED',
   'BOARD_ARCHIVED'];
@@ -55,7 +63,8 @@ export const NO_LONGER_MEMBER_MESSAGE = 'Ya no eres miembro de este tablero.';
 @Component({
   selector: 'app-board-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, CdkDropListGroup, CdkDropList, CdkDrag, CdkScrollable, BoardMembersComponent],
+  imports: [ReactiveFormsModule, RouterLink, NgTemplateOutlet, CdkDropListGroup, CdkDropList, CdkDrag, CdkScrollable, CdkConnectedOverlay,
+    BoardMembersComponent],
   templateUrl: './board-page.html',
   styleUrl: './board-page.scss',
   providers: [BoardRealtimeService]
@@ -91,6 +100,20 @@ export class BoardPageComponent implements OnInit {
   readonly dragging = signal(false);
   /** Llego un aviso de cambio durante el arrastre. */
   private reloadAfterDrag = false;
+  /** Hueco donde se esta creando una columna o un swimlane; null si no hay ningun cuadro abierto. */
+  readonly insert = signal<InsertTarget | null>(null);
+  /** Boton «⊕» pulsado: el cuadro del nombre flota junto a el y, al cerrarlo, el foco vuelve a el. */
+  readonly insertOrigin = signal<HTMLElement | null>(null);
+  /**
+   * El cuadro se abre debajo del «⊕» y centrado en el; si no cabe, alineado por la izquierda o por la derecha, y si
+   * tampoco, encima. Ademas se empuja dentro de la pantalla (cdkConnectedOverlayPush) para que no se corte en el borde.
+   */
+  readonly insertPositions: ConnectedPosition[] = [
+    { originX: 'center', originY: 'bottom', overlayX: 'center', overlayY: 'top', offsetY: 6 },
+    { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 6 },
+    { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 6 },
+    { originX: 'center', originY: 'top', overlayX: 'center', overlayY: 'bottom', offsetY: -6 }
+  ];
   /** Dialogo de miembros abierto. */
   readonly membersOpen = signal(false);
   private readonly membersDialog = viewChild(BoardMembersComponent);
@@ -127,10 +150,9 @@ export class BoardPageComponent implements OnInit {
     title: ['', [Validators.required, Validators.maxLength(255)]],
     swimlaneId: ['']
   });
-  // Formularios de una sola linea. Tienen que ser FormGroup: un <form> sin [formGroup] no emite ngSubmit
-  // y el navegador lo envia de forma nativa, recargando la pagina.
-  readonly columnForm = this.fb.nonNullable.group({ name: ['', [Validators.required, Validators.maxLength(255)]] });
-  readonly swimlaneForm = this.fb.nonNullable.group({ name: ['', [Validators.required, Validators.maxLength(255)]] });
+  // Cuadro del nombre de una columna o un swimlane nuevo. Tiene que ser FormGroup: un <form> sin [formGroup] no emite
+  // ngSubmit y el navegador lo envia de forma nativa, recargando la pagina.
+  readonly insertForm = this.fb.nonNullable.group({ name: ['', [Validators.required, Validators.maxLength(255)]] });
   readonly columnSettingsForm = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(255)]],
     // <input type="number">: Angular entrega un numero, o null si el campo esta vacio (= sin limite).
@@ -608,18 +630,53 @@ export class BoardPageComponent implements OnInit {
     this.run(this.api.archiveTask(this.boardId(), task), undefined, `Tarea ${task.code} archivada.`);
   }
 
-  // ------------------------------------------------------------------ columnas y swimlanes
+  // ------------------------------------------------------------------ crear columnas y swimlanes en el sitio
 
-  addColumn(): void {
-    if (this.columnForm.invalid) return;
-    this.clearMessages();
-    this.run(this.api.createColumn(this.boardId(), this.columnForm.getRawValue().name.trim()), () => this.columnForm.reset());
+  /** Esta abierto el cuadro de ese hueco. */
+  isInserting(kind: InsertTarget['kind'], position: number): boolean {
+    const current = this.insert();
+    return current?.kind === kind && current.position === position;
   }
 
-  addSwimlane(): void {
-    if (this.swimlaneForm.invalid) return;
+  /**
+   * Pulsar un «⊕»: abre el cuadro del nombre junto a ese boton para crear una columna (o un swimlane) en el hueco
+   * {@code position}. Pulsar otra vez el mismo «⊕» lo cierra.
+   */
+  openInsert(kind: InsertTarget['kind'], position: number, event: Event): void {
+    if (this.isInserting(kind, position)) {
+      this.cancelInsert();
+      return;
+    }
+    this.insertForm.reset({ name: '' });
+    this.insertOrigin.set(event.currentTarget as HTMLElement);
+    this.insert.set({ kind, position });
     this.clearMessages();
-    this.run(this.api.createSwimlane(this.boardId(), this.swimlaneForm.getRawValue().name.trim()), () => this.swimlaneForm.reset());
+  }
+
+  /** Al abrirse el cuadro, el foco va al nombre. */
+  focusInsertName(): void {
+    queueMicrotask(() => (document.getElementById('insert-name') as HTMLInputElement | null)?.focus());
+  }
+
+  /** Cierra el cuadro sin crear nada. Con {@code restoreFocus}, el foco vuelve al «⊕» (Cancelar y Escape). */
+  cancelInsert(restoreFocus = true): void {
+    if (!this.insert()) return;
+    const origin = this.insertOrigin();
+    this.insert.set(null);
+    if (restoreFocus) origin?.focus();
+  }
+
+  /** Crea la columna o el swimlane en su hueco. El servidor desplaza los siguientes y limita la posicion al final. */
+  submitInsert(): void {
+    const target = this.insert();
+    if (!target || this.insertForm.invalid || this.busy()) return;
+    const name = this.insertForm.getRawValue().name.trim();
+    if (!name) return;
+    this.clearMessages();
+    const request = target.kind === 'column'
+      ? this.api.createColumn(this.boardId(), name, target.position)
+      : this.api.createSwimlane(this.boardId(), name, target.position);
+    this.run(request, () => this.insert.set(null), undefined, () => this.insert.set(null));
   }
 
   /**
@@ -649,6 +706,7 @@ export class BoardPageComponent implements OnInit {
         if (forbidden) {
           this.closeForm();
           this.closeBoardElementForm();
+          this.insert.set(null);
         }
         // 404 del tablero: le han retirado; la relectura lo confirma y vuelve a la lista.
         const removed = err.status === 404 && err.error?.code === 'BOARD_NOT_FOUND';
