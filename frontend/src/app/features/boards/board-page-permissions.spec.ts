@@ -100,7 +100,8 @@ describe('BoardPageComponent segun permisos', () => {
       newSwimlane: el.querySelector('#new-swimlane'),
       search: el.querySelector('#board-search'),
       card: el.querySelector('.task-card')!,
-      editCard: el.querySelector('[aria-label="Editar K-1"]') as HTMLButtonElement
+      editCard: el.querySelector('[aria-label="Editar K-1"]') as HTMLButtonElement | null,
+      viewCard: el.querySelector('[aria-label="Ver K-1"]') as HTMLButtonElement | null
     };
   }
 
@@ -116,12 +117,34 @@ describe('BoardPageComponent segun permisos', () => {
     expect(v.newColumn).toBeNull();
     expect(v.newSwimlane).toBeNull();
     expect(v.card.classList).toContain('cdk-drag-disabled');
-    expect(v.editCard.disabled).toBe(true);
+    expect(v.editCard).toBeNull();
+    expect(v.viewCard).not.toBeNull();
     expect(v.search).not.toBeNull();
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Solo lectura');
     expect(text).toContain('Archivo');
     expect(fixture.nativeElement.querySelector('[aria-label="Miembros del tablero: 2"]')).not.toBeNull();
+  });
+
+  it('un Lector abre la tarjeta en una ficha de solo lectura, sin Guardar', async () => {
+    const fixture = await create();
+    view(fixture).viewCard!.click();
+    fixture.detectChanges();
+    const dialog = fixture.nativeElement.querySelector('.dialog') as HTMLElement;
+    expect(dialog).not.toBeNull();
+    expect(dialog.querySelector('h2')!.textContent!.trim()).toBe('Tarea');
+    expect(dialog.textContent).toContain('Columna: todo');
+    expect(dialog.textContent).toContain('Swimlane: Equipo');
+    const code = dialog.querySelector('#task-code') as HTMLInputElement;
+    const title = dialog.querySelector('#task-title') as HTMLInputElement;
+    expect(code.value).toBe('K-1');
+    expect(code.readOnly).toBe(true);
+    expect(title.readOnly).toBe(true);
+    expect(dialog.querySelector('button[type="submit"]')).toBeNull();
+    expect(dialog.textContent).toContain('Cerrar');
+    // Aunque se intentara enviar, no sale ninguna peticion.
+    fixture.componentInstance.submitTask();
+    expect(fixture.componentInstance.taskForm()?.mode).toBe('view');
   });
 
   it('un Básico ve + y flechas y puede arrastrar, pero no Archivar ni los «⋯»', async () => {
@@ -131,7 +154,7 @@ describe('BoardPageComponent segun permisos', () => {
     expect(v.plus).not.toBeNull();
     expect(v.arrows).not.toBeNull();
     expect(v.card.classList).not.toContain('cdk-drag-disabled');
-    expect(v.editCard.disabled).toBe(false);
+    expect(v.editCard).not.toBeNull();
     expect(v.archive).toBeNull();
     expect(v.columnMenu).toBeNull();
     expect(v.laneMenu).toBeNull();

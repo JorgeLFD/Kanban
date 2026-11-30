@@ -6,7 +6,6 @@ import {
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import {
   provideHttpClient,
-  withFetch,
   withXsrfConfiguration
 } from '@angular/common/http';
 import { routes } from './app.routes';
@@ -17,13 +16,12 @@ import { sessionInitializer } from './core/app.initializer';
 //   - lea el token CSRF desde la cookie "XSRF-TOKEN" (escrita por Spring Security)
 //   - lo envíe en la cabecera "X-XSRF-TOKEN" (que Spring Security espera)
 // Este mecanismo coincide exactamente con CookieCsrfTokenRepository de Spring.
-// withFetch usa la Fetch API del navegador en lugar de XMLHttpRequest.
+// Desde Angular 22 HttpClient usa la Fetch API del navegador por defecto (antes hacia falta withFetch()).
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(
-      withFetch(),
       withXsrfConfiguration({
         cookieName: 'XSRF-TOKEN',
         headerName: 'X-XSRF-TOKEN'

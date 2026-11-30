@@ -94,6 +94,37 @@ describe('BoardMembersComponent', () => {
     expect(fixture.nativeElement.querySelector('#member-search')).toBeNull();
   });
 
+  it('el ADMIN de la plataforma ve la lista sin gestionar nada ni poder salir (criterio 10)', async () => {
+    board = testBoard({ accessType: 'ADMIN', permissions: [], readOnly: true, memberCount: 3 });
+    userId = 'admin';
+    const fixture = await create();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Bea');
+    for (const name of ['Ana', 'Yo', 'Bea']) {
+      expect(button(fixture, `Cambiar permisos de ${name}`)).toBeNull();
+      expect(button(fixture, `Retirar a ${name}`)).toBeNull();
+      expect(button(fixture, `Pasar la propiedad a ${name}`)).toBeNull();
+    }
+    expect(fixture.nativeElement.querySelector('#member-search')).toBeNull();
+    expect(text).not.toContain('Salir del tablero');
+  });
+
+  it('en un tablero archivado nadie gestiona miembros, pero un miembro puede salir (criterio 11, PO-3)', async () => {
+    board = memberView('CUSTOM', [...ALL_PERMISSIONS], { archivedAt: '2026-11-27T00:00:00Z', memberCount: 3 });
+    const fixture = await create();
+    expect(button(fixture, 'Cambiar permisos de Bea')).toBeNull();
+    expect(button(fixture, 'Retirar a Bea')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#member-search')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Salir del tablero');
+
+    board = testBoard({ archivedAt: '2026-11-27T00:00:00Z', memberCount: 3 });
+    userId = 'owner';
+    TestBed.resetTestingModule();
+    const asOwner = await create();
+    expect(button(asOwner, 'Pasar la propiedad a Bea')).toBeNull();
+    expect(asOwner.nativeElement.textContent).not.toContain('Salir del tablero');
+  });
+
   it('el perfil rellena las casillas y marcar una suelta lo convierte en «A medida»', async () => {
     const fixture = await create();
     const page = fixture.componentInstance;

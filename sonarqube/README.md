@@ -73,11 +73,12 @@ Set-Location C:\dev\kanban\sonarqube
 
 El backend compila producción y tests con `clean package -DskipTests` y después
 ejecuta el análisis Sonar en un paso independiente. Así los tests se compilan
-para que Sonar pueda analizarlos, pero no se ejecutan durante el análisis. No
-uses `mvn clean verify` para este flujo: las pruebas del backend utilizan la
-base persistente `kanban_test` y pueden modificar sus datos. Las pruebas
-funcionales del proyecto deben seguir ejecutándose mediante el procedimiento
-de validación habitual, separado del análisis Sonar. El frontend usa el
+para que Sonar pueda analizarlos, pero no se ejecutan durante el análisis. Las
+pruebas se ejecutan aparte, con `./mvnw test`: desde la
+[ADR-003](../docs/ADR-003-testcontainers-y-ci.md) arrancan su propio PostgreSQL
+efímero con Testcontainers (basta con Docker en marcha) y ya no usan la base
+`kanban_test`. El análisis no importa cobertura (no hay JaCoCo configurado). El
+frontend usa el
 escáner oficial `@sonar/scan@5.1.0`
 con `npx`, sin dependencia permanente en `package.json`. Node 24 cumple el
 requisito de este escáner (Node >=22.12.0). TypeScript 6.0.2 está dentro del
@@ -88,6 +89,18 @@ Para analizar ambos:
 ```powershell
 Set-Location C:\dev\kanban\sonarqube
 .\analyze-all.ps1
+```
+
+Si la directiva de ejecución de PowerShell no permite scripts sin firmar
+(`AllSigned`), se pueden lanzar las mismas órdenes a mano, en una sesión con
+`$env:SONAR_TOKEN` definido:
+
+```powershell
+Set-Location C:\dev\kanban\backend
+.\mvnw.cmd -B clean package -DskipTests
+.\mvnw.cmd -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.8.0.7211:sonar '-Dsonar.projectKey=kanban-backend' '-Dsonar.projectName=kanban-backend' '-Dsonar.host.url=http://localhost:9000'
+Set-Location C:\dev\kanban\frontend
+npx --yes @sonar/scan@5.1.0
 ```
 
 Cada análisis puede tardar y queda encolado como background task. En la

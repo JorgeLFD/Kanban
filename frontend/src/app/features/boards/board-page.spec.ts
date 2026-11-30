@@ -5,7 +5,7 @@ import { of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { vi } from 'vitest';
-import { BoardCell, BoardPageComponent } from './board-page';
+import { BoardCell, BoardPageComponent, TASK_CHANGED_MESSAGE } from './board-page';
 import { AuthService } from '../../core/services/auth.service';
 import { BoardRealtimeService } from '../../core/services/board-realtime.service';
 import {
@@ -46,6 +46,8 @@ describe('BoardPageComponent', () => {
   const restoreBoard = vi.fn();
   const moveTask = vi.fn();
   const listTasks = vi.fn();
+  const updateTask = vi.fn();
+  const getTask = vi.fn();
   const realtime = { status: signal('live'), connect: vi.fn(), disconnect: vi.fn() };
 
   beforeEach(() => {
@@ -60,7 +62,7 @@ describe('BoardPageComponent', () => {
       listColumns: () => of([column('doing', 1), column('todo', 0)]),
       listSwimlanes: () => of([lane]),
       listTasks,
-      searchTasks, reorderColumn, restoreBoard, moveTask
+      searchTasks, reorderColumn, restoreBoard, moveTask, updateTask, getTask
     };
     await TestBed.configureTestingModule({
       imports: [BoardPageComponent],
@@ -222,5 +224,62 @@ describe('BoardPageComponent', () => {
     page.dragEnded();
     await Promise.resolve();
     expect(listTasks).toHaveBeenCalledTimes(1);
+  });
+
+  describe('ficha de la tarea (Rev18 §12.4)', () => {
+    function conflict(): HttpErrorResponse {
+      return new HttpErrorResponse({
+        status: 409,
+        error: { code: 'RESOURCE_VERSION_CONFLICT', message: 'El recurso ha sido modificado por otro usuario.' }
+      });
+    }
+
+    function dialogAlert(fixture: { nativeElement: HTMLElement }): string | null {
+      return fixture.nativeElement.querySelector('.dialog [role="alert"]')?.textContent?.trim() ?? null;
+    }
+
+    it('si otra persona guardo antes, el aviso sale en la ficha, que sigue abierta con el dato vigente', async () => {
+      const k1 = task('K-1', 'todo', 'L1');
+      listTasks.mockReturnValue(of([k1]));
+      const fixture = await create();
+      const page = fixture.componentInstance;
+      page.openTask(k1);
+      page.form.controls.title.setValue('Version de Bea');
+      updateTask.mockReturnValue(throwError(() => conflict()));
+      getTask.mockReturnValue(of({ ...k1, title: 'Version del PO', version: 1 }));
+
+      page.submitTask();
+      fixture.detectChanges();
+
+      expect(updateTask).toHaveBeenCalledTimes(1);
+      expect(page.taskForm()).toEqual({ mode: 'edit', task: { ...k1, title: 'Version del PO', version: 1 } });
+      expect(page.form.controls.title.value).toBe('Version del PO');
+      expect(dialogAlert(fixture)).toBe(TASK_CHANGED_MESSAGE);
+      expect(page.error()).toBeNull();
+
+      // Al volver a guardar se envia la version vigente.
+      updateTask.mockReturnValue(of({ task: { ...k1, version: 2 }, operation: {} }));
+      page.form.controls.title.setValue('Otra vez');
+      page.submitTask();
+      expect(updateTask).toHaveBeenLastCalledWith('b', expect.objectContaining({ version: 1 }), 'K-1', 'Otra vez');
+      expect(page.taskForm()).toBeNull();
+      expect(page.taskFormError()).toBeNull();
+    });
+
+    it('si la tarea ya no existe, la ficha lo dice y queda solo para consultar', async () => {
+      const k1 = task('K-1', 'todo', 'L1');
+      listTasks.mockReturnValue(of([k1]));
+      const fixture = await create();
+      const page = fixture.componentInstance;
+      page.openTask(k1);
+      updateTask.mockReturnValue(throwError(() => new HttpErrorResponse({
+        status: 404, error: { code: 'TASK_NOT_FOUND', message: 'La tarea no existe o no esta disponible.' }
+      })));
+      page.submitTask();
+      fixture.detectChanges();
+      expect(page.taskForm()?.mode).toBe('view');
+      expect(dialogAlert(fixture)).toContain('ya no existe');
+      expect(fixture.nativeElement.querySelector('.dialog button[type="submit"]')).toBeNull();
+    });
   });
 });

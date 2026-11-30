@@ -33,8 +33,8 @@ export interface BoardCell {
   swimlaneId: string | null;
 }
 
-/** Formulario abierto: alta desde el + de una columna, o edicion de una tarea. */
-type TaskForm = { mode: 'create'; columnId: string } | { mode: 'edit'; task: TaskResponse };
+/** Ficha de una tarea: crear, editar o, sin permiso de edicion, solo consultarla (Lector y ADMIN). */
+type TaskForm = { mode: 'create'; columnId: string } | { mode: 'edit'; task: TaskResponse } | { mode: 'view'; task: TaskResponse };
 type BoardElementForm = { mode: 'column'; column: ColumnResponse } | { mode: 'swimlane'; swimlane: SwimlaneResponse }
   | { mode: 'board' };
 
@@ -44,6 +44,10 @@ const STALE_CODES = ['RESOURCE_VERSION_CONFLICT', 'TASK_NOT_FOUND', 'COLUMN_NOT_
 
 /** Avisos de miembros (diseno 2b §5.1): ademas del tablero, se relee la lista de miembros si esta abierta. */
 const MEMBER_EVENTS = ['MEMBER_ADDED', 'MEMBER_PERMISSIONS_CHANGED', 'MEMBER_REMOVED', 'MEMBER_LEFT', 'OWNERSHIP_TRANSFERRED'];
+
+/** Choque al guardar la ficha de una tarea: la ficha ya muestra lo que guardo la otra persona. */
+export const TASK_CHANGED_MESSAGE =
+  'Otra persona ha cambiado esta tarea mientras la editabas. Abajo tienes lo que guardó; tus cambios no se han guardado.';
 
 /** Se muestra en la lista de tableros al volver porque quien miraba dejo de ser miembro (especificacion 2b §6). */
 export const NO_LONGER_MEMBER_MESSAGE = 'Ya no eres miembro de este tablero.';
@@ -78,6 +82,8 @@ export class BoardPageComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
   readonly taskForm = signal<TaskForm | null>(null);
+  /** Error al guardar la ficha de la tarea: se muestra dentro de la ficha, no en la pantalla de debajo. */
+  readonly taskFormError = signal<string | null>(null);
   readonly boardElementForm = signal<BoardElementForm | null>(null);
   /** Resultado de la busqueda del tablero; null mientras no se busca. */
   readonly searchResults = signal<TaskResponse[] | null>(null);
@@ -322,8 +328,20 @@ export class BoardPageComponent implements OnInit {
     this.clearMessages();
   }
 
+  /** Pulsar una tarjeta: con permiso se edita; sin el (Lector, ADMIN, tablero archivado), se consulta. */
+  openTask(task: TaskResponse): void {
+    if (this.canEditTasks()) {
+      this.openEdit(task);
+      return;
+    }
+    this.form.reset({ code: task.code, title: task.title, swimlaneId: task.swimlaneId ?? '' });
+    this.taskForm.set({ mode: 'view', task });
+    this.clearMessages();
+  }
+
   closeForm(): void {
     this.taskForm.set(null);
+    this.taskFormError.set(null);
   }
 
   openColumnSettings(column: ColumnResponse): void {
@@ -487,18 +505,56 @@ export class BoardPageComponent implements OnInit {
     return this.columns().find(c => c.id === columnId)?.name ?? '';
   }
 
+  /** Swimlane de la tarea consultada o editada. */
+  formSwimlaneName(): string {
+    const form = this.taskForm();
+    if (!form || form.mode === 'create') return '';
+    return this.swimlanes().find(l => l.id === form.task.swimlaneId)?.name ?? 'Sin asignar';
+  }
+
   submitTask(): void {
     const form = this.taskForm();
     if (!form || this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
+    if (form.mode === 'view') return;
     const { code, title, swimlaneId } = this.form.getRawValue();
     const request = form.mode === 'create'
       ? this.api.createTask(this.boardId(), { columnId: form.columnId, swimlaneId: swimlaneId || null, code, title })
       : this.api.updateTask(this.boardId(), form.task, code, title);
-    // El formulario se conserva si falla (Rev18 §12.4); solo se cierra al terminar bien.
-    this.run(request, () => this.closeForm(), form.mode === 'create' ? 'Tarea creada.' : 'Tarea actualizada.');
+    this.taskFormError.set(null);
+    // Rev18 §12.4: si falla, la ficha sigue abierta con el aviso dentro y sin reintentar. Si otra persona cambio la
+    // tarea antes, la ficha se rellena con lo que guardo esa persona (y su version), para decidir sobre el dato vigente.
+    this.run(request, () => this.closeForm(), form.mode === 'create' ? 'Tarea creada.' : 'Tarea actualizada.',
+      undefined, err => this.taskSaveFailed(form, err));
+  }
+
+  /** La ficha de la tarea no se pudo guardar: aviso dentro de la ficha y, si el dato cambio, el dato vigente. */
+  private taskSaveFailed(form: TaskForm, err: HttpErrorResponse): void {
+    if (err.status === 403 || (err.status === 404 && err.error?.code === 'BOARD_NOT_FOUND')) return;
+    this.error.set(null);
+    this.taskFormError.set(this.apiError.getMessage(err));
+    if (form.mode !== 'edit') return;
+    if (err.error?.code === 'TASK_NOT_FOUND') {
+      this.taskFormError.set('La tarea ya no existe o ha sido archivada por otra persona.');
+      this.taskForm.set({ mode: 'view', task: form.task });
+      return;
+    }
+    if (err.error?.code !== 'RESOURCE_VERSION_CONFLICT') return;
+    this.api.getTask(this.boardId(), form.task.id).subscribe({
+      next: current => {
+        if (this.taskForm() !== form) return;
+        this.taskForm.set({ mode: 'edit', task: current });
+        this.form.reset({ code: current.code, title: current.title, swimlaneId: current.swimlaneId ?? '' });
+        this.taskFormError.set(TASK_CHANGED_MESSAGE);
+      },
+      error: () => {
+        if (this.taskForm() !== form) return;
+        this.taskFormError.set('La tarea ya no existe o ha sido archivada por otra persona.');
+        this.taskForm.set({ mode: 'view', task: form.task });
+      }
+    });
   }
 
   // ------------------------------------------------------------------ mover y archivar
@@ -571,7 +627,7 @@ export class BoardPageComponent implements OnInit {
    * {@code onError} cierra el dialogo cuando lo que tiene puede estar desfasado; en ese caso se recarga siempre.
    */
   private run(request: Observable<TaskMutationResponse | unknown>, onSuccess?: () => void, message?: string,
-              onError?: () => void): void {
+              onError?: () => void, onFailure?: (err: HttpErrorResponse) => void): void {
     this.busy.set(true);
     request.subscribe({
       next: result => {
@@ -597,6 +653,7 @@ export class BoardPageComponent implements OnInit {
         // 404 del tablero: le han retirado; la relectura lo confirma y vuelve a la lista.
         const removed = err.status === 404 && err.error?.code === 'BOARD_NOT_FOUND';
         if (forbidden || removed || onError || STALE_CODES.includes(err.error?.code)) this.reload();
+        onFailure?.(err);
       }
     });
   }

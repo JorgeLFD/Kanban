@@ -20,16 +20,14 @@ import java.util.stream.Collectors;
 public class ColumnService {
     private final BoardColumnRepository columnRepository;
     private final TaskRepository taskRepository;
-    private final BoardRepository boardRepository;
     private final BoardChildAccessService access;
     private final EntityManager entityManager;
 
     public ColumnService(BoardColumnRepository columnRepository, TaskRepository taskRepository,
-                         BoardRepository boardRepository, BoardChildAccessService access,
+                         BoardChildAccessService access,
                          EntityManager entityManager) {
         this.columnRepository = columnRepository;
         this.taskRepository = taskRepository;
-        this.boardRepository = boardRepository;
         this.access = access;
         this.entityManager = entityManager;
     }

@@ -32,7 +32,7 @@ class BoardErrorContractIntegrationTest {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         String s = UUID.randomUUID().toString(); owner="err-owner-"+s; admin="err-admin-"+s; outsider="err-out-"+s;
         tx.executeWithoutResult(st -> { AppUser o=users.saveAndFlush(new AppUser(owner,"hash",owner,UserRole.USER,owner+"@test.local"));
-            AppUser a=users.saveAndFlush(new AppUser(admin,"hash",admin,UserRole.ADMIN,admin+"@test.local"));
+            users.saveAndFlush(new AppUser(admin,"hash",admin,UserRole.ADMIN,admin+"@test.local"));
             users.saveAndFlush(new AppUser(outsider,"hash",outsider,UserRole.USER,outsider+"@test.local"));
             Board b=boards.saveAndFlush(new Board(o.getId(),"errors",null)); boardId=b.getId(); coordination.saveAndFlush(new BoardCoordination(b)); members.saveAndFlush(BoardMember.owner(b, o));
             BoardColumn c=columns.saveAndFlush(new BoardColumn(boardId,"Todo",0)); columnId=c.getId(); Task t=tasks.saveAndFlush(new Task(boardId,columnId,null,"ERR-1","task",0)); taskId=t.getId(); });
