@@ -59,7 +59,7 @@ Todo lo que necesita enviar correos se hace junto, en un bloque propio:
 
 ### ARCH-006 — «Mi cuenta»: datos propios y opciones de la interfaz
 
-**Estado:** Especificación [`mi-cuenta-especificacion.md`](mi-cuenta-especificacion.md) aprobada por el PO el 30/12/2026; implementada en la rama `feat/mi-cuenta`, pendiente de publicar.
+**Estado:** Especificación [`mi-cuenta-especificacion.md`](mi-cuenta-especificacion.md) aprobada por el PO el 30/12/2026. **Implementado y publicado en `master` (PR #17, 30/12/2026), CI en verde.** Las flechas de las tarjetas ya no se ven por defecto. Cambiar el propio correo sigue pendiente, en el bloque de correo (`ARCH-005`).
 **Decidido en:** revisión de la unidad 2b-3 (miembros en pantalla)
 
 Cada usuario con sesión tendrá un menú propio con:
