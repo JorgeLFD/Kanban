@@ -48,13 +48,4 @@ export class HomeComponent implements OnInit {
       error: (err: HttpErrorResponse) => this.boardsError.set(this.apiError.getMessage(err))
     });
   }
-
-  logout(): void {
-    this.authService.logout().subscribe({
-      error: () => {
-        // El servicio ya maneja la navegacion y limpieza del estado
-        // incluso en caso de error. No hay accion adicional aqui.
-      }
-    });
-  }
 }

@@ -136,7 +136,7 @@
                   </button>
                   @if (hasTaskActions()) {
                     <div class="task-actions">
-                      @if (canMoveTasks()) {
+                      @if (showMoveArrows()) {
                       <button type="button" (click)="move(task, 'left')" [disabled]="busy() || !canMove(task, 'left')"
                               aria-label="Mover a la columna anterior" title="Columna anterior">&larr;</button>
                       <button type="button" (click)="move(task, 'up')" [disabled]="busy() || !canMove(task, 'up')"

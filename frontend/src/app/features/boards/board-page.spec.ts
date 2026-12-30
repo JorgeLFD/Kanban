@@ -11,7 +11,7 @@ import { BoardRealtimeService } from '../../core/services/board-realtime.service
 import {
   BoardApiService, BoardResponse, ColumnResponse, SwimlaneResponse, TaskResponse
 } from '../../core/services/board-api.service';
-import { testBoard } from './test-boards';
+import { testBoard, testUser } from './test-boards';
 
 function board(archivedAt: string | null = null): BoardResponse {
   return testBoard({ archivedAt });
@@ -69,7 +69,7 @@ describe('BoardPageComponent', () => {
       providers: [
         provideRouter([]),
         { provide: BoardApiService, useValue: api },
-        { provide: AuthService, useValue: { user: signal({ id: 'u1' }).asReadonly(), sessionExpired: vi.fn() } }
+        { provide: AuthService, useValue: { user: signal(testUser('u1', true)).asReadonly(), sessionExpired: vi.fn() } }
       ]
     }).overrideComponent(BoardPageComponent, {
       set: { providers: [{ provide: BoardRealtimeService, useValue: realtime }] }
@@ -147,7 +147,7 @@ describe('BoardPageComponent', () => {
     const card = element.querySelector('.task-card')!;
     expect(card.classList).toContain('cdk-drag');
     expect(card.classList).not.toContain('cdk-drag-disabled');
-    // Los botones de flecha siguen: son la alternativa de teclado.
+    // Con la opción «Mostrar flechas» encendida siguen las flechas, la alternativa de teclado.
     expect(card.querySelector('[aria-label="Mover a la columna siguiente"]')).not.toBeNull();
   });
 

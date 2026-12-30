@@ -11,7 +11,7 @@ import { FlashMessageService } from '../../core/services/flash-message.service';
 import {
   BoardApiService, BoardResponse, ColumnResponse, SwimlaneResponse, TaskResponse
 } from '../../core/services/board-api.service';
-import { memberView } from './test-boards';
+import { memberView, testUser } from './test-boards';
 
 /** Pantalla del tablero segun los permisos de quien mira (diseno 2b §6.2 y §7, criterios 4, 7 y 9). */
 
@@ -76,7 +76,7 @@ describe('BoardPageComponent segun permisos', () => {
       providers: [
         provideRouter([]),
         { provide: BoardApiService, useValue: api },
-        { provide: AuthService, useValue: { user: signal({ id: 'u2' }).asReadonly(), sessionExpired: vi.fn() } }
+        { provide: AuthService, useValue: { user: signal(testUser('u2', true)).asReadonly(), sessionExpired: vi.fn() } }
       ]
     }).overrideComponent(BoardPageComponent, {
       set: { providers: [{ provide: BoardRealtimeService, useValue: realtime }] }

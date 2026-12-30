@@ -3,6 +3,12 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, catchError, tap, throwError, of, map } from 'rxjs';
 import { Router } from '@angular/router';
 
+/** Opciones de la interfaz guardadas en el servidor con el usuario («Mi cuenta»). */
+export interface UserPreferences {
+  /** Accesibilidad: mostrar las flechas ← ↑ ↓ → de las tarjetas. Desactivada por defecto. */
+  showMoveArrows: boolean;
+}
+
 export interface User {
   id: string;
   username: string;
@@ -10,6 +16,7 @@ export interface User {
   role: 'ADMIN' | 'USER';
   active: boolean;
   createdAt: string;
+  preferences: UserPreferences;
 }
 
 export type AuthState = 'unknown' | 'authenticated' | 'unauthenticated';
@@ -120,6 +127,14 @@ export class AuthService {
         return throwError(() => error);
       })
     );
+  }
+
+  /**
+   * El servidor devolvió el usuario con sus datos cambiados desde «Mi cuenta» (nombre u opciones): se ve al momento
+   * en todas las pantallas que lo leen (menú de usuario, flechas del tablero).
+   */
+  updateUser(user: User): void {
+    this._user.set(user);
   }
 
   /**

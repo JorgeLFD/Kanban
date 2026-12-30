@@ -1,7 +1,9 @@
 package com.kanban.users.controller;
 
+import com.kanban.auth.dto.UserResponse;
 import com.kanban.users.dto.*;
 import com.kanban.users.service.UserService;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,7 +26,9 @@ import java.util.UUID;
  *   POST   /api/users/{id}/invitation-token — generar token
  *
  * Endpoints del propio usuario (requieren autenticacion):
- *   POST   /api/users/me/password            — cambiar contrasena
+ *   PUT    /api/users/me                     — cambiar el nombre visible («Mi cuenta»)
+ *   PUT    /api/users/me/preferences         — opciones de la interfaz (solo USER)
+ *   POST   /api/users/me/password            — cambiar contrasena (cierra las demas sesiones)
  *
  * Endpoint publico (sin autenticacion):
  *   POST   /api/users/set-password           — establecer contrasena con token
@@ -92,13 +96,35 @@ public class UserController {
     }
 
     /**
-     * El propio usuario cambia su contrasena. Requiere autenticacion.
+     * «Mi cuenta»: el propio usuario cambia su nombre visible. El usuario sale siempre de la sesion.
+     */
+    @PutMapping("/me")
+    public UserResponse updateMyAccount(
+            @Valid @RequestBody UpdateMyAccountRequest request,
+            @AuthenticationPrincipal UserDetails principal) {
+        return userService.updateMyAccount(principal.getUsername(), request);
+    }
+
+    /**
+     * «Mi cuenta»: opciones de la interfaz. Solo USER; el ADMIN no mueve tareas (especificacion P2).
+     */
+    @PutMapping("/me/preferences")
+    @PreAuthorize("hasRole('USER')")
+    public UserResponse updatePreferences(
+            @Valid @RequestBody UpdatePreferencesRequest request,
+            @AuthenticationPrincipal UserDetails principal) {
+        return userService.updatePreferences(principal.getUsername(), request);
+    }
+
+    /**
+     * El propio usuario cambia su contrasena. Requiere autenticacion. Cierra sus demas sesiones y conserva esta.
      */
     @PostMapping("/me/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changePassword(
             @Valid @RequestBody ChangePasswordRequest request,
-            @AuthenticationPrincipal UserDetails principal) {
-        userService.changePassword(principal.getUsername(), request);
+            @AuthenticationPrincipal UserDetails principal,
+            HttpSession session) {
+        userService.changePassword(principal.getUsername(), session.getId(), request);
     }
 }

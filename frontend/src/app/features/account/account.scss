@@ -1,0 +1,46 @@
+// Solo la distribución de «Mi cuenta». Campos, avisos y botones son comunes (src/styles/_components.scss).
+
+.account-page {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+
+  h1 { font-size: 1.6rem; margin: 0.5rem 0 0.25rem; }
+}
+
+.account-username {
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  margin-bottom: 1.25rem;
+}
+
+.account-section {
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.25rem;
+
+  h2 { font-size: 1.1rem; margin-bottom: 0.25rem; }
+  h3 { font-size: 0.95rem; margin: 0.75rem 0 0.5rem; }
+  .alert { margin: 0 0 0.75rem; }
+}
+
+.hint {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  margin: 0 0 1rem;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  input { width: 1.15rem; height: 1.15rem; }
+}
+
+#show-move-arrows-hint { margin-top: 0.25rem; }

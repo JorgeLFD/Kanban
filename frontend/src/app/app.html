@@ -1,4 +1,9 @@
-﻿<!-- Componente raiz: solo contiene el router-outlet.
-     Cada ruta renderiza su propio componente aqui. -->
+<!-- Componente raiz: barra superior con el menu de usuario (solo con sesion, «Mi cuenta» P3) y la pantalla de la
+     ruta debajo. -->
+@if (auth.isAuthenticated()) {
+  <header class="app-bar">
+    <app-user-menu />
+  </header>
+}
 
 <router-outlet />

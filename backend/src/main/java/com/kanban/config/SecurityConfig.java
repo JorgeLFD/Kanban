@@ -246,20 +246,23 @@ public class SecurityConfig {
                                         FilterChain filterChain) throws ServletException, IOException {
             var authentication = org.springframework.security.core.context.SecurityContextHolder
                     .getContext().getAuthentication();
-            if (request.getSession(false) != null
-                    && sessionRegistry.getSessionInformation(request.getSession(false).getId()) != null
+            var session = request.getSession(false);
+            var info = session == null ? null : sessionRegistry.getSessionInformation(session.getId());
+            if (info != null
                     && authentication != null && authentication.isAuthenticated()
                     && !(authentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken)) {
-                boolean active = userRepository.findByUsername(authentication.getName())
+                // Una sesion caducada (la marca UserService al desactivar la cuenta o al cambiar la contrasena desde
+                // otra sesion, «Mi cuenta» P4) o de una cuenta desactivada ya no sirve: se cierra y se responde 401.
+                boolean active = !info.isExpired() && userRepository.findByUsername(authentication.getName())
                         .map(AppUser::isActive)
                         .orElse(false);
                 if (!active) {
-                    var session = request.getSession(false);
-                    if (session != null) session.invalidate();
+                    sessionRegistry.removeSessionInformation(session.getId());
+                    session.invalidate();
                     org.springframework.security.core.context.SecurityContextHolder.clearContext();
                     entryPoint.commence(request, response,
                             new org.springframework.security.authentication.AuthenticationServiceException(
-                                    "Cuenta desactivada"));
+                                    "Sesion cerrada"));
                     return;
                 }
             }

@@ -1,5 +1,6 @@
 package com.kanban.users.service;
 
+import com.kanban.auth.dto.UserResponse;
 import com.kanban.shared.exception.ErrorCode;
 import com.kanban.shared.exception.KanbanException;
 import com.kanban.users.dto.*;
@@ -9,6 +10,7 @@ import com.kanban.users.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.session.SessionInformation;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -106,7 +108,7 @@ public class UserService {
             }
         }
         user.setActive(active);
-        if (!active) { expireUserSessions(user.getUsername()); }
+        if (!active) { expireUserSessions(user.getUsername(), null); }
         log.info("Usuario '{}' {}.", user.getUsername(), active ? "activado" : "desactivado");
         return UserAdminResponse.from(user);
     }
@@ -143,15 +145,42 @@ public class UserService {
         log.info("Contrasena establecida mediante token para usuario '{}'", user.getUsername());
     }
 
+    /**
+     * El propio usuario cambia su contrasena. Si la actual es correcta, se marcan como caducadas sus demas sesiones
+     * (otros navegadores y dispositivos) y se conserva {@code currentSessionId}, la de la peticion (especificacion
+     * «Mi cuenta», P4). {@code SecurityConfig.ActiveUserFilter} rechaza con 401 la siguiente peticion de una sesion
+     * caducada.
+     */
     @Transactional
-    public void changePassword(String username, ChangePasswordRequest req) {
-        AppUser user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new KanbanException(ErrorCode.USER_NOT_FOUND, HttpStatus.NOT_FOUND));
+    public void changePassword(String username, String currentSessionId, ChangePasswordRequest req) {
+        AppUser user = requireUser(username);
         if (!passwordEncoder.matches(req.currentPassword(), user.getPasswordHash())) {
             throw new KanbanException(ErrorCode.WRONG_CURRENT_PASSWORD, HttpStatus.UNPROCESSABLE_ENTITY);
         }
         user.setPasswordHash(passwordEncoder.encode(req.newPassword()));
+        expireUserSessions(username, currentSessionId);
         log.info("Contrasena cambiada para usuario '{}'", username);
+    }
+
+    /** El propio usuario cambia su nombre visible desde «Mi cuenta». */
+    @Transactional
+    public UserResponse updateMyAccount(String username, UpdateMyAccountRequest req) {
+        AppUser user = requireUser(username);
+        user.setDisplayName(req.displayName().strip());
+        return UserResponse.from(user);
+    }
+
+    /** El propio usuario guarda sus opciones de la interfaz. Solo USER: el ADMIN no mueve tareas (P2). */
+    @Transactional
+    public UserResponse updatePreferences(String username, UpdatePreferencesRequest req) {
+        AppUser user = requireUser(username);
+        user.setShowMoveArrows(req.showMoveArrows());
+        return UserResponse.from(user);
+    }
+
+    private AppUser requireUser(String username) {
+        return userRepository.findByUsername(username)
+                .orElseThrow(() -> new KanbanException(ErrorCode.USER_NOT_FOUND, HttpStatus.NOT_FOUND));
     }
 
     private AppUser requireUser(UUID id) {
@@ -165,13 +194,15 @@ public class UserService {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    private void expireUserSessions(String username) {
+    /** Marca como caducadas las sesiones de {@code username}, salvo {@code keepSessionId} (puede ser null). */
+    private void expireUserSessions(String username, String keepSessionId) {
         sessionRegistry.getAllPrincipals().stream()
                 .filter(UserDetails.class::isInstance)
                 .map(p -> (UserDetails) p)
                 .filter(u -> u.getUsername().equals(username))
                 .flatMap(u -> sessionRegistry.getAllSessions(u, false).stream())
-                .forEach(si -> si.expireNow());
+                .filter(si -> !si.getSessionId().equals(keepSessionId))
+                .forEach(SessionInformation::expireNow);
         log.info("Sesiones expiradas para usuario '{}'", username);
     }
 }
