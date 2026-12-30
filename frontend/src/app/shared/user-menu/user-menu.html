@@ -1,0 +1,20 @@
+@if (auth.user(); as user) {
+  <button class="user-menu-button" type="button" [cdkMenuTriggerFor]="menu"
+          [attr.aria-label]="'Menú de ' + user.displayName">
+    <span class="user-menu-name">{{ user.displayName }}</span>
+    <span class="user-menu-caret" aria-hidden="true">▾</span>
+  </button>
+
+  <ng-template #menu>
+    <div class="user-menu" cdkMenu>
+      <a class="user-menu-item" cdkMenuItem routerLink="/account">Mi cuenta</a>
+      @if (user.role === 'ADMIN') {
+        <a class="user-menu-item" cdkMenuItem routerLink="/admin/users">Administrar usuarios</a>
+      }
+      <button class="user-menu-item" type="button" cdkMenuItem (cdkMenuItemTriggered)="logout()"
+              [disabled]="auth.loading()">
+        {{ auth.loading() ? 'Cerrando…' : 'Cerrar sesión' }}
+      </button>
+    </div>
+  </ng-template>
+}

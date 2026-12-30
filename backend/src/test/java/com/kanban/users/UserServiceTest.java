@@ -181,7 +181,7 @@ class UserServiceTest {
         when(userRepository.findByUsername("eve")).thenReturn(Optional.of(user));
 
         ChangePasswordRequest req = new ChangePasswordRequest("vieja123", "nueva456");
-        userService.changePassword("eve", req);
+        userService.changePassword("eve", "sesion-actual", req);
 
         assertThat(passwordEncoder.matches("nueva456", user.getPasswordHash())).isTrue();
     }
@@ -194,7 +194,7 @@ class UserServiceTest {
 
         ChangePasswordRequest req = new ChangePasswordRequest("incorrecta", "nueva456");
 
-        assertThatThrownBy(() -> userService.changePassword("frank", req))
+        assertThatThrownBy(() -> userService.changePassword("frank", "sesion-actual", req))
                 .isInstanceOf(KanbanException.class)
                 .satisfies(ex -> assertThat(((KanbanException) ex).getCode())
                         .isEqualTo(ErrorCode.WRONG_CURRENT_PASSWORD));

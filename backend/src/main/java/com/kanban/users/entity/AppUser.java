@@ -67,6 +67,10 @@ public class AppUser {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    /** Opcion de la interfaz «Mostrar flechas para mover tareas» (V11). Desactivada por defecto. */
+    @Column(name = "show_move_arrows", nullable = false)
+    private boolean showMoveArrows;
+
     /** Hash BCrypt del token de invitacion. NULL cuando no hay token activo. */
     @Column(name = "invitation_token_hash")
     private String invitationTokenHash;
@@ -138,6 +142,9 @@ public class AppUser {
 
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+
+    public boolean isShowMoveArrows() { return showMoveArrows; }
+    public void setShowMoveArrows(boolean showMoveArrows) { this.showMoveArrows = showMoveArrows; }
 
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

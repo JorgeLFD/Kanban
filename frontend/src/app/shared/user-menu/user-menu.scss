@@ -1,0 +1,32 @@
+// Botón del menú de usuario. La lista abierta vive en la capa flotante del CDK (fuera del componente), así que sus
+// estilos están en src/styles/_user-menu.scss.
+
+:host { display: inline-block; }
+
+.user-menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 14rem;
+  min-height: 2rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-heading);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover, &[aria-expanded='true'] { border-color: var(--color-primary); }
+  &:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+}
+
+.user-menu-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-menu-caret { font-size: 0.7rem; color: var(--color-text-muted); }

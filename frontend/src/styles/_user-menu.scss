@@ -1,0 +1,32 @@
+// Lista abierta del menú de usuario (src/app/shared/user-menu). La pone @angular/cdk/menu en la capa flotante, fuera
+// del componente, como la copia arrastrada de _drag-drop.scss.
+
+.user-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+  margin-top: 0.25rem;
+  padding: 0.25rem 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card-strong);
+}
+
+.user-menu-item {
+  display: block;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.55rem 1rem;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover, &:focus { background: var(--color-primary-soft); outline: none; }
+  &:disabled { opacity: 0.5; cursor: default; }
+}

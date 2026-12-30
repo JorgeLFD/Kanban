@@ -13,7 +13,8 @@ const mockUser: User = {
   displayName: 'Test User',
   role: 'USER',
   active: true,
-  createdAt: '2026-01-01T00:00:00Z'
+  createdAt: '2026-01-01T00:00:00Z',
+  preferences: { showMoveArrows: false }
 };
 
 describe('sessionInitializer', () => {

@@ -139,8 +139,13 @@ export class BoardPageComponent implements OnInit {
   readonly canOpenBoardSettings = computed(() => this.canEditBoard() || this.canArchiveBoard());
   readonly canRestoreBoard = computed(() => canRestoreBoard(this.board()));
   readonly canManageMembers = computed(() => canManageMembers(this.board()));
+  /**
+   * Flechas ← ↑ ↓ → de las tarjetas: solo con la opcion de accesibilidad «Mostrar flechas para mover tareas» de
+   * «Mi cuenta» (desactivada por defecto) y con el permiso de mover. Sin ella, las tareas se mueven arrastrando.
+   */
+  readonly showMoveArrows = computed(() => this.canMoveTasks() && this.auth.user()?.preferences?.showMoveArrows === true);
   /** Tiene algun boton en la tarjeta: flechas o Archivar. */
-  readonly hasTaskActions = computed(() => this.canMoveTasks() || this.canArchiveTasks());
+  readonly hasTaskActions = computed(() => this.showMoveArrows() || this.canArchiveTasks());
   /** Sin ningun permiso de escritura en este tablero (Lector, archivado o ADMIN). */
   readonly readOnlyView = computed(() => isReadOnlyFor(this.board()));
   readonly sortedSwimlanes = computed(() => [...this.swimlanes()].sort((a, b) => a.position - b.position));

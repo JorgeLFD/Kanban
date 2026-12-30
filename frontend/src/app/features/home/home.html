@@ -4,21 +4,6 @@
       <h1>Kanban</h1>
       <p class="subtitle">Gestion de tareas para equipos</p>
     </div>
-
-    @if (authService.user()) {
-      <div class="user-info">
-        <span class="user-name">{{ authService.user()!.displayName }}</span>
-        <span class="user-role">{{ authService.user()!.role }}</span>
-        @if (authService.user()!.role === 'ADMIN') {
-          <a class="link nav-link" routerLink="/admin/users">Administrar usuarios</a>
-        }
-        <button class="logout-button"
-                (click)="logout()"
-                [disabled]="authService.loading()">
-          {{ authService.loading() ? 'Cerrando...' : 'Cerrar sesion' }}
-        </button>
-      </div>
-    }
   </header>
 
   <section class="welcome-card">

@@ -1,0 +1,99 @@
+<main class="account-page">
+  <a class="back-link" routerLink="/">&larr; Tableros</a>
+  <h1>Mi cuenta</h1>
+  @if (user(); as current) {
+    <p class="account-username">Entras como <strong>{{ current.username }}</strong></p>
+  }
+
+  <section class="account-section" aria-labelledby="name-title">
+    <h2 id="name-title">Nombre visible</h2>
+    <p class="hint">Es el nombre que ven los demás en los tableros.</p>
+    <form [formGroup]="nameForm" (ngSubmit)="saveName()" novalidate>
+      <div class="form-group">
+        <label for="display-name">Nombre visible</label>
+        <input id="display-name" type="text" formControlName="displayName" maxlength="100" autocomplete="name"
+               [attr.aria-invalid]="nameForm.controls.displayName.invalid && nameForm.controls.displayName.touched"
+               aria-describedby="display-name-error" />
+        @if (nameForm.controls.displayName.invalid && nameForm.controls.displayName.touched) {
+          <span class="field-error" id="display-name-error">
+            {{ nameForm.controls.displayName.hasError('maxlength') ? 'Como mucho 100 caracteres.' : 'El nombre es obligatorio.' }}
+          </span>
+        }
+      </div>
+      @if (nameError()) { <p class="alert alert-error" role="alert">{{ nameError() }}</p> }
+      @if (nameMessage()) { <p class="alert alert-success" role="status">{{ nameMessage() }}</p> }
+      <button class="btn btn-primary" type="submit" [disabled]="nameSaving()">
+        {{ nameSaving() ? 'Guardando…' : 'Guardar nombre' }}
+      </button>
+    </form>
+  </section>
+
+  <section class="account-section" aria-labelledby="password-title">
+    <h2 id="password-title">Contraseña</h2>
+    <p class="hint">Al cambiarla se cierran tus sesiones en otros dispositivos y navegadores; en este sigues dentro.</p>
+    <form [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
+      <!-- Campo oculto con el usuario, para que el gestor de contraseñas del navegador sepa de qué cuenta es. Lleva su
+           etiqueta, pero ni se ve, ni lo recorre el tabulador, ni lo lee un lector de pantalla. -->
+      <div class="visually-hidden" aria-hidden="true">
+        <label for="account-username">Usuario</label>
+        <input id="account-username" type="text" autocomplete="username" [value]="user()?.username ?? ''"
+               tabindex="-1" readonly />
+      </div>
+      <div class="form-group">
+        <label for="current-password">Contraseña actual</label>
+        <input id="current-password" type="password" formControlName="currentPassword" autocomplete="current-password"
+               (input)="clearWrongCurrentPassword()"
+               [attr.aria-invalid]="wrongCurrentPassword() || (passwordForm.controls.currentPassword.invalid && passwordForm.controls.currentPassword.touched)"
+               aria-describedby="current-password-error" />
+        @if (wrongCurrentPassword()) {
+          <span class="field-error" id="current-password-error" role="alert">La contraseña actual no es correcta.</span>
+        } @else if (passwordForm.controls.currentPassword.invalid && passwordForm.controls.currentPassword.touched) {
+          <span class="field-error" id="current-password-error">Escribe tu contraseña actual.</span>
+        }
+      </div>
+      <div class="form-group">
+        <label for="new-password">Nueva contraseña</label>
+        <input id="new-password" type="password" formControlName="newPassword" autocomplete="new-password"
+               [attr.aria-invalid]="passwordForm.controls.newPassword.invalid && passwordForm.controls.newPassword.touched"
+               aria-describedby="new-password-error" />
+        @if (passwordForm.controls.newPassword.invalid && passwordForm.controls.newPassword.touched) {
+          <span class="field-error" id="new-password-error">Al menos 8 caracteres.</span>
+        }
+      </div>
+      <div class="form-group">
+        <label for="repeat-password">Repite la nueva contraseña</label>
+        <input id="repeat-password" type="password" formControlName="repeatPassword" autocomplete="new-password"
+               [attr.aria-invalid]="passwordForm.controls.repeatPassword.touched && (passwordForm.controls.repeatPassword.invalid || passwordForm.hasError('mismatch'))"
+               aria-describedby="repeat-password-error" />
+        @if (passwordForm.controls.repeatPassword.touched && passwordForm.hasError('mismatch')) {
+          <span class="field-error" id="repeat-password-error">Las dos contraseñas nuevas no coinciden.</span>
+        } @else if (passwordForm.controls.repeatPassword.invalid && passwordForm.controls.repeatPassword.touched) {
+          <span class="field-error" id="repeat-password-error">Repite la nueva contraseña.</span>
+        }
+      </div>
+      @if (passwordError()) { <p class="alert alert-error" role="alert">{{ passwordError() }}</p> }
+      @if (passwordMessage()) { <p class="alert alert-success" role="status">{{ passwordMessage() }}</p> }
+      <button class="btn btn-primary" type="submit" [disabled]="passwordSaving()">
+        {{ passwordSaving() ? 'Cambiando…' : 'Cambiar contraseña' }}
+      </button>
+    </form>
+  </section>
+
+  @if (showPreferences()) {
+    <section class="account-section" aria-labelledby="preferences-title">
+      <h2 id="preferences-title">Opciones de la interfaz</h2>
+      <p class="hint">Se guardan con tu cuenta y te siguen en cualquier dispositivo.</p>
+      <h3>Accesibilidad</h3>
+      <label class="checkbox">
+        <input type="checkbox" id="show-move-arrows" [checked]="user()?.preferences?.showMoveArrows === true"
+               [disabled]="arrowsSaving()" (change)="setShowMoveArrows($event)" aria-describedby="show-move-arrows-hint" />
+        Mostrar flechas para mover tareas
+      </label>
+      <p class="hint" id="show-move-arrows-hint">
+        Añade a cada tarjeta los botones ← ↑ ↓ → para moverla sin arrastrar, también con el teclado o un lector de pantalla.
+      </p>
+      @if (preferencesError()) { <p class="alert alert-error" role="alert">{{ preferencesError() }}</p> }
+      @if (preferencesMessage()) { <p class="alert alert-success" role="status">{{ preferencesMessage() }}</p> }
+    </section>
+  }
+</main>

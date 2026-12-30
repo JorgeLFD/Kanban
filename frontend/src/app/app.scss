@@ -1,0 +1,10 @@
+// Barra superior con el menú de usuario, en todas las pantallas con sesión («Mi cuenta», P3).
+.app-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  height: var(--app-bar-height);
+  padding: 0 1.25rem;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border-faint);
+}

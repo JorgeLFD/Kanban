@@ -59,7 +59,7 @@ Todo lo que necesita enviar correos se hace junto, en un bloque propio:
 
 ### ARCH-006 — «Mi cuenta»: datos propios y opciones de la interfaz
 
-**Estado:** Decidido por el PO el 27/11/2026. Pendiente de especificación; unidad propia, después de la 2b-3. Su orden respecto a la 2b-4 lo decide el PO.
+**Estado:** Especificación [`mi-cuenta-especificacion.md`](mi-cuenta-especificacion.md) aprobada por el PO el 30/12/2026; implementada en la rama `feat/mi-cuenta`, pendiente de publicar.
 **Decidido en:** revisión de la unidad 2b-3 (miembros en pantalla)
 
 Cada usuario con sesión tendrá un menú propio con:
