@@ -91,13 +91,14 @@ La referencia técnica aprobada excluye, salvo decisión expresa posterior, micr
 | Hito 2b: miembros, permisos, pasar la propiedad y pantalla según permisos | PUBLICADO y VALIDADO; aprobado por el PO el 30/11/2026 | [`INFORME-CIERRE-HITO-2B.md`](INFORME-CIERRE-HITO-2B.md); PR #11 a #15 |
 | Crear columnas y swimlanes en el sitio | PUBLICADO y VALIDADO el 30/11/2026 | PR #16 |
 | «Mi cuenta»: contraseña, nombre visible, opción de flechas y menú de usuario | PUBLICADO y VALIDADO el 30/12/2026 | [`mi-cuenta-especificacion.md`](mi-cuenta-especificacion.md); PR #17 |
+| Primer rediseño visual, ya como **Kanbanana**: presentación nueva, paleta amarilla y azul marino, acceso, lista de tableros, tablero y ficha | PUBLICADO y VALIDADO el 30/12/2026 | [`rediseno-visual-especificacion.md`](rediseno-visual-especificacion.md); PR #19 |
 | Pasos manuales aplazados por el PO | PENDIENTE, sin prioridad | Tableta y móvil reales; persistencia tras reinicio con la base de desarrollo (`PROJECT_STATUS.md`, punto 2) |
 
-Últimas cifras: servidor 253/253 pruebas, pantalla 147/147, `ng build` sin avisos. SonarQube al día: ninguna incidencia nueva pendiente; el *quality gate* sigue en rojo por las de estilo aceptadas y por la cobertura 0 % (`QUAL-003`).
+Últimas cifras: servidor 253/253 pruebas, pantalla 186/186, `ng build` sin avisos. SonarQube al día: ninguna incidencia nueva pendiente (frontend, 16, las mismas que antes del rediseño); el *quality gate* sigue en rojo por las de estilo aceptadas y por la cobertura 0 % (`QUAL-003`).
 
 ### 2.3. Estado operativo inmediato
 
-No hay ninguna unidad en curso. **Orden decidido por el PO (30/12/2026):** 1) primer rediseño visual: tablero, ficha de la tarea, pantalla de acceso, lista de tableros y una **página de presentación nueva** (pública, antes del acceso); 2) Hito 3, sobre el aspecto nuevo; 3) puesta en producción y bloque de correo, juntos al final, porque el correo necesita la dirección real y los secretos del servidor de producción. Para que el rediseño deje sitio a lo que vendrá, el alcance aproximado del Hito 3 está en [`hito-3-alcance-aproximado.md`](hito-3-alcance-aproximado.md) (borrador, no aprobado). Sustituye a la decisión del 30/11/2026 de dejar el rediseño para el final.
+No hay ninguna unidad en curso. **Orden decidido por el PO (30/12/2026):** 1) primer rediseño visual (**TERMINADO**: publicado como Kanbanana el 30/12/2026, PR #19); 2) Hito 3, sobre el aspecto nuevo; 3) puesta en producción y bloque de correo, juntos al final, porque el correo necesita la dirección real y los secretos del servidor de producción. Para que el rediseño deje sitio a lo que vendrá, el alcance aproximado del Hito 3 está en [`hito-3-alcance-aproximado.md`](hito-3-alcance-aproximado.md) (borrador, no aprobado). Sustituye a la decisión del 30/11/2026 de dejar el rediseño para el final.
 
 ## 3. Hoja de ruta por hitos
 
@@ -145,7 +146,6 @@ La secuencia siguiente combina los hitos reconocidos en la documentación histó
 ### Bloques decididos por el PO, pendientes de especificación
 
 - **Correo electrónico** ([`ARCH-005`](TECHNICAL_BACKLOG.md)): servicio de envío, registro libre con confirmación, invitar a un tablero por correo, recuperación de contraseña (`ARCH-004`) y cambiar el propio correo. No se implementa nada hasta que se apruebe.
-- **Primer rediseño visual (siguiente, decisión del PO del 30/12/2026):** tablero (cabecera, columnas, tarjetas y ficha de la tarea), pantalla de acceso, lista de tableros y una página de presentación nueva. Las demás pantallas heredan los colores y las letras. Se hace sobre `frontend/src/styles/_tokens.scss` y `_components.scss`. Encargos apuntados: el «⊕» de insertar columnas y swimlanes y su línea, más translúcidos; el color de la tarea como barrita lateral en la tarjeta y barrita superior en la ficha (sin teñir el fondo); todos los textos en español; dejar sitio a lo del Hito 3. Necesita una especificación corta aprobada por el PO.
 
 ### Hito 3 — Evolución de las funcionalidades de tareas
 
@@ -185,7 +185,7 @@ El frontend se integra dentro de los hitos, no como una especificación paralela
 - **Hito 1:** login/logout, sesión, errores de autenticación y administración de usuarios. TERMINADO.
 - **Hito 2a:** tablero, columnas, swimlanes, tarjetas, ficha de la tarea, arrastre, WIP, archivo, búsqueda, errores, carga, responsive y reconexión. TERMINADO.
 - **Hito 2b:** lista de tableros con su tipo de acceso, diálogo de miembros con perfiles, pasar la propiedad y botones según permisos, que se ajustan solos al cambiar los permisos. TERMINADO.
-- **Después:** crear columnas y swimlanes en el sitio y «Mi cuenta» (TERMINADOS); rediseño visual (pendiente); Hito 3, solo después de aprobar cada funcionalidad.
+- **Después:** crear columnas y swimlanes en el sitio, «Mi cuenta» y el primer rediseño visual, ya como Kanbanana (TERMINADOS); Hito 3, solo después de aprobar cada funcionalidad.
 
 ### Tiempo real y conflictos
 
@@ -269,7 +269,6 @@ Cada unidad debe recorrer este ciclo, sin confundir estados:
 | Elemento | Estado | Fuente/relación |
 |---|---|---|
 | Bloque de correo (registro, invitación por correo, recuperación y cambio de correo) | Decidido; especificación PENDIENTE | `ARCH-005`, `ARCH-004` |
-| Primer rediseño visual (tablero, ficha, acceso, lista de tableros y página de presentación) | SIGUIENTE; especificación PENDIENTE | Decisión del PO del 30/12/2026 |
 | Prueba en tableta y móvil reales; persistencia tras reinicio | Aplazado por el PO, sin prioridad | `PROJECT_STATUS.md`, punto 2 |
 | Alcance e incrementos de Hito 3 | Alcance aproximado elegido (borrador); incrementos POR DEFINIR | [`hito-3-alcance-aproximado.md`](hito-3-alcance-aproximado.md) |
 | Cookies seguras, HTTPS, SameSite, proxy y CSRF de producción | PENDIENTE / POR DEFINIR según decisión de despliegue | `SEC-001`, `QUAL-002` |
