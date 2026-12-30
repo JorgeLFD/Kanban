@@ -1,6 +1,6 @@
 # Hito 3 — Alcance aproximado
 
-- **Estado:** BORRADOR de trabajo (30/12/2026), con lo elegido por el PO. **No es una especificación aprobada.** Sirve para que el primer rediseño visual deje sitio en la tarjeta y en la ficha a lo que vendrá. Cada punto tendrá después su especificación, su diseño y sus pruebas.
+- **Estado:** BORRADOR de trabajo (30/12/2026), con lo elegido por el PO. **No es una especificación aprobada.** **Sustituido por [`hito-3-especificacion-funcional-v1.0.md`](hito-3-especificacion-funcional-v1.0.md)**, que recoge todo lo de aquí con las decisiones del PO. Sirve para que el primer rediseño visual deje sitio en la tarjeta y en la ficha a lo que vendrá. Cada punto tendrá después su especificación, su diseño y sus pruebas.
 - **Referencia visual del PO:** `C:\dev\ejemplos_disenho_tablero\ejemplo_detalle_tarjeta.jpg` (ficha de una tarea). Solo como idea de distribución: **todos los textos de la aplicación van en español** («Creada», «Miembros», «Fecha límite», «Comentarios»…, nunca «Created», «Members», «Due date», «Comments»).
 
 ## 1. Qué entra (elegido por el PO el 30/12/2026)
