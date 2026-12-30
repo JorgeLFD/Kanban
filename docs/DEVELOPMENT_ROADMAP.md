@@ -98,7 +98,7 @@ La referencia técnica aprobada excluye, salvo decisión expresa posterior, micr
 
 ### 2.3. Estado operativo inmediato
 
-No hay ninguna unidad en curso. **Orden decidido por el PO (30/12/2026):** 1) primer rediseño visual (**TERMINADO**: publicado como Kanbanana el 30/12/2026, PR #19); 2) Hito 3, sobre el aspecto nuevo; 3) puesta en producción y bloque de correo, juntos al final, porque el correo necesita la dirección real y los secretos del servidor de producción. Para que el rediseño deje sitio a lo que vendrá, el alcance aproximado del Hito 3 está en [`hito-3-alcance-aproximado.md`](hito-3-alcance-aproximado.md) (borrador, no aprobado). Sustituye a la decisión del 30/11/2026 de dejar el rediseño para el final.
+No hay ninguna unidad en curso. **Orden decidido por el PO (30/12/2026):** 1) primer rediseño visual (**TERMINADO**: publicado como Kanbanana el 30/12/2026, PR #19); 2) Hito 3, sobre el aspecto nuevo; 3) puesta en producción y bloque de correo, juntos al final, porque el correo necesita la dirección real y los secretos del servidor de producción. **Especificación del Hito 3 aprobada por el PO el 30/12/2026:** [`hito-3-especificacion-funcional-v1.0.md`](hito-3-especificacion-funcional-v1.0.md); siguiente unidad, 3-0 (diseño técnico). Sustituye a la decisión del 30/11/2026 de dejar el rediseño para el final.
 
 ## 3. Hoja de ruta por hitos
 
@@ -150,12 +150,12 @@ La secuencia siguiente combina los hitos reconocidos en la documentación histó
 ### Hito 3 — Evolución de las funcionalidades de tareas
 
 - **Objetivo:** ampliar las tareas después de estabilizar el ciclo de vida mínimo de Hito 2a.
-- **Alcance aproximado elegido por el PO (30/12/2026, borrador):** descripción, color de la tarea, fecha límite, comentarios, asignar miembros, prioridad y filtros avanzados; quedan fuera etiquetas, seguir una tarea, historial, subtareas y temporizador. Ver [`hito-3-alcance-aproximado.md`](hito-3-alcance-aproximado.md). Va después del primer rediseño.
+- **Especificación aprobada por el PO (30/12/2026):** [`hito-3-especificacion-funcional-v1.0.md`](hito-3-especificacion-funcional-v1.0.md). Descripción, color de la tarea, prioridad, fecha límite, responsables, comentarios y filtros avanzados; quedan fuera etiquetas, seguir una tarea, historial, subtareas, temporizador y cualquier aviso. Sin permisos nuevos: todo lo pide `TASK_EDIT`. Sustituye al borrador [`hito-3-alcance-aproximado.md`](hito-3-alcance-aproximado.md).
 - **Alcance conocido:** la especificación pospone a Hito 3 el historial funcional de tareas, filtros avanzados y personalización avanzada del color; el README histórico también enumera búsqueda/filtros e informes/exportación CSV como trabajo posterior. Solo se consideran comprometidos los elementos que la documentación aprobada atribuye expresamente a este hito.
-- **Incrementos/unidades:** no hay descomposición aprobada en las fuentes revisadas. **POR DEFINIR.**
-- **Dependencias:** Hitos 2a y 2b, ya terminados; decisiones funcionales específicas de cada ampliación. Las funciones nuevas que cambien un tablero tendrán que decir qué permiso de los 12 piden, o si hace falta uno nuevo.
-- **Estado actual:** POR DEFINIR; no se atribuyen características adicionales.
-- **Aprobado:** únicamente las posposiciones y atribuciones explícitas citadas. No están aprobados aquí comentarios, etiquetas, prioridades, asignación, subtareas, fechas límite, informes, temporizador u otras capacidades excluidas de Hito 2a.
+- **Unidades (especificación §13, orden aprobado por el PO):** 3-0 diseño técnico; 3-1 descripción y color; 3-2 prioridad y fecha límite; 3-3 responsables; 3-4 comentarios; 3-5 filtros; 3-6 cierre del Hito 3. Una por sesión, cada una con servidor, pantalla, pruebas y su PR.
+- **Dependencias:** Hitos 2a y 2b y el primer rediseño visual, ya terminados.
+- **Estado actual:** especificación APROBADA; siguiente, 3-0 (diseño técnico), que el PO aprobará antes de programar.
+- **Aprobado:** lo que dice la especificación v1.0. Etiquetas, subtareas, historial, informes, temporizador y avisos siguen sin aprobar.
 - **Criterios de finalización conocidos:** no definidos para el conjunto del hito. Cada ampliación deberá tener especificación, diseño, pruebas y aceptación propios antes de declararse comprometida.
 - **Decisiones pendientes:** alcance exacto, orden, contratos, UX, compatibilidad con permisos y criterios verificables.
 
@@ -270,7 +270,7 @@ Cada unidad debe recorrer este ciclo, sin confundir estados:
 |---|---|---|
 | Bloque de correo (registro, invitación por correo, recuperación y cambio de correo) | Decidido; especificación PENDIENTE | `ARCH-005`, `ARCH-004` |
 | Prueba en tableta y móvil reales; persistencia tras reinicio | Aplazado por el PO, sin prioridad | `PROJECT_STATUS.md`, punto 2 |
-| Alcance e incrementos de Hito 3 | Alcance aproximado elegido (borrador); incrementos POR DEFINIR | [`hito-3-alcance-aproximado.md`](hito-3-alcance-aproximado.md) |
+| Alcance e incrementos de Hito 3 | Especificación APROBADA (30/12/2026); diseño técnico 3-0 PENDIENTE | [`hito-3-especificacion-funcional-v1.0.md`](hito-3-especificacion-funcional-v1.0.md) |
 | Cookies seguras, HTTPS, SameSite, proxy y CSRF de producción | PENDIENTE / POR DEFINIR según decisión de despliegue | `SEC-001`, `QUAL-002` |
 | Invalidación inmediata multiinstancia / Spring Session | PENDIENTE | `SEC-002` |
 | JaCoCo y cobertura en SonarQube | PENDIENTE | `QUAL-003` |
