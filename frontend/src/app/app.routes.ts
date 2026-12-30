@@ -1,10 +1,18 @@
-﻿import { Routes } from '@angular/router';
+import { Routes } from '@angular/router';
 import { HomeComponent } from './features/home/home';
 import { LoginComponent } from './features/auth/login/login';
 import { authGuard } from './core/guards/auth.guard';
 import { adminGuard } from './core/guards/admin.guard';
+import { guestGuard } from './core/guards/guest.guard';
 
 export const routes: Routes = [
+  // La direccion principal: sin sesion, la pagina de presentacion; con sesion no encaja y sigue a la lista de tableros.
+  {
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () => import('./features/landing/landing').then(m => m.LandingComponent),
+    canMatch: [guestGuard]
+  },
   {
     path: '',
     component: HomeComponent,

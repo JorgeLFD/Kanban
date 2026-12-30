@@ -2,6 +2,7 @@ import { ChangeDetectorRef, Component, OnInit, computed, inject, input, signal, 
 import { NgTemplateOutlet } from '@angular/common';
 import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { CdkConnectedOverlay, ConnectedPosition } from '@angular/cdk/overlay';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -19,6 +20,9 @@ import { ApiErrorService } from '../../core/services/api-error.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BoardEvent, BoardRealtimeService } from '../../core/services/board-realtime.service';
 import { FlashMessageService } from '../../core/services/flash-message.service';
+import { screenBreadcrumb } from '../../core/services/breadcrumb.service';
+import { oneLine } from '../../shared/one-line';
+import { formatDay } from '../../shared/format-date';
 import { BoardMembersComponent } from './board-members';
 import {
   BoardPermission, PERMISSION_LOST_MESSAGE, can, canArchiveColumn, canDeleteColumn, canManageMembers, canRestoreBoard,
@@ -64,7 +68,7 @@ export const NO_LONGER_MEMBER_MESSAGE = 'Ya no eres miembro de este tablero.';
   selector: 'app-board-page',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink, NgTemplateOutlet, CdkDropListGroup, CdkDropList, CdkDrag, CdkScrollable, CdkConnectedOverlay,
-    BoardMembersComponent],
+    CdkTrapFocus, BoardMembersComponent],
   templateUrl: './board-page.html',
   styleUrl: './board-page.scss',
   providers: [BoardRealtimeService]
@@ -77,7 +81,11 @@ export class BoardPageComponent implements OnInit {
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly router = inject(Router);
   private readonly flash = inject(FlashMessageService);
+  /** Ruta de la barra superior: «Tableros › nombre del tablero». */
+  private readonly setBreadcrumb = screenBreadcrumb();
   readonly realtime = inject(BoardRealtimeService);
+  /** Fecha corta en español para la ficha («Creada el 21 dic 2026»). */
+  readonly formatDay = formatDay;
 
   /** Parametro de ruta /boards/:boardId. */
   readonly boardId = input.required<string>();
@@ -144,8 +152,6 @@ export class BoardPageComponent implements OnInit {
    * «Mi cuenta» (desactivada por defecto) y con el permiso de mover. Sin ella, las tareas se mueven arrastrando.
    */
   readonly showMoveArrows = computed(() => this.canMoveTasks() && this.auth.user()?.preferences?.showMoveArrows === true);
-  /** Tiene algun boton en la tarjeta: flechas o Archivar. */
-  readonly hasTaskActions = computed(() => this.showMoveArrows() || this.canArchiveTasks());
   /** Sin ningun permiso de escritura en este tablero (Lector, archivado o ADMIN). */
   readonly readOnlyView = computed(() => isReadOnlyFor(this.board()));
   readonly sortedSwimlanes = computed(() => [...this.swimlanes()].sort((a, b) => a.position - b.position));
@@ -261,6 +267,7 @@ export class BoardPageComponent implements OnInit {
     }).subscribe({
       next: data => {
         this.board.set(data.board);
+        this.setBreadcrumb([{ label: data.board.name }]);
         this.columns.set(data.columns);
         this.swimlanes.set(data.swimlanes);
         this.tasks.set(data.tasks);
@@ -546,7 +553,9 @@ export class BoardPageComponent implements OnInit {
       return;
     }
     if (form.mode === 'view') return;
-    const { code, title, swimlaneId } = this.form.getRawValue();
+    const { code, swimlaneId } = this.form.getRawValue();
+    // El titulo de la ficha es un cuadro de varias lineas: un salto de linea pegado se guarda como un espacio.
+    const title = oneLine(this.form.getRawValue().title);
     const request = form.mode === 'create'
       ? this.api.createTask(this.boardId(), { columnId: form.columnId, swimlaneId: swimlaneId || null, code, title })
       : this.api.updateTask(this.boardId(), form.task, code, title);
@@ -555,6 +564,15 @@ export class BoardPageComponent implements OnInit {
     // tarea antes, la ficha se rellena con lo que guardo esa persona (y su version), para decidir sobre el dato vigente.
     this.run(request, () => this.closeForm(), form.mode === 'create' ? 'Tarea creada.' : 'Tarea actualizada.',
       undefined, err => this.taskSaveFailed(form, err));
+  }
+
+  /**
+   * Intro en el titulo de la ficha guarda, como en un campo de una linea, en lugar de saltar de linea. En una ficha de
+   * solo lectura submitTask() no envia nada.
+   */
+  titleEnter(event: Event): void {
+    event.preventDefault();
+    this.submitTask();
   }
 
   /** La ficha de la tarea no se pudo guardar: aviso dentro de la ficha y, si el dato cambio, el dato vigente. */

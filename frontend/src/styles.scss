@@ -1,11 +1,14 @@
 /* =============================================================================
-   Estilos globales — Kanban
+   Estilos globales — Kanbanana
 
    - styles/_tokens.scss      variables de diseño: colores, formas, sombras, tipografía.
    - styles/_base.scss        reset y elementos HTML sin clase.
    - styles/_components.scss  piezas comunes: botones, avisos, formularios, diálogos.
+   - styles/_task-card.scss   tarjeta de una tarea en el tablero.
+   - styles/_task-sheet.scss  ficha de una tarea.
    - styles/_drag-drop.scss   arrastre de tarjetas (la copia arrastrada vive fuera del componente).
    - styles/_board-insert.scss «⊕» para crear columnas y swimlanes en el sitio en el tablero.
+   - styles/_landing.scss     página de presentación (pública).
    - styles/_user-menu.scss   lista abierta del menú de usuario (vive en la capa flotante del CDK).
 
    Cada componente Angular pone en su propio .scss solo su distribución y lo que
@@ -15,6 +18,9 @@
 @use 'styles/tokens';
 @use 'styles/base';
 @use 'styles/components';
+@use 'styles/task-card';
+@use 'styles/task-sheet';
 @use 'styles/drag-drop';
 @use 'styles/board-insert';
 @use 'styles/user-menu';
+@use 'styles/landing';

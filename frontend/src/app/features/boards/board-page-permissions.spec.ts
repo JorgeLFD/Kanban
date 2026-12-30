@@ -136,7 +136,7 @@ describe('BoardPageComponent segun permisos', () => {
     expect(dialog.textContent).toContain('Columna: todo');
     expect(dialog.textContent).toContain('Swimlane: Equipo');
     const code = dialog.querySelector('#task-code') as HTMLInputElement;
-    const title = dialog.querySelector('#task-title') as HTMLInputElement;
+    const title = dialog.querySelector('#task-title') as HTMLTextAreaElement;
     expect(code.value).toBe('K-1');
     expect(code.readOnly).toBe(true);
     expect(title.readOnly).toBe(true);

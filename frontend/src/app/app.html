@@ -1,7 +1,29 @@
-<!-- Componente raiz: barra superior con el menu de usuario (solo con sesion, «Mi cuenta» P3) y la pantalla de la
-     ruta debajo. -->
+<!-- Componente raiz: barra superior (solo con sesion) con el logotipo, la ruta de navegacion y el menu de usuario
+     («Mi cuenta» P3, rediseño visual §3), y la pantalla de la ruta debajo. -->
 @if (auth.isAuthenticated()) {
   <header class="app-bar">
+    <a class="app-brand" routerLink="/" aria-label="Kanbanana: ir a tus tableros">
+      <app-logo [size]="28" [sparkles]="false" />
+      <span class="app-brand-name" aria-hidden="true">Kan<span class="brand-word">banana</span></span>
+    </a>
+    <nav class="breadcrumb" aria-label="Ruta de navegación">
+      <ol>
+        @if (breadcrumb.crumbs().length === 0) {
+          <li><span aria-current="page">Tableros</span></li>
+        } @else {
+          <li><a routerLink="/">Tableros</a></li>
+          @for (crumb of breadcrumb.crumbs(); track $index; let last = $last) {
+            <li>
+              @if (crumb.link && !last) {
+                <a [routerLink]="crumb.link">{{ crumb.label }}</a>
+              } @else {
+                <span [attr.aria-current]="last ? 'page' : null">{{ crumb.label }}</span>
+              }
+            </li>
+          }
+        }
+      </ol>
+    </nav>
     <app-user-menu />
   </header>
 }

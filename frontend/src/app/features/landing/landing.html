@@ -1,0 +1,64 @@
+<!-- Presentación de Kanbanana (rediseño visual §4.1): el nombre, el titular y el tablero dibujado sobre las ondas
+     amarillas. Sin la mascota: la tarjeta que llevaba queda flotando, como saliendo del tablero. -->
+<div class="landing">
+  <main>
+    <section class="hero" aria-labelledby="landing-title">
+      <svg class="waves" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path class="wave-main" d="M1440 0H1010C930 70 905 190 940 320c30 115 10 230-90 330-80 80-210 120-330 140 240 40 560 40 920 0z" />
+        <path class="wave-soft" d="M0 690c150-40 330-30 470 30 120 52 260 70 420 50 210-26 380-30 550-10V900H0z" />
+        <path class="wave-floor" d="M0 800c240-30 520-30 760-6 250 24 470 20 680-10V900H0z" />
+      </svg>
+
+      <div class="hero-text">
+        <p class="wordmark">
+          <app-logo [size]="88" />
+          <span class="wordmark-name">Kan<span class="brand-word">banana</span></span>
+        </p>
+        <h1 id="landing-title">Organiza tu trabajo de forma sencilla</h1>
+        <p class="lead">Un tablero Kanban rápido, flexible e intuitivo para ti y tu equipo.</p>
+        <a class="btn btn-primary btn-lg" routerLink="/login">Entrar</a>
+        <p class="account-note">¿No tienes cuenta? Pídela a quien administra Kanbanana en tu equipo.</p>
+      </div>
+
+      <!-- Tablero dibujado (R1): sin capturas, para que no se quede viejo con cada cambio de pantalla. -->
+      <div class="board-art" role="img"
+           aria-label="Ejemplo de tablero con tres columnas, Por hacer, En curso y Hecho, y una tarjeta que se mueve de una a otra">
+        <div class="art-window">
+          <div class="art-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="art-board">
+            @for (column of artColumns; track column.name) {
+              <div class="art-column" [class]="'art-' + column.tone">
+                <div class="art-column-head"><span>{{ column.name }}</span><span class="art-count">{{ column.cards.length }}</span></div>
+                @for (card of column.cards; track $index) {
+                  <div class="art-card"><span class="art-pill" [class]="'art-pill pill-' + card"></span><span class="art-line"></span><span class="art-line short"></span></div>
+                }
+                @if (column.tone === 'doing') {
+                  <div class="art-drop"></div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+        <div class="art-card art-floating"><span class="art-pill pill-green"></span><span class="art-line"></span><span class="art-line short"></span></div>
+      </div>
+    </section>
+
+    <section class="features" aria-labelledby="features-title">
+      <h2 id="features-title">Qué puedes hacer</h2>
+      <ul>
+        @for (feature of features; track feature.title) {
+          <li>
+            <span aria-hidden="true" [class]="'feature-pill pill-' + feature.color"></span>
+            <h3>{{ feature.title }}</h3>
+            <p>{{ feature.text }}</p>
+          </li>
+        }
+      </ul>
+    </section>
+  </main>
+
+  <footer class="landing-footer">
+    <span class="footer-brand"><app-logo [size]="22" [sparkles]="false" /><span>Kan<span class="brand-word">banana</span></span></span>
+    <span>Gestión de tareas para equipos</span>
+  </footer>
+</div>

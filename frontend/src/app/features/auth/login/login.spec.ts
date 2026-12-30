@@ -58,6 +58,19 @@ describe('LoginComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('se presenta como Kanbanana', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('h1')!.textContent!.trim()).toBe('Entra en Kanbanana');
+    const brands = [...el.querySelectorAll('.brand')].map(b => b.textContent!.trim());
+    expect(brands).toEqual(['Kanbanana', 'Kanbanana']);
+  });
+
+  it('el enlace «Volver» lleva a la presentación', () => {
+    const back = (fixture.nativeElement as HTMLElement).querySelector('a.back-link')!;
+    expect(back.textContent!.trim()).toBe('← Volver');
+    expect(back.getAttribute('href')).toBe('/');
+  });
+
   it('should render username and password fields', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('#username')).toBeTruthy();
