@@ -1,37 +1,50 @@
 <div class="board-page">
+  <!-- Cabecera (rediseño visual §4.4): nombre y descripcion a la izquierda; herramientas a la derecha. La ruta de la
+       barra superior sustituye al antiguo «← Tableros». -->
   <header class="board-header">
-    <div class="board-title">
-      <a class="back-link" routerLink="/">&larr; Tableros</a>
+    <div class="board-heading">
       <h1>{{ board()?.name ?? 'Tablero' }}</h1>
-      <a class="link archive-link" [routerLink]="['/boards', boardId(), 'archive']">Archivo</a>
-      @if (board(); as current) {
-        <button class="btn btn-sm members-button" type="button" (click)="openMembers()"
-                [attr.aria-label]="'Miembros del tablero: ' + current.memberCount" title="Miembros">
-          <span aria-hidden="true">👥</span> {{ current.memberCount }}
-        </button>
+      @if (board()?.description; as description) {
+        <p class="board-description">{{ description }}</p>
       }
-      @if (canOpenBoardSettings()) {
-        <button class="btn-icon" type="button" (click)="openBoardSettings()" aria-label="Ajustes del tablero"
-                title="Ajustes del tablero">⋯</button>
-      }
-      @if (board()?.archivedAt) {
-        <span class="read-only-badge">Archivado: solo lectura</span>
-      } @else if (board() && readOnlyView()) {
-        <span class="read-only-badge">Solo lectura</span>
-      }
-      @if (canRestoreBoard()) {
-        <button class="btn btn-sm" type="button" (click)="restoreBoard()" [disabled]="busy()">Restaurar tablero</button>
-      }
-      @if (realtime.status() === 'lost') {
-        <span class="sync-badge" role="status">Sin conexión: reintentando. Los cambios de otros no se verán hasta reconectar.</span>
+      @if (board()?.archivedAt || (board() && readOnlyView()) || canRestoreBoard() || realtime.status() === 'lost') {
+        <div class="board-badges">
+          @if (board()?.archivedAt) {
+            <span class="read-only-badge">Archivado: solo lectura</span>
+          } @else if (board() && readOnlyView()) {
+            <span class="read-only-badge">Solo lectura</span>
+          }
+          @if (canRestoreBoard()) {
+            <button class="btn btn-sm" type="button" (click)="restoreBoard()" [disabled]="busy()">Restaurar tablero</button>
+          }
+          @if (realtime.status() === 'lost') {
+            <span class="sync-badge" role="status">Sin conexión: reintentando. Los cambios de otros no se verán hasta reconectar.</span>
+          }
+        </div>
       }
     </div>
     <div class="board-tools">
+      @if (board(); as current) {
+        <button class="btn btn-sm members-button" type="button" (click)="openMembers()"
+                [attr.aria-label]="'Miembros del tablero: ' + current.memberCount" title="Miembros">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="9" cy="8" r="3.25" /><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" />
+            <path d="M15.5 4.9a3.25 3.25 0 0 1 0 6.2M18 13.9c1.8.8 3 2.6 3 5.1" />
+          </svg>
+          {{ current.memberCount }}
+        </button>
+      }
+      <a class="btn btn-sm archive-link" [routerLink]="['/boards', boardId(), 'archive']">Archivo</a>
+      @if (canOpenBoardSettings()) {
+        <button class="btn btn-sm btn-square" type="button" (click)="openBoardSettings()" aria-label="Ajustes del tablero"
+                title="Ajustes del tablero">⋯</button>
+      }
       <form class="inline-form" [formGroup]="searchForm" (ngSubmit)="search()" role="search">
-        <label class="visually-hidden" for="board-search">Buscar tareas por codigo o titulo</label>
-        <input id="board-search" class="input" formControlName="q" placeholder="Buscar tareas" autocomplete="off" />
-        <button class="btn" type="submit">Buscar</button>
+        <label class="visually-hidden" for="board-search">Buscar tareas por código o título</label>
+        <input id="board-search" class="input" type="search" formControlName="q" placeholder="Buscar tareas" autocomplete="off" />
+        <button class="btn btn-sm" type="submit">Buscar</button>
       </form>
+      <!-- Hito 3: aqui ira el boton «Filtros» (persona, prioridad, fecha limite, color). No se pinta hasta entonces. -->
     </div>
   </header>
 
@@ -94,7 +107,7 @@
               }
             }
             <h2>{{ column.name }}</h2>
-            <span class="wip" [title]="column.wipLimit === null ? 'Tareas activas' : 'Tareas activas / limite WIP (' + column.wipMode + ')'">
+            <span class="wip" [title]="column.wipLimit === null ? 'Tareas activas' : 'Tareas activas / límite WIP (' + column.wipMode + ')'">
               {{ wipLabel(column) }}
             </span>
             @if (canManageColumns() || canDeleteColumn(column)) {
@@ -126,6 +139,8 @@
                  [cdkDropListDisabled]="!canMoveTasks()" (cdkDropListDropped)="drop($event)">
               @for (task of tasksIn(column.id, row.id); track task.id) {
                 <!-- En pantallas tactiles se arrastra con pulsacion larga: un deslizamiento normal desplaza el tablero. -->
+                <!-- Tarjeta (rediseño visual §4.4): barrita de color a la izquierda, codigo y titulo, Archivar como icono en
+                     la esquina y, con la opcion de «Mi cuenta», las flechas al pie. -->
                 <article class="task-card" cdkDrag [cdkDragData]="task" [cdkDragDisabled]="!canMoveTasks() || busy()"
                          [cdkDragStartDelay]="{ touch: 300, mouse: 0 }"
                          (cdkDragStarted)="dragStarted()" (cdkDragEnded)="dragEnded()">
@@ -134,9 +149,19 @@
                     <span class="task-code">{{ task.code }}</span>
                     <span class="task-title">{{ task.title }}</span>
                   </button>
-                  @if (hasTaskActions()) {
+                  @if (canArchiveTasks()) {
+                    <!-- Tooltip propio: el del navegador (title) no sale al llegar con el teclado. -->
+                    <button type="button" class="task-archive" (click)="archive(task)" [disabled]="busy()"
+                            [attr.aria-label]="'Archivar ' + task.code">
+                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <rect x="3" y="4" width="18" height="4.5" rx="1.25" />
+                        <path d="M5 8.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5M10 12.5h4" />
+                      </svg>
+                      <span class="tooltip" aria-hidden="true">Archivar</span>
+                    </button>
+                  }
+                  @if (showMoveArrows()) {
                     <div class="task-actions">
-                      @if (showMoveArrows()) {
                       <button type="button" (click)="move(task, 'left')" [disabled]="busy() || !canMove(task, 'left')"
                               aria-label="Mover a la columna anterior" title="Columna anterior">&larr;</button>
                       <button type="button" (click)="move(task, 'up')" [disabled]="busy() || !canMove(task, 'up')"
@@ -145,13 +170,10 @@
                               aria-label="Bajar" title="Bajar">&darr;</button>
                       <button type="button" (click)="move(task, 'right')" [disabled]="busy() || !canMove(task, 'right')"
                               aria-label="Mover a la columna siguiente" title="Columna siguiente">&rarr;</button>
-                      }
-                      @if (canArchiveTasks()) {
-                      <button type="button" class="archive" (click)="archive(task)" [disabled]="busy()"
-                              [attr.aria-label]="'Archivar ' + task.code" title="Archivar">Archivar</button>
-                      }
                     </div>
                   }
+                  <!-- Hito 3: fila inferior con prioridad y fecha limite (izquierda) y numero de comentarios e iniciales
+                       de los responsables (derecha). No se pinta hasta que el servidor tenga esos datos. -->
                 </article>
               }
             </div>
@@ -228,46 +250,83 @@
     </form>
   </ng-template>
 
+  <!--
+    Ficha de la tarea (rediseño visual §4.5). Al abrirla el foco entra en ella y, al cerrarla, vuelve a la tarjeta
+    (cdkTrapFocus). Escape la cierra. «Nueva tarea» sigue siendo un formulario corto.
+  -->
   @if (taskForm(); as current) {
     <div class="dialog-backdrop" (click)="closeForm()"></div>
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="task-form-title">
-      <h2 id="task-form-title">
+    <div class="dialog task-sheet" [class.task-sheet-new]="current.mode === 'create'" role="dialog" aria-modal="true"
+         aria-labelledby="task-form-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="closeForm()">
+      @if (current.mode !== 'create') {
+        <div class="task-sheet-color" aria-hidden="true"></div>
+      }
+      <h2 id="task-form-title" [class.visually-hidden]="current.mode !== 'create'">
         {{ current.mode === 'create' ? 'Nueva tarea' : current.mode === 'edit' ? 'Editar tarea' : 'Tarea' }}
       </h2>
-      <p class="dialog-context">
-        Columna: {{ formColumnName() }}
-        @if (current.mode !== 'create') { · Swimlane: {{ formSwimlaneName() }} }
-      </p>
+      @if (current.mode === 'create') {
+        <p class="dialog-context">Columna: {{ formColumnName() }}</p>
+      }
       @if (taskFormError()) {
         <div class="alert alert-error" role="alert">{{ taskFormError() }}</div>
       }
       <form [formGroup]="form" (ngSubmit)="submitTask()">
-        <div class="form-group">
-          <label for="task-code">Codigo</label>
-          <input id="task-code" formControlName="code" maxlength="64" autocomplete="off"
-                 [readOnly]="current.mode === 'view'" />
-          @if (form.controls.code.touched && form.controls.code.invalid) {
-            <span class="field-error">El codigo es obligatorio (maximo 64 caracteres).</span>
-          }
-        </div>
-        <div class="form-group">
-          <label for="task-title">Titulo</label>
-          <input id="task-title" formControlName="title" maxlength="255" autocomplete="off"
-                 [readOnly]="current.mode === 'view'" />
-          @if (form.controls.title.touched && form.controls.title.invalid) {
-            <span class="field-error">El titulo es obligatorio (maximo 255 caracteres).</span>
-          }
-        </div>
-        @if (current.mode === 'create' && swimlanes().length > 0) {
+        @if (current.mode === 'create') {
           <div class="form-group">
-            <label for="task-swimlane">Swimlane</label>
-            <select id="task-swimlane" formControlName="swimlaneId">
-              <option value="">Sin asignar</option>
-              @for (lane of swimlanes(); track lane.id) {
-                <option [value]="lane.id">{{ lane.name }}</option>
-              }
-            </select>
+            <label for="task-code">Código</label>
+            <input id="task-code" formControlName="code" maxlength="64" autocomplete="off" />
+            @if (form.controls.code.touched && form.controls.code.invalid) {
+              <span class="field-error">El código es obligatorio (máximo 64 caracteres).</span>
+            }
           </div>
+          <div class="form-group">
+            <label for="task-title">Título</label>
+            <input id="task-title" formControlName="title" maxlength="255" autocomplete="off" />
+            @if (form.controls.title.touched && form.controls.title.invalid) {
+              <span class="field-error">El título es obligatorio (máximo 255 caracteres).</span>
+            }
+          </div>
+          @if (swimlanes().length > 0) {
+            <div class="form-group">
+              <label for="task-swimlane">Swimlane</label>
+              <select id="task-swimlane" formControlName="swimlaneId">
+                <option value="">Sin asignar</option>
+                @for (lane of swimlanes(); track lane.id) {
+                  <option [value]="lane.id">{{ lane.name }}</option>
+                }
+              </select>
+            </div>
+          }
+        } @else {
+          <!-- Codigo y titulo se editan en el sitio (R8): parecen texto y son campos de verdad, con su etiqueta. -->
+          <div class="sheet-field">
+            <label class="visually-hidden" for="task-code">Código</label>
+            <input id="task-code" class="sheet-input sheet-code" formControlName="code" maxlength="64" autocomplete="off"
+                   [readOnly]="current.mode === 'view'" [attr.aria-invalid]="form.controls.code.touched && form.controls.code.invalid" />
+            @if (form.controls.code.touched && form.controls.code.invalid) {
+              <span class="field-error">El código es obligatorio (máximo 64 caracteres).</span>
+            }
+          </div>
+          <div class="sheet-field">
+            <label class="visually-hidden" for="task-title">Título</label>
+            <!-- Crece con el texto; Intro guarda en lugar de saltar de linea. -->
+            <textarea id="task-title" class="sheet-input sheet-title" formControlName="title" maxlength="255" rows="1"
+                      [readOnly]="current.mode === 'view'" (keydown.enter)="titleEnter($event)"
+                      [attr.aria-invalid]="form.controls.title.touched && form.controls.title.invalid"></textarea>
+            @if (form.controls.title.touched && form.controls.title.invalid) {
+              <span class="field-error">El título es obligatorio (máximo 255 caracteres).</span>
+            }
+          </div>
+          <p class="task-sheet-meta">
+            <span class="task-sheet-column"><span class="visually-hidden">Columna: </span>{{ formColumnName() }}</span>
+            <span class="task-sheet-created">Creada el {{ formatDay(current.task.createdAt) }}</span>
+            @if (swimlanes().length > 0) {
+              <span>Swimlane: {{ formSwimlaneName() }}</span>
+            }
+          </p>
+          <!-- Hito 3: fila de datos (color, responsables y fecha limite). -->
+          <!-- Hito 3: descripcion. -->
+          <!-- Hito 3: apartado de comentarios. -->
         }
         <div class="dialog-actions">
           @if (current.mode === 'view') {
@@ -280,6 +339,10 @@
           }
         </div>
       </form>
+      <!-- Ultimo en el orden del tabulador; se ve arriba a la derecha. -->
+      <button class="btn-icon task-sheet-close" type="button" (click)="closeForm()" aria-label="Cerrar la ficha">
+        <span aria-hidden="true">&times;</span>
+      </button>
     </div>
   }
 

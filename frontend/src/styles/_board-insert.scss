@@ -5,6 +5,13 @@
 // Un boton en cada borde entre cabeceras (y antes de la primera y despues de la ultima). Con raton aparece al pasar por el
 // borde; con teclado, al llegar con el tabulador; con el, una linea discontinua marca el hueco. En pantallas tactiles el
 // boton se ve siempre, mas pequeno.
+//
+// Rediseño visual §4.4: el «⊕» y su linea son translucidos para no competir con las tareas. Al aparecer, el icono se ve
+// al 55 % y la linea, de 1 px, al 35 %; sobre el propio «⊕», con el foco o con su cuadro abierto, el icono se ve entero y
+// la linea al 60 %.
+$inserter-shown: 0.55;
+$inserter-line-shown: 0.35;
+$inserter-line-active: 0.6;
 
 // La cabecera de columna es la referencia de sus botones de insertar.
 .board-grid .column-header { position: relative; }
@@ -90,12 +97,14 @@
     top: 0.95rem;
     left: 50%;
     height: 10000px;
-    border-left: 2px dashed var(--color-primary);
-    transform: translateX(-1px);
+    border-left: 1px dashed var(--color-primary);
+    transform: translateX(-0.5px);
   }
 
-  &:hover, &:focus-within, &.active {
-    .inserter-column, .gap-line { opacity: 1; }
+  &:hover { .inserter-column { opacity: $inserter-shown; } .gap-line { opacity: $inserter-line-shown; } }
+  &:has(.inserter:hover), &:focus-within, &.active {
+    .inserter-column { opacity: 1; }
+    .gap-line { opacity: $inserter-line-active; }
   }
 }
 
@@ -115,12 +124,14 @@
     left: 2.2rem;
     right: 0;
     top: 50%;
-    border-top: 2px dashed var(--color-primary);
-    transform: translateY(-1px);
+    border-top: 1px dashed var(--color-primary);
+    transform: translateY(-0.5px);
   }
 
-  &:hover, &:focus-within, &.active {
-    .inserter-lane, .gap-line { opacity: 1; }
+  &:hover { .inserter-lane { opacity: $inserter-shown; } .gap-line { opacity: $inserter-line-shown; } }
+  &:has(.inserter:hover), &:focus-within, &.active {
+    .inserter-lane { opacity: 1; }
+    .gap-line { opacity: $inserter-line-active; }
   }
 }
 
@@ -141,12 +152,13 @@
   .inserter {
     width: 1.125rem;
     height: 1.125rem;
-    opacity: 0.85;
+    opacity: $inserter-shown;
   }
 
   .column-gap, .lane-gap {
     &:hover, &:focus-within { .gap-line { opacity: 0; } }
-    &.active .gap-line { opacity: 1; }
+    &.active .inserter { opacity: 1; }
+    &.active .gap-line { opacity: $inserter-line-active; }
   }
 
   .column-gap { width: 1.125rem; }

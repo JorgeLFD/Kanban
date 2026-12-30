@@ -1,7 +1,15 @@
+<!-- Acceso (rediseño visual §4.2): en escritorio, la marca a la izquierda y el formulario a la derecha. -->
 <main class="login-container">
-  <section class="login-card">
+  <aside class="login-brand" aria-hidden="true">
+    <span class="brand"><app-logo [size]="56" /><span>Kan<span class="brand-word">banana</span></span></span>
+    <p class="brand-line">Organiza tu trabajo de forma sencilla.</p>
+  </aside>
+
+  <section class="login-card" aria-labelledby="login-title">
+    <a class="back-link" routerLink="/">&larr; Volver</a>
     <header class="login-header">
-      <h1>Kanban</h1>
+      <span class="brand brand-small"><app-logo [size]="36" /><span>Kan<span class="brand-word">banana</span></span></span>
+      <h1 id="login-title">Entra en Kanbanana</h1>
       <p class="login-subtitle">Inicia sesión para continuar</p>
     </header>
 

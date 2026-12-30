@@ -5,77 +5,99 @@
    Los componentes usan siempre var(--...): para cambiar el aspecto de la
    aplicación basta con cambiar los valores de aquí. Son propiedades CSS y no
    variables Sass para poder cambiarlas en tiempo de ejecución (por ejemplo,
-   un tema oscuro redefiniéndolas bajo otro selector).
+   un tema oscuro redefiniéndolas bajo otro selector, previsto para más adelante).
+
+   Paleta de Kanbanana (docs/rediseno-visual-especificacion.md §2), sacada de la
+   presentación: amarillo banana para la marca y la acción principal, azul marino
+   para el texto, los enlaces y el foco, y grises fríos para el resto. El amarillo
+   no se usa nunca como color de texto sobre blanco (1,6 : 1): los botones
+   amarillos llevan el texto en azul marino (10,8 : 1). Todo texto tiene al menos
+   4,5 : 1 sobre su fondo; iconos y bordes de campos, 3 : 1.
    ============================================================================= */
 
 :root {
-  /* Marca */
-  --color-primary: #4a90e2;
-  --color-primary-soft: #e8f1fb;      /* fondos suaves: avisos informativos, hover */
-  --color-primary-softer: #dbe8f8;    /* hover de botones de icono */
-  --color-primary-border: #c4dcf5;
-  --color-primary-text: #1f4f82;      /* texto sobre fondo suave */
-  --color-accent-bg: #d4edff;         /* insignia de rol administrador */
-  --color-accent-text: #0056b3;
-  --color-focus-ring: rgba(74, 144, 226, 0.15);
+  /* Marca: amarillo banana. Fondo de la acción principal y detalles; nunca texto sobre blanco. */
+  --color-brand: #fec706;
+  --color-brand-hover: #f2b600;
+  --color-brand-word: #fdbd03;        /* «banana» del nombre (es logotipo, no texto de lectura) */
+  --color-on-brand: #141c32;          /* texto sobre amarillo: 10,8 : 1 */
+  --color-brand-wave: #fed242;        /* ondas de la presentación */
+  --color-brand-wave-soft: #ffeaa6;
+
+  /* Azul marino: enlaces, foco, códigos de tarea y lo que se pulsa sin ser la acción principal. */
+  --color-primary: #141c32;           /* 16,9 : 1 sobre blanco */
+  --color-primary-hover: #2b3350;
+  --color-primary-soft: #fff8e0;      /* fondos suaves: avisos informativos, hover de menús */
+  --color-primary-softer: #fff0bf;    /* hover de botones de icono */
+  --color-primary-border: #f5d77a;
+  --color-primary-text: #141c32;      /* texto sobre fondo suave */
+  --color-accent-bg: #fff0bf;         /* insignia de rol administrador */
+  --color-accent-text: #5c4300;       /* 8,1 : 1 sobre su fondo */
+  --color-focus-ring: rgba(254, 199, 6, 0.5);
+  --color-drop: #58a9ff;              /* borde discontinuo donde se puede soltar una tarjeta */
+
+  /* Color de la tarea: barrita lateral de la tarjeta y superior de la ficha. Uno para todas hasta el Hito 3. */
+  --color-task: var(--color-brand);
 
   /* Texto */
-  --color-text: #1a1a1a;
-  --color-heading: #1a1a2e;
-  --color-text-strong: #333;
-  --color-text-secondary: #555;
-  --color-text-muted: #666;
-  --color-text-subtle: #888;
-  --color-text-faint: #aaa;
-  --color-text-on-primary: #fff;
+  --color-text: #1f2638;
+  --color-heading: #141c32;
+  --color-text-strong: #2b3350;
+  --color-text-secondary: #474f66;
+  --color-text-muted: #565d6c;        /* 5,6 : 1 sobre el fondo de las columnas */
+  --color-text-subtle: #565d6c;
+  --color-text-faint: #6b7180;        /* solo sobre blanco: 4,9 : 1 */
+  --color-text-on-primary: #fff;      /* sobre azul marino, rojo o verde */
 
   /* Superficies y bordes */
-  --color-bg: #f5f5f5;
+  --color-bg: #f5f6f9;
   --color-surface: #fff;
-  --color-surface-alt: #fafafa;
-  --color-surface-muted: #f0f2f4;     /* celdas del tablero */
-  --color-surface-strong: #e9ecef;    /* cabeceras de columna */
-  --color-border: #ccc;
-  --color-border-soft: #ddd;
-  --color-border-faint: #eee;
-  --color-neutral: #e0e0e0;           /* botón secundario, insignias */
-  --color-neutral-strong: #adb5bd;    /* bordes de acento neutros */
+  --color-surface-alt: #f8f9fb;
+  --color-surface-muted: #e8ecf3;     /* fondo de las columnas del tablero */
+  --color-surface-strong: #dde3ec;
+  --color-border: #858c9b;            /* bordes de campos: 3,4 : 1 */
+  --color-border-soft: #d9e0ea;       /* bordes de tarjetas y paneles */
+  --color-border-faint: #e8ecf3;
+  --color-neutral: #e8ecf3;           /* botón secundario, insignias */
+  --color-neutral-strong: #b3bccb;    /* bordes de acento neutros */
 
   /* Estados */
-  --color-danger: #c0392b;
-  --color-danger-strong: #e74c3c;
-  --color-danger-bg: #fde8e8;
-  --color-danger-border: #f5c6cb;
-  --color-danger-border-soft: #e8b4ae;
-  --color-success: #1e7e34;
-  --color-success-strong: #27ae60;
-  --color-success-bg: #e8f8e8;
-  --color-success-border: #c3e6cb;
-  --color-warning: #e67e22;
-  --color-warning-text: #b35900;
+  --color-danger: #b42318;
+  --color-danger-strong: #c8281c;
+  --color-danger-bg: #fef3f2;
+  --color-danger-border: #f7c9c4;
+  --color-danger-border-soft: #eeb3ac;
+  --color-success: #067647;
+  --color-success-strong: #087a4b;
+  --color-success-bg: #ecfdf3;
+  --color-success-border: #abefc6;
+  --color-warning: #dc6803;
+  --color-warning-text: #b45309;
   --color-warning-text-strong: #8a5a00;
-  --color-warning-bg: #fff8e1;
-  --color-warning-border: #ffe082;
+  --color-warning-bg: #fffaeb;
+  --color-warning-border: #fedf89;
 
   /* Forma */
-  --radius-sm: 3px;
-  --radius: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
   --radius-pill: 999px;
 
-  /* Sombras */
-  /* Barra superior de la aplicación (menú de usuario), solo con sesión. */
-  --app-bar-height: 3rem;
+  /* Barra superior de la aplicación (logotipo, ruta y menú de usuario), solo con sesión. */
+  --app-bar-height: 3.5rem;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.12);
-  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.08);
-  --shadow-card-strong: 0 2px 12px rgba(0, 0, 0, 0.1);
-  --shadow-dialog: 0 10px 30px rgba(0, 0, 0, 0.2);
-  --color-overlay: rgba(0, 0, 0, 0.35);
+  /* Sombras: casi todo se separa con bordes finos; la sombra queda para lo que flota. */
+  --shadow-sm: 0 1px 2px rgba(20, 28, 50, 0.06);
+  --shadow-card: 0 1px 3px rgba(20, 28, 50, 0.08);
+  --shadow-card-strong: 0 4px 16px rgba(20, 28, 50, 0.1);
+  --shadow-dialog: 0 16px 40px rgba(20, 28, 50, 0.18);
+  --shadow-lift: 0 10px 24px rgba(20, 28, 50, 0.16);   /* tarjeta levantada al arrastrarla */
+  --color-overlay: rgba(20, 28, 50, 0.45);
 
-  /* Tipografía */
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-    Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  /* Tipografía, servida con la aplicación: Fredoka (redondeada) para el nombre y los títulos; Inter para el resto. */
+  --font-sans: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif,
+    'Apple Color Emoji', 'Segoe UI Emoji';
+  --font-display: 'Fredoka Variable', var(--font-sans);
   --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
 }

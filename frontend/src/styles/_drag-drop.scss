@@ -10,7 +10,7 @@
 
 .task-card.cdk-drag-preview {
   cursor: grabbing;
-  box-shadow: var(--shadow-dialog);
+  box-shadow: var(--shadow-lift);
 }
 
 // Hueco donde caera la tarjeta.
@@ -19,7 +19,7 @@
 // Celdas donde se puede soltar mientras hay una tarjeta en el aire.
 .cdk-drop-list-receiving,
 .cdk-drop-list-dragging {
-  outline: 2px dashed var(--color-primary-border);
+  outline: 2px dashed var(--color-drop);
   outline-offset: -2px;
 }
 

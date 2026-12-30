@@ -9,6 +9,7 @@ import {
   CreateUserRequest,
   UpdateUserRequest
 } from '../../../core/services/user-management.service';
+import { screenBreadcrumb } from '../../../core/services/breadcrumb.service';
 import { ApiErrorService } from '../../../core/services/api-error.service';
 
 @Component({
@@ -20,6 +21,8 @@ import { ApiErrorService } from '../../../core/services/api-error.service';
 })
 export class UserListComponent implements OnInit {
   private readonly svc = inject(UserManagementService);
+  /** Ruta de la barra superior: «Tableros › Administrar usuarios». */
+  private readonly setBreadcrumb = screenBreadcrumb();
   private readonly fb = inject(FormBuilder);
   private readonly apiError = inject(ApiErrorService);
 
@@ -40,6 +43,7 @@ export class UserListComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.setBreadcrumb([{ label: 'Administrar usuarios' }]);
     this.loadUsers();
   }
 

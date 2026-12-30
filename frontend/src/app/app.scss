@@ -1,10 +1,75 @@
-// Barra superior con el menú de usuario, en todas las pantallas con sesión («Mi cuenta», P3).
+// Barra superior en todas las pantallas con sesión: logotipo, ruta de navegación y menú de usuario (rediseño visual §3).
 .app-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
-  justify-content: flex-end;
   align-items: center;
+  gap: 1rem;
   height: var(--app-bar-height);
   padding: 0 1.25rem;
   background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border-faint);
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.app-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: none;
+  padding: 0.25rem;
+  border-radius: var(--radius);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.25rem;
+  color: var(--color-heading);
+}
+
+.brand-word { color: var(--color-brand-word); }
+
+// La ruta ocupa el hueco y se corta con puntos suspensivos si no cabe.
+.breadcrumb {
+  flex: 1;
+  min-width: 0;
+  padding-left: 1rem;
+  border-left: 1px solid var(--color-border-soft);
+
+  ol {
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+
+  li {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    & + li::before {
+      content: '›';
+      margin: 0 0.5rem;
+      color: var(--color-text-faint);
+    }
+  }
+
+  a {
+    color: var(--color-text-muted);
+    border-radius: var(--radius-sm);
+    &:hover { color: var(--color-heading); text-decoration: underline; text-decoration-color: var(--color-brand); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  }
+
+  [aria-current='page'] { color: var(--color-heading); font-weight: 500; }
+}
+
+app-user-menu { flex: none; }
+
+// En móvil el nombre de la marca deja sitio a la ruta.
+@media (max-width: 600px) {
+  .app-bar { gap: 0.6rem; padding: 0 0.75rem; }
+  .app-brand-name { display: none; }
+  .breadcrumb { padding-left: 0.6rem; }
 }

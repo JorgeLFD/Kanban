@@ -1,46 +1,104 @@
-<main class="home-container">
+<!-- Lista de tableros (rediseño visual §4.3; especificacion v0.4 §3.2): activos en tarjetas, archivados aparte y un
+     filtro por nombre. -->
+<main class="home-page">
   <header class="home-header">
-    <div class="header-title">
-      <h1>Kanban</h1>
-      <p class="subtitle">Gestion de tareas para equipos</p>
+    <div>
+      <h1>Tus tableros</h1>
+      <p class="subtitle">
+        @switch (boards().length) {
+          @case (0) { Ningún tablero activo }
+          @case (1) { 1 tablero activo }
+          @default { {{ boards().length }} tableros activos }
+        }
+      </p>
+    </div>
+    <div class="home-tools">
+      @if (boards().length + archivedBoards().length > 0) {
+        <div class="filter" role="search">
+          <label class="visually-hidden" for="board-filter">Filtrar tableros por nombre</label>
+          <input id="board-filter" class="input" type="search" placeholder="Filtrar por nombre" autocomplete="off"
+                 [value]="filter()" (input)="filter.set($any($event.target).value)" />
+        </div>
+      }
+      @if (canCreate()) {
+        <button class="btn btn-primary" type="button" (click)="openCreate()" [attr.aria-expanded]="creating()"
+                aria-controls="new-board-form">
+          <span aria-hidden="true">+</span> Crear tablero
+        </button>
+      }
     </div>
   </header>
 
-  <section class="welcome-card">
-    <h2>Tus tableros</h2>
-    @if (notice()) {
-      <p class="alert alert-info" role="status">{{ notice() }}</p>
-    }
-    @if (boardsError()) {
-      <p class="boards-error" role="alert">{{ boardsError() }}</p>
-    }
-    @if (boards().length === 0 && archivedBoards().length === 0) {
-      <p>Todavia no hay tableros.</p>
-    }
-    <ul class="board-list">
-      @for (board of boards(); track board.id) {
-        <li>
-          <a class="link" [routerLink]="['/boards', board.id]">{{ board.name }}</a>
-          <span class="access-tag">{{ accessLabel(board.accessType) }}</span>
-        </li>
-      }
-      @for (board of archivedBoards(); track board.id) {
-        <li>
-          <a class="link" [routerLink]="['/boards', board.id]">{{ board.name }}</a> <span class="archived-tag">archivado</span>
-          <span class="access-tag">{{ accessLabel(board.accessType) }}</span>
-        </li>
-      }
-    </ul>
-    @if (authService.user()?.role === 'USER') {
-      <form class="new-board" [formGroup]="newBoard" (ngSubmit)="createBoard()">
-        <label class="visually-hidden" for="new-board-name">Nombre del nuevo tablero</label>
-        <input id="new-board-name" class="input" formControlName="name" placeholder="Nombre del nuevo tablero" maxlength="255" />
-        <button class="btn btn-primary" type="submit" [disabled]="newBoard.invalid">Crear tablero</button>
-      </form>
-    }
-  </section>
+  @if (canCreate() && creating()) {
+    <form id="new-board-form" class="new-board" [formGroup]="newBoard" (ngSubmit)="createBoard()" (keydown.escape)="closeCreate()">
+      <label for="new-board-name">Nombre del nuevo tablero</label>
+      <div class="new-board-row">
+        <input #newBoardName id="new-board-name" class="input" formControlName="name" maxlength="255" autocomplete="off" />
+        <button class="btn" type="button" (click)="closeCreate()">Cancelar</button>
+        <button class="btn btn-primary" type="submit" [disabled]="newBoard.invalid">Crear</button>
+      </div>
+    </form>
+  }
 
-  <footer class="home-footer">
-    <p>Kanban &mdash; Gestion de tareas para equipos</p>
-  </footer>
+  @if (notice()) {
+    <p class="alert alert-info" role="status">{{ notice() }}</p>
+  }
+  @if (boardsError()) {
+    <p class="alert alert-error" role="alert">{{ boardsError() }}</p>
+  }
+
+  @if (loaded() && boards().length === 0 && archivedBoards().length === 0) {
+    <div class="empty-state">
+      <p>Todavía no hay tableros.</p>
+      @if (canCreate()) {
+        <p>Crea el primero con «Crear tablero».</p>
+      } @else if (isAdmin()) {
+        <p>Aquí verás los tableros de todos cuando los creen.</p>
+      } @else {
+        <p>Cuando alguien te añada a un tablero, aparecerá aquí.</p>
+      }
+    </div>
+  } @else if (filter().trim() && visibleBoards().length === 0 && visibleArchived().length === 0) {
+    <p class="empty-state" role="status">Ningún tablero se llama así.</p>
+  }
+
+  @if (visibleBoards().length > 0) {
+    <section aria-labelledby="active-boards-title">
+      <h2 id="active-boards-title" class="visually-hidden">Tableros activos</h2>
+      <ul class="board-grid">
+        @for (board of visibleBoards(); track board.id) {
+          <ng-container *ngTemplateOutlet="boardCard; context: { $implicit: board }" />
+        }
+      </ul>
+    </section>
+  }
+
+  @if (visibleArchived().length > 0) {
+    <section class="archived-section" aria-labelledby="archived-boards-title">
+      <h2 id="archived-boards-title">Archivados</h2>
+      <p class="section-hint">Son de solo lectura hasta que se restauran.</p>
+      <ul class="board-grid">
+        @for (board of visibleArchived(); track board.id) {
+          <ng-container *ngTemplateOutlet="boardCard; context: { $implicit: board }" />
+        }
+      </ul>
+    </section>
+  }
 </main>
+
+<!-- Tarjeta de un tablero: todo lo que pide la v0.4 §3.2 y ya envia el servidor. El enlace cubre toda la tarjeta. -->
+<ng-template #boardCard let-board>
+  <li class="board-card" [class.archived]="!!board.archivedAt">
+    <h3><a class="board-link" [routerLink]="['/boards', board.id]">{{ board.name }}</a></h3>
+    @if (board.description) {
+      <p class="board-description">{{ board.description }}</p>
+    }
+    <dl class="board-meta">
+      @if (ownerLabel(board); as owner) {
+        <div><dt>Propietario</dt><dd class="board-owner">{{ owner }}</dd></div>
+      }
+      <div><dt>Modificado</dt><dd class="board-updated">{{ formatDay(board.updatedAt) }}</dd></div>
+    </dl>
+    <span class="access-tag">{{ accessLabel(board.accessType) }}</span>
+  </li>
+</ng-template>

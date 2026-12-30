@@ -16,15 +16,26 @@ body {
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.5;
+  font-feature-settings: 'cv11';      /* Inter: «a» de un solo piso, más legible en tamaños pequeños */
   color: var(--color-text);
   background: var(--color-bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Títulos en la letra redondeada de la marca. h4-h6 (etiquetas pequeñas) siguen en Inter. */
 h1, h2, h3, h4, h5, h6 {
   margin: 0;
-  line-height: 1.2;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--color-heading);
+}
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 p {
@@ -44,4 +55,17 @@ button, input, select, textarea {
 img, svg {
   display: block;
   max-width: 100%;
+}
+
+/* Foco visible y común para todo lo que se alcanza con el teclado. Los campos lo marcan con su borde (_components). */
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

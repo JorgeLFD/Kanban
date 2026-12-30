@@ -5,6 +5,7 @@ import {
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { screenBreadcrumb } from '../../core/services/breadcrumb.service';
 import { AccountService } from '../../core/services/account.service';
 import { ApiErrorService } from '../../core/services/api-error.service';
 
@@ -34,6 +35,11 @@ export class AccountComponent {
   private readonly apiError = inject(ApiErrorService);
 
   readonly user = this.auth.user;
+
+  constructor() {
+    // Ruta de la barra superior: «Tableros › Mi cuenta».
+    screenBreadcrumb()([{ label: 'Mi cuenta' }]);
+  }
   readonly showPreferences = computed(() => this.user()?.role === 'USER');
 
   readonly nameForm = new FormGroup({

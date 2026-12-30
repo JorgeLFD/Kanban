@@ -1,14 +1,17 @@
 import { Component, inject } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { RouterLink, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/services/auth.service';
+import { BreadcrumbService } from './core/services/breadcrumb.service';
+import { LogoComponent } from './shared/logo/logo';
 import { UserMenuComponent } from './shared/user-menu/user-menu';
 
 @Component({
-  imports: [RouterOutlet, UserMenuComponent],
+  imports: [RouterOutlet, RouterLink, LogoComponent, UserMenuComponent],
   selector: 'app-root',
   styleUrl: './app.scss',
   templateUrl: './app.html',
 })
 export class App {
   protected readonly auth = inject(AuthService);
+  protected readonly breadcrumb = inject(BreadcrumbService);
 }

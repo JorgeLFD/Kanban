@@ -10,6 +10,7 @@ import {
   TaskMutationResponse,
   TaskResponse
 } from '../../core/services/board-api.service';
+import { screenBreadcrumb } from '../../core/services/breadcrumb.service';
 import { ApiErrorService } from '../../core/services/api-error.service';
 import { deleteColumnQuestion } from './board-layout';
 import { PERMISSION_LOST_MESSAGE, can, canArchiveColumn, canDeleteColumn } from './board-permissions';
@@ -32,6 +33,8 @@ export class TaskArchiveComponent implements OnInit {
   private readonly api = inject(BoardApiService);
   private readonly apiError = inject(ApiErrorService);
   private readonly fb = inject(FormBuilder);
+  /** Ruta de la barra superior: «Tableros › tablero › Archivo». */
+  private readonly setBreadcrumb = screenBreadcrumb();
 
   /** Parametro de ruta /boards/:boardId/archive. */
   readonly boardId = input.required<string>();
@@ -73,6 +76,7 @@ export class TaskArchiveComponent implements OnInit {
     }).subscribe({
       next: data => {
         this.board.set(data.board);
+        this.setBreadcrumb([{ label: data.board.name, link: ['/boards', data.board.id] }, { label: 'Archivo' }]);
         this.columns.set([...data.active, ...data.archived]);
         this.search();
       },

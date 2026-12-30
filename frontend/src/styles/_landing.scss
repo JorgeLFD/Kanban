@@ -1,0 +1,312 @@
+/* =============================================================================
+   Página de presentación (rediseño visual §4.1).
+
+   Global y colgada de .landing porque pasa del límite de estilos por componente.
+   Lo que destaca es el tablero dibujado sobre las ondas amarillas; el texto, a la
+   izquierda y tranquilo. Los colores de la ilustración (columnas y píldoras) son
+   solo de aquí: las columnas de la aplicación siguen neutras.
+   ============================================================================= */
+
+.landing {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  overflow-x: hidden;
+
+  main { flex: 1; }
+
+  .brand-word { color: var(--color-brand-word); }
+
+  // ---------------------------------------------------------------- Portada
+
+  .hero {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: center;
+    gap: clamp(2rem, 4vw, 4rem);
+    min-height: min(100vh, 56rem);
+    padding: 3rem clamp(1.5rem, 5vw, 5rem) 6rem;
+  }
+
+  .waves {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+
+    .wave-main { fill: var(--color-brand-wave); }
+    .wave-soft { fill: var(--color-brand-wave-soft); }
+    .wave-floor { fill: #fefbf2; }
+  }
+
+  .hero-text { max-width: 36rem; }
+
+  .wordmark {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0 0 2.5rem -0.5rem;
+  }
+
+  .wordmark-name {
+    font-family: var(--font-display);
+    font-size: clamp(3rem, 6.5vw, 5.25rem);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    color: var(--color-heading);
+  }
+
+  h1 {
+    max-width: 19ch;
+    font-size: clamp(2.1rem, 3.6vw, 3.25rem);
+    font-weight: 600;
+    line-height: 1.12;
+  }
+
+  .lead {
+    max-width: 30rem;
+    margin: 1.25rem 0 2rem;
+    font-size: clamp(1.1rem, 1.6vw, 1.35rem);
+    line-height: 1.5;
+    color: var(--color-text-secondary);
+  }
+
+  .btn-lg {
+    min-height: 3rem;
+    padding: 0.7rem 2rem;
+    border-radius: var(--radius-pill);
+    font-size: 1.05rem;
+  }
+
+  .account-note {
+    margin-top: 1rem;
+    font-size: 0.9rem;
+    color: var(--color-text-muted);
+  }
+
+  // ---------------------------------------------------------------- Tablero dibujado
+
+  .board-art {
+    position: relative;
+    justify-self: end;
+    width: 100%;
+    max-width: 46rem;
+    padding: 0 0 2.5rem 2.5rem;
+  }
+
+  // Ventana del navegador, algo girada para que el tablero «salga» hacia quien mira.
+  .art-window {
+    padding: 0.85rem 0.85rem 1rem;
+    background: var(--color-heading);
+    border-radius: 1.4rem;
+    box-shadow: 0 30px 60px rgba(20, 28, 50, 0.18);
+    transform: perspective(1800px) rotateY(-9deg) rotateZ(-1.5deg);
+    transform-origin: left center;
+  }
+
+  .art-dots {
+    display: flex;
+    gap: 0.45rem;
+    padding: 0 0.35rem 0.75rem;
+
+    span { width: 0.8rem; height: 0.8rem; border-radius: 50%; background: #fe6b69; }
+    span:nth-child(2) { background: #fecb27; }
+    span:nth-child(3) { background: #67db74; }
+  }
+
+  .art-board {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    min-height: 22rem;
+    padding: 0.9rem;
+    background: var(--color-surface);
+    border-radius: 0.8rem;
+  }
+
+  .art-column {
+    --art-head: #d9e0ea;
+    --art-body: #e8ecf3;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    padding-bottom: 0.75rem;
+    background: var(--art-body);
+    border-radius: 0.75rem;
+    overflow: hidden;
+  }
+
+  .art-doing { --art-head: #a4d3fd; --art-body: #cde7fd; }
+  .art-done { --art-head: #a4ecc0; --art-body: #d1f7e4; }
+
+  .art-column-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6rem 0.7rem;
+    background: var(--art-head);
+    font-family: var(--font-display);
+    font-size: clamp(0.8rem, 1.3vw, 1.05rem);
+    font-weight: 600;
+    color: var(--color-heading);
+  }
+
+  .art-count {
+    display: grid;
+    place-items: center;
+    width: 1.6em;
+    height: 1.6em;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.75);
+    font-size: 0.85em;
+  }
+
+  .art-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    margin: 0 0.6rem;
+    padding: 0.75rem 0.7rem 0.85rem;
+    background: var(--color-surface);
+    border-radius: 0.6rem;
+    box-shadow: 0 2px 6px rgba(20, 28, 50, 0.08);
+  }
+
+  .art-pill { width: 34%; height: 0.5rem; margin-bottom: 0.15rem; border-radius: var(--radius-pill); }
+  .art-line { height: 0.4rem; border-radius: var(--radius-pill); background: #d1d8e2; }
+  .art-line.short { width: 62%; }
+
+  // Hueco donde caerá la tarjeta que se está moviendo.
+  .art-drop {
+    flex: none;
+    height: 5.5rem;
+    margin: 0 0.6rem;
+    border: 2px dashed var(--color-drop);
+    border-radius: 0.6rem;
+    background: rgba(88, 169, 255, 0.12);
+  }
+
+  // La tarjeta en el aire: sale del tablero hacia la izquierda, como si alguien la estuviera moviendo.
+  .art-floating {
+    position: absolute;
+    left: 6%;
+    bottom: 13%;
+    width: 36%;
+    margin: 0;
+    padding: 1rem 1rem 1.15rem;
+    gap: 0.6rem;
+    border-radius: 0.75rem;
+    box-shadow: 0 24px 44px rgba(20, 28, 50, 0.22), 0 2px 6px rgba(20, 28, 50, 0.08);
+    transform: rotate(-5deg);
+
+    .art-pill { height: 0.65rem; }
+    .art-line { height: 0.5rem; }
+  }
+
+  .pill-red { background: #fe7b6a; }
+  .pill-blue { background: #56a5fe; }
+  .pill-yellow { background: #fec203; }
+  .pill-purple { background: #9879f6; }
+  .pill-green { background: #67d56d; }
+  .pill-pink { background: #fd76a5; }
+
+  // ---------------------------------------------------------------- Lo que hace la aplicación
+
+  .features {
+    background: #fefbf2;
+    padding: 0.5rem clamp(1.5rem, 5vw, 5rem) 4.5rem;
+  }
+
+  .features h2 { font-size: 1.6rem; margin-bottom: 1.75rem; }
+
+  .features ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 1.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  // Cada bloque, como una tarjeta del tablero: píldora de color arriba.
+  .features li {
+    padding: 1.1rem 1.1rem 1.25rem;
+    background: var(--color-surface);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 2px 8px rgba(20, 28, 50, 0.06);
+  }
+
+  .feature-pill { display: block; width: 2.5rem; height: 0.45rem; margin-bottom: 0.9rem; border-radius: var(--radius-pill); }
+  .features h3 { font-size: 1.1rem; margin-bottom: 0.4rem; }
+  .features p { font-size: 0.9375rem; line-height: 1.6; color: var(--color-text-secondary); }
+
+  // ---------------------------------------------------------------- Pie
+
+  .landing-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 1.25rem clamp(1.5rem, 5vw, 5rem);
+    background: #fefbf2;
+    border-top: 1px solid #f3e6bf;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+  }
+
+  .footer-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--color-heading);
+  }
+
+  // ---------------------------------------------------------------- Pantallas estrechas
+
+  @media (max-width: 960px) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr);
+      min-height: 0;
+      padding-top: 2rem;
+      padding-bottom: 6rem;
+    }
+
+    .board-art { justify-self: center; max-width: 40rem; }
+
+    // Una columna: la onda grande iría detrás del nombre; en su lugar, una mancha amarilla detrás del tablero.
+    .wave-main { display: none; }
+
+    .board-art::before {
+      content: '';
+      position: absolute;
+      inset: 12% -30% -6% 18%;
+      z-index: -1;
+      border-radius: 50% 0 0 50% / 60% 0 0 40%;
+      background: var(--color-brand-wave);
+    }
+  }
+
+  @media (max-width: 480px) {
+    .hero { padding-inline: 1rem; gap: 2rem; }
+    .wordmark { margin-bottom: 1.75rem; }
+    .wordmark app-logo { width: 60px; }
+    .board-art { padding: 0 0 2rem 1rem; }
+    .art-window { padding: 0.6rem; border-radius: 1rem; transform: none; }
+    .art-board { gap: 0.4rem; padding: 0.5rem; min-height: 15rem; }
+    .art-card { margin: 0 0.35rem; padding: 0.5rem; gap: 0.35rem; }
+    .art-drop { height: 3.5rem; margin: 0 0.35rem; }
+    .art-floating { left: 0; width: 42%; padding: 0.6rem; }
+    .features { padding-inline: 1rem; }
+    .landing-footer { padding-inline: 1rem; }
+  }
+}

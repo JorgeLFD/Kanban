@@ -9,7 +9,7 @@
 - **Hito e incremento:** Hito 2a — Incremento 4, diseño técnico Rev18.
 - **Estado general:** **EN DESARROLLO — HITO 2a TERMINADO; HITO 2b TERMINADO** (unidades 2b-0 a 2b-4 publicadas en `master` con la CI en verde; cierre fusionado por el PO el 30/11/2026, PR #15). **Unidad corta «crear columnas y swimlanes en el sitio» publicada en `master` (PR #16), con la CI en verde** (239/239 backend, 119/119 frontend). **Unidad «Mi cuenta» (`ARCH-006`) publicada en `master` (PR #17), con la CI en verde** (253/253 backend, 147/147 frontend). Al cerrar el 2b: (226/226 backend, 100/100 frontend; los 13 criterios demostrados y prueba manual con dos personas superada; SonarQube al día). Informes: [`INFORME-CIERRE-HITO-2B.md`](INFORME-CIERRE-HITO-2B.md), aprobado por el PO el 30/11/2026; [`INFORME-CIERRE-INCREMENTO-4.md`](INFORME-CIERRE-INCREMENTO-4.md), aprobado por el PO el 26/11/2026.
 - **Último commit publicado:** `8209a1c` en `master` (fusión del PR #17: «Mi cuenta»). CI en verde sobre ese commit.
-- **Última actualización del registro:** 30/12/2026 (tras fusionar el PR #17).
+- **Última actualización del registro:** 30/12/2026 (primer rediseño visual, ya como Kanbanana, en revisión en un PR desde la rama `feat/rediseno-visual`).
 - **Modelo de trabajo:** [`ADR-002`](ADR-002-modelo-de-trabajo.md), vigente desde el 25/11/2026. Claude implementa el núcleo y sus pruebas, Cline hace las tareas mecánicas con prompts cortos, y se trabaja una unidad por sesión.
 
 ## Siguiente sesión — empezar aquí
@@ -17,6 +17,32 @@
 **Estado:** unidad 2b-0 (diseño técnico, especificación del Hito 2b y `ADR-004`) y corrección del cambio de rol fusionadas en `master` por el PO el 27/11/2026 (PR #11), con la CI en verde sobre `c176f43`. **Unidad 2b-1 fusionada en `master` por el PO el 27/11/2026 (PR #12), con la CI en verde sobre `6d1a414`.** **Unidad 2b-2 fusionada en `master` por el PO el 27/11/2026 (PR #13), con la CI en verde sobre `c3018ca`.** **Unidad 2b-3 fusionada en `master` por el PO el 27/11/2026 (PR #14), con la CI en verde sobre `83a7825`.** **Unidad 2b-4 (cierre del Hito 2b) fusionada en `master` por el PO el 30/11/2026 (PR #15), con la CI en verde sobre `e5bbfee`. El Hito 2b queda cerrado.** **Unidad corta «crear columnas y swimlanes en el sitio» (30/11/2026, Claude) fusionada en `master` por el PO el 30/11/2026 (PR #16), con la CI en verde sobre `9bc04eb` (PR) y `86e0b8b` (`master`).** **Unidad «Mi cuenta» (`ARCH-006`, 30/12/2026, Claude) fusionada en `master` por el PO el 30/12/2026 (PR #17), con la CI en verde sobre `33f637d` (PR) y `8209a1c` (`master`).** Sin commit: solo esta puesta al día del registro, del roadmap y del backlog tras la fusión (rama `docs/cierre-mi-cuenta`).
 
 **Siguiente:** **Orden decidido por el PO (30/12/2026):** 1) primer rediseño visual: tablero, ficha de la tarea, pantalla de acceso, lista de tableros y una **página de presentación nueva** (pública, antes del acceso); 2) Hito 3, sobre el aspecto nuevo; 3) puesta en producción y bloque de correo, juntos al final, porque el correo necesita la dirección real y los secretos del servidor de producción. Para que el rediseño deje sitio a lo que vendrá, el alcance aproximado del Hito 3 está en [`hito-3-alcance-aproximado.md`](hito-3-alcance-aproximado.md) (borrador, no aprobado).
+
+**Unidad «primer rediseño visual» (30/12/2026, Claude): implementada y probada; el PO la probó en la app real con datos de demostración («de momento me gusta mucho») y autorizó commit, push y PR. En revisión en un PR desde `feat/rediseno-visual`.**
+
+- **Kanbanana (30/12/2026, petición del PO):** la aplicación se llama **Kanbanana**. La presentación sigue el diseño del PO (`C:\dev\ejemplos_disenho_tablero\landing_page_ejemplo_1.png`), hecho en HTML, CSS y SVG, con los textos en castellano y sin la mascota: la tarjeta que llevaba queda flotando. La paleta de toda la aplicación pasa a la de la presentación: botones principales amarillos con texto azul marino, y enlaces y foco en azul marino (R10). Los títulos van en letra redondeada, Fredoka (R11). Las columnas del tablero siguen neutras (R12). La banana es el logotipo y el icono. Debajo de la portada siguen los cinco bloques con lo que ya hace la aplicación (R13, elegido por el PO). 3 pruebas nuevas y 1 ampliada; 9 cambios rotos a propósito, y cada uno hace fallar una prueba. Frontend **181/181**, `ng build` sin avisos, comprobado en la app real en escritorio y móvil, SonarQube sin incidencias nuevas.
+- **Documentos:** [`rediseno-visual-especificacion.md`](rediseno-visual-especificacion.md) (aprobada por el PO el 30/12/2026, decisiones R1 a R8; ampliada con R9 a R13 para Kanbanana) y [`rediseno-visual-diseno-tecnico.md`](rediseno-visual-diseno-tecnico.md).
+- **Qué cambia (solo pantalla, el servidor no se toca):**
+  - aspecto común: variables de diseño nuevas (amarillo banana `#fec706` y azul marino `#141c32`, grises fríos con contraste ≥ 4,5 : 1, letras Inter y Fredoka servidas con la aplicación con `@fontsource-variable`), foco visible común, `index.html` en español con el título «Kanbanana» y la banana como icono;
+  - barra superior con logotipo, ruta de navegación («Tableros › …», `BreadcrumbService`) y menú de usuario, sin barra lateral;
+  - página de presentación nueva en `/` sin sesión (`guestGuard`, `canMatch`); con sesión, `/` sigue siendo la lista;
+  - acceso a dos mitades (una columna en móvil), con «Volver» (a la presentación);
+  - lista de tableros en tarjetas con descripción, propietario, fecha de modificación y tipo de acceso, los archivados aparte y un filtro por nombre (v0.4 §3.2);
+  - tablero: cabecera con nombre y descripción; tarjeta con barrita lateral de color; «Archivar» como icono con un tooltip propio, que también sale con el teclado; «⊕» translúcido (icono al 55 %, línea de 1 px al 35 %; enteros al usarlo);
+  - ficha: barrita superior de color, código y título editables en el sitio, y bajo el título la columna, «Creada el …» y el swimlane; en móvil, a pantalla completa;
+  - la tarjeta, la cabecera del tablero y la ficha llevan marcado en la plantilla dónde irá lo del Hito 3, sin pintarlo.
+- **Pruebas:** frontend **186/186** (antes 147; 178 antes de Kanbanana, 181 antes de corregir la incidencia de SonarQube y 185 antes de acortar «Volver»). Pruebas nuevas en `landing.spec.ts` (también las rutas), `home.spec.ts`, `app.spec.ts` y `board-redesign.spec.ts`. Cada una se comprobó rompiendo el código a propósito: 38 cambios rotos, y cada uno hace fallar al menos una prueba. Antes se quitaron dos trozos de código que no hacían nada. `ng build` sin avisos. Backend **253/253** (sin cambios).
+- **Prueba en la app real:** PostgreSQL desechable `kanban-cv-pg` (127.0.0.1:15433), como `po-demo`, `lectora-demo` (Lectora) y `admin-demo`, en escritorio (1280×800) y en móvil emulado (375×812):
+  - capturas de antes y después de las cinco pantallas, y de las que solo heredan el aspecto;
+  - el arrastre y las flechas (con la opción de «Mi cuenta») mueven tareas;
+  - archivar desde el icono y restaurar desde el Archivo;
+  - el «⊕» con el teclado: Escape devuelve el foco;
+  - la ficha: el foco entra en ella, Escape la cierra y el foco vuelve a la tarjeta;
+  - la Lectora y el ADMIN ven el tablero sin controles de escritura, y el ADMIN no tiene «Crear tablero»;
+  - un cambio del propietario llega a la Lectora en tiempo real;
+  - nada se desborda en horizontal fuera del tablero, y no hay errores en la consola.
+- **Revisión de código** (`code-review`): un fallo importante, ya corregido con su prueba. El cursor no entraba en el campo al pulsar «Crear tablero»; ahora sí, también en la app real.
+- **SonarQube** (frontend; el servidor no cambia): salió 1 incidencia nueva, `typescript:S8786` en `board-page.ts`: la expresión regular que cambia los saltos de línea del título por espacios podía tardar mucho con textos raros. El PO pidió corregirla. Ahora lo hace `shared/one-line.ts` (`oneLine`), sin esa expresión, y da el mismo resultado que antes. Lleva 4 pruebas: una lo compara con la expresión antigua y otra mide un texto de 200 000 espacios. Se rompió el código a propósito de 8 maneras, y cada una hace fallar alguna prueba. Comprobado en la app real pegando un título con saltos de línea. Quedan **16 incidencias, las mismas que antes de la unidad, ninguna nueva**. Frontend **185/185**.
 
 **Unidad «Mi cuenta» (`ARCH-006`, 30/12/2026, Claude): publicada en `master` (PR #17), CI en verde.**
 
@@ -241,7 +267,7 @@
 
 ## En curso
 
-- Nada en curso.
+- **Primer rediseño visual, ya como Kanbanana** (rama `feat/rediseno-visual`): implementado, probado y en un PR. Pendiente: que la CI pase y fusionarlo.
 
 ### Bloqueos
 
@@ -342,7 +368,7 @@ No se debe marcar una capacidad como validada solo porque exista código o una p
 
 ## G. Estado Git
 
-- **Rama actual:** `docs/cierre-mi-cuenta`, creada desde `master` en `8209a1c`; sin commit: solo la puesta al día de este registro, de `DEVELOPMENT_ROADMAP.md` y de `TECHNICAL_BACKLOG.md` tras fusionar el PR #17.
+- **Rama actual:** `feat/rediseno-visual`, creada desde `master` en `b1b92f6`, con el commit del primer rediseño visual y subida a GitHub para su PR.
 - **Último commit publicado en `origin/master`:** `8209a1c` — `Merge pull request #17 from JorgeLFD/feat/mi-cuenta`. Fusionado por el PO el 30/12/2026.
 - **Ramas fusionadas** (`fix/uc-01-coordinacion-tablero`, `feat/uc-02-testcontainers-ci`, `feat/corte-vertical-tareas`, `feat/ajustes-columnas`, `feat/restaurar-eliminar-tareas`, `feat/base-estilos`, `feat/tiempo-real`, `feat/cierre-incremento-4`, `fix/ci-aislamiento-pruebas-frontend`, `feat/arrastre-tarjetas`, `docs/hito-2b-diseno-tecnico`, `feat/permisos-servidor`, `feat/miembros-servidor`, `feat/miembros-pantalla`, `feat/cierre-hito-2b`, `feat/insertar-columnas-swimlanes`, `feat/mi-cuenta`): borradas en local. En GitHub se conservan a propósito, como registro de trazabilidad (decisión del PO, 26/11/2026).
 - **Cambios locales sin versionar:** `.clinerules/`, que se ha dejado fuera de los commits a propósito.

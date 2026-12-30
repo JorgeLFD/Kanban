@@ -5,15 +5,16 @@ import {
   Validators,
   ReactiveFormsModule
 } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AuthService } from '../../../core/services/auth.service';
 import { ApiErrorService } from '../../../core/services/api-error.service';
+import { LogoComponent } from '../../../shared/logo/logo';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink, LogoComponent],
   templateUrl: './login.html',
   styleUrl: './login.scss'
 })
