@@ -67,7 +67,7 @@ Que una tarea deje de ser solo un código y un título. Cada tarea podrá llevar
 
 ## 5. Color
 
-- **Paleta fija [PO, 3]:** «sin color» (el de hoy, por defecto) y 8 colores sin significado propio. **[Propuesta]** Rojo, naranja, amarillo, verde, turquesa, azul, morado y rosa. Los tonos exactos se eligen en el diseño técnico para que la barrita se distinga bien sobre el fondo claro.
+- **Paleta fija [PO, 3]:** «sin color» (por defecto; su barrita pasa de amarilla a gris claro, para no confundirse con el «Amarillo» de la paleta: decisión PO-1 del diseño técnico, 31/12/2026) y 8 colores sin significado propio. **[Propuesta]** Rojo, naranja, amarillo, verde, turquesa, azul, morado y rosa. Los tonos exactos se eligen en el diseño técnico para que la barrita se distinga bien sobre el fondo claro.
 - **Dónde se ve [Aprobado, rediseño]:** barrita lateral en la tarjeta y barrita superior en la ficha. El fondo nunca se tiñe.
 - **Cómo se elige [Propuesta]:** en la fila de datos de la ficha, un selector con las 9 muestras. Cada muestra lleva su nombre («Verde», «Sin color») para el ratón y los lectores de pantalla. Se guarda al elegir.
 
