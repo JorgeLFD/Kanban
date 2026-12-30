@@ -2,7 +2,7 @@
 
 > Documento maestro de planificación. Describe el recorrido desde el estado documental y técnico actual hasta una primera versión estable y utilizable, sin sustituir las especificaciones funcionales, los diseños técnicos ni el registro operativo del proyecto.
 
-**Última actualización documental:** 30/11/2026 (puesta al día tras cerrar los Hitos 2a y 2b; la versión anterior era del 24/11/2026)  
+**Última actualización documental:** 30/12/2026 (tras publicar «Mi cuenta», PR #17; la versión anterior era del 30/11/2026)  
 **Estado del roadmap:** APROBADO como mapa documental de trabajo; no constituye por sí mismo aprobación de nuevas funcionalidades, fechas, estimaciones ni cambios de diseño. El estado al día de cada unidad está en [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
 
 ## Índice
@@ -79,7 +79,7 @@ El repositorio contiene un **monolito modular** con:
 
 La referencia técnica aprobada excluye, salvo decisión expresa posterior, microservicios, Redis, Kafka, Kubernetes, CQRS, event sourcing y complejidad de infraestructura equivalente.
 
-### 2.2. Situación real por estado (30/11/2026)
+### 2.2. Situación real por estado (30/12/2026)
 
 «Validado» significa, desde la [`ADR-003`](ADR-003-testcontainers-y-ci.md), CI de GitHub Actions en verde sobre el commit publicado; las pruebas de servidor usan un PostgreSQL efímero (Testcontainers).
 
@@ -90,13 +90,14 @@ La referencia técnica aprobada excluye, salvo decisión expresa posterior, micr
 | Hito 2a: tableros, columnas, swimlanes, tareas, WIP, archivado y restauración, búsqueda, tiempo real, pantalla del tablero y arrastre | PUBLICADO y VALIDADO; aprobado por el PO el 26/11/2026 | [`INFORME-CIERRE-INCREMENTO-4.md`](INFORME-CIERRE-INCREMENTO-4.md); PR #1 a #10 |
 | Hito 2b: miembros, permisos, pasar la propiedad y pantalla según permisos | PUBLICADO y VALIDADO; aprobado por el PO el 30/11/2026 | [`INFORME-CIERRE-HITO-2B.md`](INFORME-CIERRE-HITO-2B.md); PR #11 a #15 |
 | Crear columnas y swimlanes en el sitio | PUBLICADO y VALIDADO el 30/11/2026 | PR #16 |
+| «Mi cuenta»: contraseña, nombre visible, opción de flechas y menú de usuario | PUBLICADO y VALIDADO el 30/12/2026 | [`mi-cuenta-especificacion.md`](mi-cuenta-especificacion.md); PR #17 |
 | Pasos manuales aplazados por el PO | PENDIENTE, sin prioridad | Tableta y móvil reales; persistencia tras reinicio con la base de desarrollo (`PROJECT_STATUS.md`, punto 2) |
 
-Últimas cifras: servidor 239/239 pruebas, pantalla 119/119, `ng build` sin avisos. SonarQube al día: ninguna incidencia nueva pendiente; el *quality gate* sigue en rojo por las de estilo aceptadas y por la cobertura 0 % (`QUAL-003`).
+Últimas cifras: servidor 253/253 pruebas, pantalla 147/147, `ng build` sin avisos. SonarQube al día: ninguna incidencia nueva pendiente; el *quality gate* sigue en rojo por las de estilo aceptadas y por la cobertura 0 % (`QUAL-003`).
 
 ### 2.3. Estado operativo inmediato
 
-No hay ninguna unidad en curso. Lo siguiente lo decide el PO entre «Mi cuenta» (`ARCH-006`), el bloque de correo (`ARCH-005`), definir el Hito 3 o empezar a preparar la puesta en producción. El rediseño visual queda para el final (decisión del PO del 30/11/2026).
+No hay ninguna unidad en curso. **Orden decidido por el PO (30/12/2026):** 1) primer rediseño visual: tablero, ficha de la tarea, pantalla de acceso, lista de tableros y una **página de presentación nueva** (pública, antes del acceso); 2) Hito 3, sobre el aspecto nuevo; 3) puesta en producción y bloque de correo, juntos al final, porque el correo necesita la dirección real y los secretos del servidor de producción. Para que el rediseño deje sitio a lo que vendrá, el alcance aproximado del Hito 3 está en [`hito-3-alcance-aproximado.md`](hito-3-alcance-aproximado.md) (borrador, no aprobado). Sustituye a la decisión del 30/11/2026 de dejar el rediseño para el final.
 
 ## 3. Hoja de ruta por hitos
 
@@ -126,7 +127,7 @@ La secuencia siguiente combina los hitos reconocidos en la documentación histó
 - **Unidades:** UC-01 y UC-02 (correcciones de la auditoría y Testcontainers), corte vertical de tareas, ajustes de columnas, restaurar y eliminar tareas, base de estilos, tiempo real, cierre del Incremento 4 y arrastre de tarjetas (PR #1 a #10).
 - **Estado actual:** **TERMINADO y PUBLICADO.** Informe [`INFORME-CIERRE-INCREMENTO-4.md`](INFORME-CIERRE-INCREMENTO-4.md), aprobado por el PO el 26/11/2026.
 - **Pendiente sin prioridad (aplazado por el PO):** prueba en tableta y móvil reales, y persistencia tras reinicio con la base de desarrollo.
-- **Cambios posteriores a la especificación:** flechas de las tarjetas desactivadas por defecto cuando exista «Mi cuenta» (`ARCH-006`, v0.4 §11); columnas y swimlanes creados en el hueco elegido, no siempre al final (v0.4 §4 y §5, 30/11/2026).
+- **Cambios posteriores a la especificación:** flechas de las tarjetas desactivadas por defecto, como opción de accesibilidad de «Mi cuenta» (`ARCH-006`, v0.4 §11; hecho en el PR #17); columnas y swimlanes creados en el hueco elegido, no siempre al final (v0.4 §4 y §5, 30/11/2026).
 
 ### Hito 2b — Colaboración completa y permisos granulares
 
@@ -139,16 +140,17 @@ La secuencia siguiente combina los hitos reconocidos en la documentación histó
 ### Unidades sueltas posteriores
 
 - **Crear columnas y swimlanes en el sitio** (30/11/2026, PR #16): PUBLICADO.
+- **«Mi cuenta»** ([`ARCH-006`](TECHNICAL_BACKLOG.md), 30/12/2026, PR #17): PUBLICADO. Menú con el nombre en todas las pantallas con sesión; cambiar contraseña (cierra las demás sesiones) y nombre visible; opción de accesibilidad «Mostrar flechas para mover tareas», desactivada por defecto y guardada en el servidor. Especificación [`mi-cuenta-especificacion.md`](mi-cuenta-especificacion.md).
 
 ### Bloques decididos por el PO, pendientes de especificación
 
-- **«Mi cuenta»** ([`ARCH-006`](TECHNICAL_BACKLOG.md)): cambiar contraseña y nombre visible, y opciones de la interfaz guardadas en el servidor; la primera, «Mostrar flechas para mover tareas», desactivada por defecto. Necesita una especificación corta aprobada por el PO.
 - **Correo electrónico** ([`ARCH-005`](TECHNICAL_BACKLOG.md)): servicio de envío, registro libre con confirmación, invitar a un tablero por correo, recuperación de contraseña (`ARCH-004`) y cambiar el propio correo. No se implementa nada hasta que se apruebe.
-- **Rediseño visual:** cuando el PO lo pida; lo deja para el final (30/11/2026). Se hace sobre `frontend/src/styles/_tokens.scss` y `_components.scss`. Ya tiene un encargo apuntado: el botón de insertar columnas y swimlanes y su línea, más translúcidos.
+- **Primer rediseño visual (siguiente, decisión del PO del 30/12/2026):** tablero (cabecera, columnas, tarjetas y ficha de la tarea), pantalla de acceso, lista de tableros y una página de presentación nueva. Las demás pantallas heredan los colores y las letras. Se hace sobre `frontend/src/styles/_tokens.scss` y `_components.scss`. Encargos apuntados: el «⊕» de insertar columnas y swimlanes y su línea, más translúcidos; el color de la tarea como barrita lateral en la tarjeta y barrita superior en la ficha (sin teñir el fondo); todos los textos en español; dejar sitio a lo del Hito 3. Necesita una especificación corta aprobada por el PO.
 
 ### Hito 3 — Evolución de las funcionalidades de tareas
 
 - **Objetivo:** ampliar las tareas después de estabilizar el ciclo de vida mínimo de Hito 2a.
+- **Alcance aproximado elegido por el PO (30/12/2026, borrador):** descripción, color de la tarea, fecha límite, comentarios, asignar miembros, prioridad y filtros avanzados; quedan fuera etiquetas, seguir una tarea, historial, subtareas y temporizador. Ver [`hito-3-alcance-aproximado.md`](hito-3-alcance-aproximado.md). Va después del primer rediseño.
 - **Alcance conocido:** la especificación pospone a Hito 3 el historial funcional de tareas, filtros avanzados y personalización avanzada del color; el README histórico también enumera búsqueda/filtros e informes/exportación CSV como trabajo posterior. Solo se consideran comprometidos los elementos que la documentación aprobada atribuye expresamente a este hito.
 - **Incrementos/unidades:** no hay descomposición aprobada en las fuentes revisadas. **POR DEFINIR.**
 - **Dependencias:** Hitos 2a y 2b, ya terminados; decisiones funcionales específicas de cada ampliación. Las funciones nuevas que cambien un tablero tendrán que decir qué permiso de los 12 piden, o si hace falta uno nuevo.
@@ -183,7 +185,7 @@ El frontend se integra dentro de los hitos, no como una especificación paralela
 - **Hito 1:** login/logout, sesión, errores de autenticación y administración de usuarios. TERMINADO.
 - **Hito 2a:** tablero, columnas, swimlanes, tarjetas, ficha de la tarea, arrastre, WIP, archivo, búsqueda, errores, carga, responsive y reconexión. TERMINADO.
 - **Hito 2b:** lista de tableros con su tipo de acceso, diálogo de miembros con perfiles, pasar la propiedad y botones según permisos, que se ajustan solos al cambiar los permisos. TERMINADO.
-- **Después:** crear columnas y swimlanes en el sitio (TERMINADO); «Mi cuenta» y rediseño visual (pendientes); Hito 3, solo después de aprobar cada funcionalidad.
+- **Después:** crear columnas y swimlanes en el sitio y «Mi cuenta» (TERMINADOS); rediseño visual (pendiente); Hito 3, solo después de aprobar cada funcionalidad.
 
 ### Tiempo real y conflictos
 
@@ -259,18 +261,17 @@ Cada unidad debe recorrer este ciclo, sin confundir estados:
 - ARCH-001 y ARCH-002: roles de plataforma separados de los permisos por tablero; implementado en el Hito 2b.
 - ARCH-003: sin Team/Workspace en el MVP.
 - ARCH-004 y ARCH-005: recuperación de contraseña y todo lo que necesita correo, en un bloque propio, pendiente de especificación.
-- ARCH-006: «Mi cuenta», pendiente de especificación.
+- ARCH-006: «Mi cuenta», publicada (PR #17); cambiar el propio correo queda en el bloque de correo.
 - ADR-001 a ADR-004 vigentes: coordinación por tablero, modelo de trabajo, Testcontainers y CI, roles de plataforma.
 
 ### Trabajo pendiente o decisiones abiertas
 
 | Elemento | Estado | Fuente/relación |
 |---|---|---|
-| «Mi cuenta» | Decidido; especificación PENDIENTE | `ARCH-006` |
 | Bloque de correo (registro, invitación por correo, recuperación y cambio de correo) | Decidido; especificación PENDIENTE | `ARCH-005`, `ARCH-004` |
-| Rediseño visual | Cuando lo pida el PO, al final | `PROJECT_STATUS.md`, punto 3 |
+| Primer rediseño visual (tablero, ficha, acceso, lista de tableros y página de presentación) | SIGUIENTE; especificación PENDIENTE | Decisión del PO del 30/12/2026 |
 | Prueba en tableta y móvil reales; persistencia tras reinicio | Aplazado por el PO, sin prioridad | `PROJECT_STATUS.md`, punto 2 |
-| Alcance e incrementos de Hito 3 | POR DEFINIR | Solo existen posposiciones y referencias parciales |
+| Alcance e incrementos de Hito 3 | Alcance aproximado elegido (borrador); incrementos POR DEFINIR | [`hito-3-alcance-aproximado.md`](hito-3-alcance-aproximado.md) |
 | Cookies seguras, HTTPS, SameSite, proxy y CSRF de producción | PENDIENTE / POR DEFINIR según decisión de despliegue | `SEC-001`, `QUAL-002` |
 | Invalidación inmediata multiinstancia / Spring Session | PENDIENTE | `SEC-002` |
 | JaCoCo y cobertura en SonarQube | PENDIENTE | `QUAL-003` |
