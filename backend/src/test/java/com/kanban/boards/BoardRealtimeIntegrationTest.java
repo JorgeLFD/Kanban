@@ -215,6 +215,30 @@ class BoardRealtimeIntegrationTest {
         assertThat(inbox.poll(500)).isNull();
     }
 
+    /** Hito 3 §6, unidad 3-3: asignar y quitar avisan con su campo; asignar a quien no es miembro no avisa. */
+    @Test
+    void rt09_losResponsablesAvisanConSuCampoYUnRechazoNo() throws Exception {
+        Browser ownerBrowser = Browser.login(port, owner);
+        Inbox inbox = subscribe(Browser.login(port, owner));
+        HttpResponse<String> created = ownerBrowser.postJson("/api/boards/" + boardId + "/tasks",
+                "{\"columnId\":\"" + columnId + "\",\"swimlaneId\":null,\"code\":\"RT-9\",\"title\":\"t\"}");
+        String taskId = com.jayway.jsonpath.JsonPath.read(created.body(), "$.task.id");
+        assertThat(inbox.next()).containsEntry("type", "TASK_CREATED");
+        String path = "/api/boards/" + boardId + "/tasks/" + taskId + "/assignees/";
+        String ownerId = jdbc.queryForObject("select id::text from app_user where username = ?", String.class, owner);
+        String outsiderId = jdbc.queryForObject("select id::text from app_user where username = ?", String.class, outsider);
+
+        assertThat(ownerBrowser.putJson(path + ownerId, "").statusCode()).isEqualTo(200);
+        assertThat(inbox.next()).containsEntry("type", "TASK_UPDATED").containsEntry("entityId", taskId)
+                .containsEntry("version", 0).containsEntry("payload", Map.of("field", "ASSIGNEES"));
+
+        assertThat(ownerBrowser.putJson(path + outsiderId, "").statusCode()).as("no es miembro").isEqualTo(404);
+        assertThat(ownerBrowser.delete(path + ownerId).statusCode()).isEqualTo(200);
+        assertThat(inbox.next()).as("el siguiente es el de quitar, no el del rechazo")
+                .containsEntry("type", "TASK_UPDATED").containsEntry("payload", Map.of("field", "ASSIGNEES"));
+        assertThat(inbox.poll(500)).isNull();
+    }
+
     @Test
     void rt03_unUsuarioQueNoEsMiembroNoPuedeSuscribirse() throws Exception {
         Browser outsiderBrowser = Browser.login(port, outsider);

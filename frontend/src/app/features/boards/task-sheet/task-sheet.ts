@@ -7,8 +7,10 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
-  BoardApiService, ColumnResponse, SwimlaneResponse, TaskDeadline, TaskDetailResponse, TaskPriority, TaskResponse
+  AssigneeResponse, BoardApiService, ColumnResponse, MemberResponse, SwimlaneResponse, TaskDeadline, TaskDetailResponse,
+  TaskPriority, TaskResponse
 } from '../../../core/services/board-api.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { ApiErrorService } from '../../../core/services/api-error.service';
 import { formatDay } from '../../../shared/format-date';
 import { oneLine } from '../../../shared/one-line';
@@ -19,6 +21,8 @@ import {
   MAX_DUE_NOTE_LENGTH, deadlineInputs, formatDueLong, isOverdue, sameDeadline, toDeadline
 } from '../../../shared/deadline';
 import { injectNow } from '../../../shared/now';
+import { MAX_ASSIGNEES } from '../../../shared/assignees';
+import { initials } from '../../../shared/initials';
 import type { DescriptionEditor, ToolbarState } from './description-editor';
 import { DESCRIPTION_EDITOR_LOADER } from './description-editor-loader';
 import { TaskCommentsComponent } from './task-comments';
@@ -57,7 +61,8 @@ const NO_TOOLBAR: ToolbarState = { bold: false, italic: false, bulletList: false
  * un borrador por cada parte que se escribe (código y título; descripción), con la versión de ese dato al empezar:
  *
  * - lo que se escribe tiene su propio «Guardar» y «Cancelar»; guardar una parte no toca las demás;
- * - lo que se elige (color, prioridad, fecha y hora, quitar la fecha) se guarda al momento, sin versión;
+ * - lo que se elige (color, prioridad, fecha y hora, quitar la fecha, cada responsable) se guarda al momento, sin
+ *   versión;
  * - al releer la tarea ({@link refresh}, con cada aviso de esa tarea), las partes sin borrador muestran el valor nuevo y
  *   las que lo tienen no cambian; si otro cambió ese mismo dato, el choque llega al guardar (409) y se cierra solo
  *   ese borrador;
@@ -78,7 +83,10 @@ export class TaskSheetComponent implements OnInit, OnDestroy {
   private readonly loadEditor = inject(DESCRIPTION_EDITOR_LOADER);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly auth = inject(AuthService);
   readonly formatDay = formatDay;
+  readonly initials = initials;
+  readonly maxAssignees = MAX_ASSIGNEES;
   readonly colors = TASK_COLORS;
   readonly maxDescription = MAX_DESCRIPTION_LENGTH;
   readonly priorities = TASK_PRIORITIES;
@@ -127,6 +135,13 @@ export class TaskSheetComponent implements OnInit, OnDestroy {
   readonly deadlineSaving = signal(false);
   readonly noteDraft = signal<NoteDraft | null>(null);
   readonly noteSaving = signal(false);
+  /** La lista para elegir responsables está abierta. */
+  readonly assigneesOpen = signal(false);
+  /** Miembros del tablero, leídos al abrir la lista y releídos con los avisos de miembros. */
+  readonly members = signal<MemberResponse[]>([]);
+  readonly membersLoaded = signal(false);
+  /** Se está guardando la casilla de esa persona; mientras, las casillas no se pueden tocar. */
+  readonly assigneeSaving = signal<string | null>(null);
 
   readonly editable = computed(() => this.canEdit() && !this.archived() && !this.gone());
   readonly color = computed(() => this.current()?.color ?? null);
@@ -157,6 +172,14 @@ export class TaskSheetComponent implements OnInit, OnDestroy {
     return !!task && !this.archived() && isOverdue(task, this.now());
   });
 
+  readonly assignees = computed<AssigneeResponse[]>(() => this.current()?.assignees ?? []);
+  readonly assigneesFull = computed(() => this.assignees().length >= MAX_ASSIGNEES);
+  /**
+   * Se ofrecen los miembros activos (Hito 3 §8). Uno desactivado solo sale si ya es responsable, marcado, para poder
+   * quitarlo a mano.
+   */
+  readonly assignableMembers = computed(() => this.members().filter(m => m.active || this.isAssigned(m.userId)));
+
   readonly titleForm = this.fb.nonNullable.group({
     code: ['', [Validators.required, Validators.maxLength(64)]],
     title: ['', [Validators.required, Validators.maxLength(255)]]
@@ -167,6 +190,7 @@ export class TaskSheetComponent implements OnInit, OnDestroy {
   private readonly editorHost = viewChild<ElementRef<HTMLElement>>('editorHost');
   private readonly linkInput = viewChild<ElementRef<HTMLInputElement>>('linkInput');
   private readonly commentsPart = viewChild(TaskCommentsComponent);
+  private readonly assigneesToggle = viewChild<ElementRef<HTMLButtonElement>>('assigneesToggle');
   private editor: DescriptionEditor | null = null;
   private destroyed = false;
 
@@ -486,6 +510,96 @@ export class TaskSheetComponent implements OnInit, OnDestroy {
     });
   }
 
+  // ------------------------------------------------------------------ responsables (unidad 3-3)
+
+  isAssigned(userId: string): boolean {
+    return this.assignees().some(a => a.userId === userId);
+  }
+
+  isSelf(member: MemberResponse): boolean {
+    return member.userId === this.auth.user()?.id;
+  }
+
+  /** El botón abre o cierra la lista de miembros, con una casilla cada uno. */
+  toggleAssignees(): void {
+    if (this.assigneesOpen()) {
+      this.assigneesOpen.set(false);
+      return;
+    }
+    if (!this.editable()) return;
+    this.assigneesOpen.set(true);
+    this.loadMembers();
+  }
+
+  /** Escape con la lista abierta: la cierra, devuelve el foco al botón y no deja que la ficha se cierre. */
+  assigneesEscape(event: Event): void {
+    if (!this.assigneesOpen()) return;
+    event.stopPropagation();
+    this.assigneesOpen.set(false);
+    this.assigneesToggle()?.nativeElement.focus();
+  }
+
+  /** Aviso de miembros (alguien entra, sale o lo retiran): con la lista abierta, se relee. */
+  membersChanged(): void {
+    if (this.assigneesOpen()) this.loadMembers();
+  }
+
+  private loadMembers(): void {
+    this.api.listMembers(this.boardId()).subscribe({
+      next: members => {
+        if (this.destroyed) return;
+        this.members.set(members);
+        this.membersLoaded.set(true);
+      },
+      error: (err: HttpErrorResponse) => {
+        if (this.destroyed) return;
+        if (this.isPageError(err)) this.pageError.emit(err);
+        else this.error.set(this.apiError.getMessage(err));
+      }
+    });
+  }
+
+  /**
+   * Marcar o desmarcar a alguien se guarda al momento y sin versión (diseño §3.1): dos personas que asignan a la vez a
+   * gente distinta no se pisan. Mientras va la petición, las casillas quedan desactivadas.
+   */
+  toggleAssignee(member: MemberResponse, event: Event): void {
+    const checkbox = event.target as HTMLInputElement;
+    const assign = checkbox.checked;
+    if (!this.editable() || this.assigneeSaving() !== null || assign === this.isAssigned(member.userId)) {
+      checkbox.checked = this.isAssigned(member.userId);
+      return;
+    }
+    const refocus = this.keepFocus();
+    const target = `#assignee-${member.userId}`;
+    this.assigneeSaving.set(member.userId);
+    this.error.set(null);
+    const request = assign
+      ? this.api.assignTask(this.boardId(), this.task().id, member.userId)
+      : this.api.unassignTask(this.boardId(), this.task().id, member.userId);
+    request.subscribe({
+      next: task => {
+        this.assigneeSaving.set(null);
+        this.applyCurrent(task);
+        refocus(target);
+        this.saved.emit();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.assigneeSaving.set(null);
+        // La casilla vuelve a lo que hay guardado.
+        checkbox.checked = this.isAssigned(member.userId);
+        refocus(target);
+        const code = err.error?.code;
+        if (code === 'MEMBER_NOT_FOUND' || code === 'MEMBER_INACTIVE' || code === 'TASK_ASSIGNEE_LIMIT') {
+          // Otro lo retiró del tablero, lo desactivaron o completó los 10 entretanto: se relee todo.
+          this.loadMembers();
+          this.refresh();
+        }
+        this.saveFailed(err);
+      }
+    });
+  }
+
   // ------------------------------------------------------------------ fecha límite
 
   /**
@@ -633,6 +747,7 @@ export class TaskSheetComponent implements OnInit, OnDestroy {
   }
 
   private closeDrafts(): void {
+    this.assigneesOpen.set(false);
     if (this.titleDraft()) this.cancelTitle();
     if (this.descriptionDraft() || this.editor) this.cancelDescription();
     if (this.noteDraft()) this.cancelNote();

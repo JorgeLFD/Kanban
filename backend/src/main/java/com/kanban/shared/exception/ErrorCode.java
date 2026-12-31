@@ -61,6 +61,9 @@ public enum ErrorCode {
     // Comentarios de una tarea (Hito 3, diseno tecnico §5)
     COMMENT_NOT_FOUND,
 
+    // Responsables de una tarea (Hito 3, diseno tecnico §4)
+    TASK_ASSIGNEE_LIMIT,
+
     // Errores tecnicos
     VALIDATION_ERROR,
     INTERNAL_ERROR

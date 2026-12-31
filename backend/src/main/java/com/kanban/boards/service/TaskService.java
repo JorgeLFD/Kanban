@@ -1,5 +1,6 @@
 package com.kanban.boards.service;
 
+import com.kanban.boards.dto.AssigneeResponse;
 import com.kanban.boards.dto.CreateTaskRequest;
 import com.kanban.boards.dto.MoveTaskRequest;
 import com.kanban.boards.dto.TaskDetailResponse;
@@ -14,11 +15,14 @@ import com.kanban.boards.entity.ArchiveOrigin;
 import com.kanban.boards.entity.Board;
 import com.kanban.boards.entity.BoardPermission;
 import com.kanban.boards.entity.BoardColumn;
+import com.kanban.boards.entity.BoardMember;
 import com.kanban.boards.entity.Task;
 import com.kanban.boards.entity.TaskColor;
 import com.kanban.boards.entity.TaskPriority;
 import com.kanban.boards.entity.WipMode;
 import com.kanban.boards.realtime.BoardEventType;
+import com.kanban.boards.repository.BoardMemberRepository;
+import com.kanban.boards.repository.TaskAssigneeRepository;
 import com.kanban.boards.repository.TaskCommentRepository;
 import com.kanban.boards.repository.TaskReadProjection;
 import com.kanban.boards.repository.TaskRepository;
@@ -51,6 +55,8 @@ public class TaskService {
     static final int MAX_TITLE_LENGTH = 255;
     /** Especificación del Hito 3, §7: nota de la fecha límite, como mucho 100 caracteres. */
     static final int MAX_DUE_NOTE_LENGTH = 100;
+    /** Especificación del Hito 3, §8: hasta 10 responsables por tarea. */
+    static final int MAX_ASSIGNEES = 10;
 
     private final TaskRepository taskRepository;
     private final BoardChildAccessService access;
@@ -59,10 +65,13 @@ public class TaskService {
     private final EntityManager entityManager;
     private final TaskDescriptionSanitizer sanitizer;
     private final TaskCommentRepository comments;
+    private final TaskAssigneeRepository assignees;
+    private final BoardMemberRepository members;
 
     public TaskService(TaskRepository taskRepository, BoardChildAccessService access,
                        BoardColumnRepository columns, SwimlaneRepository swimlanes, EntityManager entityManager,
-                       TaskDescriptionSanitizer sanitizer, TaskCommentRepository comments) {
+                       TaskDescriptionSanitizer sanitizer, TaskCommentRepository comments,
+                       TaskAssigneeRepository assignees, BoardMemberRepository members) {
         this.taskRepository = taskRepository;
         this.access = access;
         this.columns = columns;
@@ -70,26 +79,31 @@ public class TaskService {
         this.entityManager = entityManager;
         this.sanitizer = sanitizer;
         this.comments = comments;
+        this.assignees = assignees;
+        this.members = members;
     }
 
     /** Dato de la tarea que cambia un {@code TASK_UPDATED} ({@code payload.field}, diseño del Hito 3, §6). */
-    public enum TaskField { TITLE, DESCRIPTION, COLOR, PRIORITY, DEADLINE }
+    public enum TaskField { TITLE, DESCRIPTION, COLOR, PRIORITY, DEADLINE, ASSIGNEES }
 
     public List<TaskResponse> list(UUID boardId, String q, UUID columnId, UUID swimlaneId,
                                    boolean unassigned, boolean archived, UserDetails principal) {
         access.authorizeRead(boardId, principal);
         validateFilters(boardId, columnId, swimlaneId, unassigned);
         Map<UUID, Long> commentCounts = commentCounts(boardId);
+        Map<UUID, List<AssigneeResponse>> assigned = assignees.findForBoard(boardId);
         return taskRepository.findForRead(boardId, null, columnId, swimlaneId, unassigned,
                         normalizeQuery(q), archived).stream()
-                .map(t -> response(t, commentCounts.getOrDefault(t.getId(), 0L))).toList();
+                .map(t -> response(t, commentCounts.getOrDefault(t.getId(), 0L), assigned.getOrDefault(t.getId(), List.of())))
+                .toList();
     }
 
     /** Una tarea con su descripcion (diseño del Hito 3, §2.5). */
     public TaskDetailResponse get(UUID boardId, UUID taskId, boolean archived, UserDetails principal) {
         access.authorizeRead(boardId, principal);
         return taskRepository.findForRead(boardId, taskId, null, null, false, null, archived).stream()
-                .findFirst().map(t -> new TaskDetailResponse(response(t, comments.countByTaskId(t.getId())), t.getDescription()))
+                .findFirst().map(t -> new TaskDetailResponse(
+                        response(t, comments.countByTaskId(t.getId()), assignees.findForTask(t.getId())), t.getDescription()))
                 .orElseThrow(this::taskNotFound);
     }
 
@@ -219,6 +233,41 @@ public class TaskService {
         if (note != null && !task.hasDeadline()) throw KanbanException.badRequest(ErrorCode.VALIDATION_ERROR);
         if (task.changeDueNote(note)) {
             finishDataWrite(board, task, TaskField.DEADLINE, task::getDeadlineVersion, principal);
+        }
+        return detail(task);
+    }
+
+    /**
+     * Hito 3 §8 y diseño §4: asigna a un miembro del tablero; repetirlo no cambia nada ni avisa. Sin version: dos
+     * personas que asignan a la vez a gente distinta no se pisan (diseño §3.1). Orden, tras la puerta y la tarea
+     * activa: miembro (404), ya asignado (nada), desactivado (409) y limite de 10 (409).
+     */
+    @Transactional
+    public TaskDetailResponse assign(UUID boardId, UUID taskId, UUID userId, UserDetails principal) {
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.TASK_EDIT);
+        Task task = activeTask(boardId, taskId);
+        BoardMember member = members.findWithUser(boardId, userId)
+                .orElseThrow(() -> KanbanException.notFound(ErrorCode.MEMBER_NOT_FOUND));
+        if (!assignees.isAssigned(taskId, userId)) {
+            // Uno ya asignado que despues se desactiva se queda (§8); asignar de nuevo a un desactivado, no.
+            if (!member.getUser().isActive()) throw KanbanException.conflict(ErrorCode.MEMBER_INACTIVE);
+            if (assignees.countForTask(taskId) >= MAX_ASSIGNEES) {
+                throw KanbanException.conflict(ErrorCode.TASK_ASSIGNEE_LIMIT);
+            }
+            assignees.assign(taskId, boardId, userId);
+            // Los responsables no tienen version propia: el aviso lleva la del sitio, que no cambia.
+            finishDataWrite(board, task, TaskField.ASSIGNEES, task::getVersion, principal);
+        }
+        return detail(task);
+    }
+
+    /** Hito 3 §8: quita a un responsable. Quitar a quien no esta no es un error, ni cambia nada ni avisa. */
+    @Transactional
+    public TaskDetailResponse unassign(UUID boardId, UUID taskId, UUID userId, UserDetails principal) {
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.TASK_EDIT);
+        Task task = activeTask(boardId, taskId);
+        if (assignees.unassign(taskId, userId)) {
+            finishDataWrite(board, task, TaskField.ASSIGNEES, task::getVersion, principal);
         }
         return detail(task);
     }
@@ -484,20 +533,20 @@ public class TaskService {
         return counts;
     }
 
-    /** La tarea tal como la recibe la pantalla, con su número de comentarios. */
+    /** La tarea tal como la recibe la pantalla, con su número de comentarios y sus responsables. */
     private TaskResponse response(Task task) {
-        return TaskResponse.from(task, comments.countByTaskId(task.getId()));
+        return TaskResponse.from(task, comments.countByTaskId(task.getId()), assignees.findForTask(task.getId()));
     }
 
     private TaskDetailResponse detail(Task task) {
-        return TaskDetailResponse.from(task, comments.countByTaskId(task.getId()));
+        return TaskDetailResponse.from(task, comments.countByTaskId(task.getId()), assignees.findForTask(task.getId()));
     }
 
     private KanbanException taskNotFound() {
         return KanbanException.notFound(ErrorCode.TASK_NOT_FOUND);
     }
 
-    private static TaskResponse response(TaskReadProjection task, long commentCount) {
+    private static TaskResponse response(TaskReadProjection task, long commentCount, List<AssigneeResponse> assigned) {
         return new TaskResponse(task.getId(), task.getBoardId(), task.getColumnId(), task.getSwimlaneId(),
                 task.getCode(), task.getTitle(), task.getPosition(), task.getArchivedAt() != null,
                 task.getArchivedAt(), task.getArchiveOrigin() == null ? null : ArchiveOrigin.valueOf(task.getArchiveOrigin()),
@@ -505,6 +554,6 @@ public class TaskService {
                 task.getVersion(), task.getTitleVersion(), task.getDescriptionVersion(),
                 task.getColor() == null ? null : TaskColor.valueOf(task.getColor()),
                 TaskPriority.valueOf(task.getPriority()), task.getDueDate(), task.getDueAt(), task.getDueNote(),
-                task.getDeadlineVersion(), commentCount);
+                task.getDeadlineVersion(), commentCount, assigned);
     }
 }

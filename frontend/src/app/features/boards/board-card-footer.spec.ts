@@ -6,13 +6,14 @@ import { vi } from 'vitest';
 import { BoardPageComponent } from './board-page';
 import { AuthService } from '../../core/services/auth.service';
 import { BoardRealtimeService } from '../../core/services/board-realtime.service';
-import { BoardApiService, ColumnResponse, TaskResponse } from '../../core/services/board-api.service';
+import { AssigneeResponse, BoardApiService, ColumnResponse, TaskResponse } from '../../core/services/board-api.service';
 import { NOW_TICK_MS } from '../../shared/now';
 import { testBoard, testUser } from './test-boards';
 
 /**
  * Fila inferior de la tarjeta (Hito 3 §6, §7 y §13; plan de pruebas de 3-2; criterios 4 y 5): solo alta y urgente,
- * cada una con su palabra; la fecha resumida de este año y de otro; «Vencida» en rojo, que aparece sola.
+ * cada una con su palabra; la fecha resumida de este año y de otro; «Vencida» en rojo, que aparece sola. Unidad 3-3
+ * (§8; plan de pruebas de 3-3; criterio 6): a la derecha, detrás de los comentarios, los responsables.
  */
 
 const COLUMN: ColumnResponse = {
@@ -25,7 +26,7 @@ function task(id: string, overrides: Partial<TaskResponse> = {}): TaskResponse {
     id, boardId: 'b', columnId: 'todo', swimlaneId: null, code: id, title: 'Tarea ' + id, position: 0,
     archived: false, archivedAt: null, archiveOrigin: null, createdAt: '2026-12-21T09:30:00Z', updatedAt: '', version: 0,
     titleVersion: 0, descriptionVersion: 0, color: null, priority: 'MEDIUM', dueDate: null, dueAt: null, dueNote: null,
-    deadlineVersion: 0, commentCount: 0, ...overrides
+    deadlineVersion: 0, commentCount: 0, assignees: [], ...overrides
   };
 }
 
@@ -37,11 +38,14 @@ function local(y: number, m: number, d: number, h = 0, min = 0): Date {
 describe('BoardPageComponent: fila inferior de la tarjeta', () => {
   const realtime = { status: signal('live'), connect: vi.fn(), disconnect: vi.fn() };
   let tasks: TaskResponse[];
+  let onEvent: (event: unknown) => void;
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
     vi.setSystemTime(local(2027, 3, 15, 12));
     tasks = [];
+    onEvent = () => undefined;
+    realtime.connect.mockImplementation((_id: string, handler: (event: unknown) => void) => { onEvent = handler; });
   });
 
   afterEach(() => vi.useRealTimers());
@@ -51,7 +55,8 @@ describe('BoardPageComponent: fila inferior de la tarjeta', () => {
       getBoard: () => of(testBoard()),
       listColumns: () => of([COLUMN]),
       listSwimlanes: () => of([]),
-      listTasks: () => of(tasks)
+      listTasks: () => of(tasks),
+      listMembers: () => of([])
     };
     await TestBed.configureTestingModule({
       imports: [BoardPageComponent],
@@ -170,5 +175,81 @@ describe('BoardPageComponent: fila inferior de la tarjeta', () => {
     fixture.detectChanges();
     expect(due().classList).toContain('overdue');
     expect(due().textContent).toContain('Vencida');
+  });
+
+  // ------------------------------------------------------------------ responsables (3-3)
+
+  function person(id: string, displayName: string, active = true): AssigneeResponse {
+    return { userId: id, displayName, active };
+  }
+
+  function circles(fixture: Awaited<ReturnType<typeof create>>, id: string): string[] {
+    return [...card(fixture, id).querySelectorAll('.task-assignee')].map(c => c.textContent!.trim());
+  }
+
+  it('los responsables van a la derecha de la fila, detrás del número de comentarios, con sus iniciales', async () => {
+    tasks = [task('R-1', { commentCount: 2, assignees: [person('a', 'Ana Pérez'), person('l', 'luis')] })];
+    const fixture = await create();
+    const end = footer(fixture, 'R-1')!.querySelector('.task-footer-end')!;
+    expect([...end.children].map(c => c.className)).toEqual(['task-comments', 'task-assignees']);
+    expect(circles(fixture, 'R-1')).toEqual(['AP', 'L']);
+    expect([...end.querySelectorAll('.task-assignee')].map(c => c.getAttribute('title'))).toEqual(['Ana Pérez', 'luis']);
+    // Los círculos no se leen uno a uno: los lectores reciben todos los nombres de una vez.
+    expect([...end.querySelectorAll('.task-assignee')].every(c => c.getAttribute('aria-hidden') === 'true')).toBe(true);
+    expect(end.querySelector('.task-assignees .visually-hidden')!.textContent).toBe('Responsables: Ana Pérez y luis');
+  });
+
+  it('solo con responsables también hay fila inferior, y sin comentarios no sale su número', async () => {
+    tasks = [task('S-1', { assignees: [person('a', 'Ana')] })];
+    const fixture = await create();
+    expect(footer(fixture, 'S-1')).not.toBeNull();
+    expect(footer(fixture, 'S-1')!.querySelector('.task-comments')).toBeNull();
+    expect(footer(fixture, 'S-1')!.querySelector('.task-assignees .visually-hidden')!.textContent).toBe('Responsable: Ana');
+    expect(card(fixture, 'S-1').querySelector('.task-body')!.getAttribute('aria-describedby')).toBe('task-footer-S-1');
+  });
+
+  it('hasta 3 círculos y «+N» con el resto de los nombres al pasar el ratón', async () => {
+    const five = [person('1', 'Ana'), person('2', 'Bea'), person('3', 'Carlos'), person('4', 'Dani'), person('5', 'Eva')];
+    tasks = [
+      task('T-3', { assignees: five.slice(0, 3) }),
+      task('T-4', { assignees: five.slice(0, 4), position: 1 }),
+      task('T-5', { assignees: five, position: 2 })
+    ];
+    const fixture = await create();
+    expect(circles(fixture, 'T-3')).toEqual(['A', 'B', 'C']);
+    expect(circles(fixture, 'T-4')).toEqual(['A', 'B', 'C', '+1']);
+    expect(circles(fixture, 'T-5')).toEqual(['A', 'B', 'C', '+2']);
+    const more = card(fixture, 'T-5').querySelector('.task-assignee.more')!;
+    expect(more.getAttribute('title')).toBe('Dani y Eva');
+    expect(card(fixture, 'T-5').querySelector('.task-assignees .visually-hidden')!.textContent)
+      .toBe('Responsables: Ana, Bea, Carlos, Dani y Eva');
+  });
+
+  it('un responsable desactivado se marca, también en su nombre', async () => {
+    tasks = [task('D-1', { assignees: [person('a', 'Ana'), person('c', 'Carlos', false)] })];
+    const fixture = await create();
+    const [ana, carlos] = [...card(fixture, 'D-1').querySelectorAll('.task-assignee')];
+    expect(ana.classList).not.toContain('inactive');
+    expect(carlos.classList).toContain('inactive');
+    expect(carlos.getAttribute('title')).toBe('Carlos (desactivado)');
+    expect(card(fixture, 'D-1').querySelector('.task-assignees .visually-hidden')!.textContent)
+      .toBe('Responsables: Ana y Carlos (desactivado)');
+  });
+
+  it('un aviso de retirada quita los círculos sin recargar la página', async () => {
+    tasks = [task('W-1', { assignees: [person('a', 'Ana'), person('c', 'Carlos')] })];
+    const fixture = await create();
+    expect(circles(fixture, 'W-1')).toEqual(['A', 'C']);
+    // El servidor ya trae la tarea sin Carlos (la base lo quita sola al retirarlo del tablero).
+    tasks = [task('W-1', { assignees: [person('a', 'Ana')] })];
+    onEvent({ type: 'MEMBER_REMOVED', entityId: 'c' });
+    fixture.detectChanges();
+    expect(circles(fixture, 'W-1')).toEqual(['A']);
+
+    tasks = [task('W-1')];
+    onEvent({ type: 'MEMBER_LEFT', entityId: 'a' });
+    fixture.detectChanges();
+    expect(card(fixture, 'W-1').querySelector('.task-assignees')).toBeNull();
+    expect(footer(fixture, 'W-1')).toBeNull();
   });
 });

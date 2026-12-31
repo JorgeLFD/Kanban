@@ -53,7 +53,7 @@
     }
   </p>
 
-  <!-- Fila de datos (Hito 3 §5 a §7): color, prioridad y fecha límite. Los responsables llegarán en la 3-3. -->
+  <!-- Fila de datos (Hito 3 §5 a §8): color, prioridad, fecha límite y, en su propia línea, los responsables. -->
   <div class="sheet-data">
     <div class="sheet-data-item">
       <span class="sheet-data-label" id="task-color-label">Color</span>
@@ -135,6 +135,54 @@
         }
       } @else {
         <span class="sheet-data-value">Sin fecha</span>
+      }
+    </div>
+
+    <!-- Responsables (Hito 3 §8, unidad 3-3): cada marca se guarda al momento. Se ofrecen los miembros activos; uno
+         desactivado que ya está asignado sigue, marcado, y se puede quitar. Escape cierra la lista sin cerrar la ficha. -->
+    <div class="sheet-data-item sheet-assignees" role="group" aria-labelledby="task-assignees-label"
+         (keydown.escape)="assigneesEscape($event)">
+      <span class="sheet-data-label" id="task-assignees-label">Responsables</span>
+      <div class="assignee-row">
+        @for (person of assignees(); track person.userId) {
+          <span class="assignee-chip" [class.inactive]="!person.active">
+            <span class="assignee-avatar" aria-hidden="true">{{ initials(person.displayName) }}</span>
+            <span class="assignee-name">{{ person.displayName }}@if (!person.active) {<span class="assignee-inactive"> · desactivado</span>}</span>
+          </span>
+        } @empty {
+          <span class="sheet-data-value">Sin responsables</span>
+        }
+        @if (editable()) {
+          <button #assigneesToggle type="button" class="assignee-toggle" aria-controls="task-assignees-panel"
+                  [attr.aria-expanded]="assigneesOpen()" aria-label="Elegir responsables" title="Elegir responsables"
+                  (click)="toggleAssignees()">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
+          </button>
+        }
+      </div>
+      @if (editable() && assigneesOpen()) {
+        <fieldset id="task-assignees-panel" class="assignee-panel">
+          <legend class="visually-hidden">Miembros del tablero</legend>
+          @if (!membersLoaded()) {
+            <p class="assignee-note" role="status">Cargando los miembros…</p>
+          }
+          @for (member of assignableMembers(); track member.userId) {
+            <label class="assignee-option" [class.inactive]="!member.active">
+              <input type="checkbox" [id]="'assignee-' + member.userId" [checked]="isAssigned(member.userId)"
+                     [disabled]="assigneeSaving() !== null || (assigneesFull() && !isAssigned(member.userId))"
+                     (change)="toggleAssignee(member, $event)" />
+              <span class="assignee-avatar" aria-hidden="true">{{ initials(member.displayName) }}</span>
+              <span class="assignee-name">
+                {{ member.displayName }}
+                @if (isSelf(member)) { <span class="assignee-self">(tú)</span> }
+                @if (!member.active) { <span class="assignee-inactive">· desactivado</span> }
+              </span>
+            </label>
+          }
+          @if (assigneesFull()) {
+            <p class="assignee-note">Una tarea puede tener como mucho {{ maxAssignees }} responsables.</p>
+          }
+        </fieldset>
       }
     </div>
   </div>

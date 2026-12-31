@@ -135,6 +135,10 @@ class BoardPermissionMatrixHttpIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"expectedVersion\":" + t.dataVersion("deadline_version", t.taskA)
                                 + ",\"note\":\"Pendiente de entorno\"}")),
+        /** Hito 3, unidad 3-3: asignar y quitar responsables piden {@code TASK_EDIT} (criterio 1). */
+        TASK_ASSIGN(Set.of(TASK_EDIT), null, t -> put("/api/boards/{b}/tasks/{t}/assignees/{u}", t.boardId, t.taskA, t.memberId)),
+        TASK_UNASSIGN(Set.of(TASK_EDIT), t -> t.assign(t.taskA, t.memberId),
+                t -> delete("/api/boards/{b}/tasks/{t}/assignees/{u}", t.boardId, t.taskA, t.memberId)),
         TASK_MOVE(Set.of(BoardPermission.TASK_MOVE), null, t -> post("/api/boards/{b}/tasks/{t}/move", t.boardId, t.taskA)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"expectedVersion\":" + t.version("task", t.taskA) + ",\"columnId\":\"" + t.doing
@@ -401,11 +405,16 @@ class BoardPermissionMatrixHttpIntegrationTest {
     private String snapshot() {
         StringBuilder sb = new StringBuilder();
         sb.append(jdbc.queryForObject("select x::text from board x where id = ?", String.class, boardId));
-        for (String table : List.of("board_member", "board_column", "swimlane", "task", "task_comment")) {
+        for (String table : List.of("board_member", "board_column", "swimlane", "task", "task_comment", "task_assignee")) {
             sb.append('\n').append(jdbc.queryForObject("select coalesce(string_agg(x::text, '|' order by x::text), '') from "
                     + table + " x where board_id = ?", String.class, boardId));
         }
         return sb.toString();
+    }
+
+    /** La persona ya es responsable de la tarea, para quitarla. */
+    void assign(UUID task, UUID user) {
+        jdbc.update("insert into task_assignee(task_id, board_id, user_id) values (?, ?, ?)", task, boardId, user);
     }
 
     /** La tarea ya tiene fecha límite, para quitarla o ponerle nota. */

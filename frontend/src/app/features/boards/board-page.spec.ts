@@ -31,7 +31,7 @@ function task(id: string, columnId: string, swimlaneId: string | null, position 
   return {
     id, boardId: 'b', columnId, swimlaneId, code: id, title: id, position, archived: false, archivedAt: null,
     archiveOrigin: null, createdAt: '', updatedAt: '', version: 0, titleVersion: 0,
-    descriptionVersion: 0, color: null, priority: 'MEDIUM', dueDate: null, dueAt: null, dueNote: null, deadlineVersion: 0, commentCount: 0
+    descriptionVersion: 0, color: null, priority: 'MEDIUM', dueDate: null, dueAt: null, dueNote: null, deadlineVersion: 0, commentCount: 0, assignees: []
   };
 }
 
@@ -50,6 +50,7 @@ describe('BoardPageComponent', () => {
   const updateTask = vi.fn();
   const getTask = vi.fn();
   const listComments = vi.fn();
+  const listMembers = vi.fn();
   const realtime = { status: signal('live'), connect: vi.fn(), disconnect: vi.fn() };
 
   beforeEach(() => {
@@ -57,6 +58,7 @@ describe('BoardPageComponent', () => {
     current = board();
     listTasks.mockReturnValue(of([]));
     listComments.mockReturnValue(of([]));
+    listMembers.mockReturnValue(of([]));
   });
 
   async function create() {
@@ -65,7 +67,7 @@ describe('BoardPageComponent', () => {
       listColumns: () => of([column('doing', 1), column('todo', 0)]),
       listSwimlanes: () => of([lane]),
       listTasks,
-      reorderColumn, restoreBoard, moveTask, updateTask, getTask, listComments
+      reorderColumn, restoreBoard, moveTask, updateTask, getTask, listComments, listMembers
     };
     await TestBed.configureTestingModule({
       imports: [BoardPageComponent],
@@ -372,6 +374,24 @@ describe('BoardPageComponent', () => {
     onEvent({ type: 'COMMENT_CREATED', entityId: 'c2', payload: { taskId: 'K-2' } });
     onEvent({ type: 'TASK_UPDATED', entityId: 'K-1', payload: { field: 'COLOR' } });
     expect(listComments).toHaveBeenCalledTimes(4);
+  });
+
+  it('con la ficha abierta y su lista de responsables abierta, un aviso de miembros relee esa lista', async () => {
+    let onEvent: (event: unknown) => void = () => undefined;
+    realtime.connect.mockImplementation((_id: string, handler: (event: unknown) => void) => { onEvent = handler; });
+    const k1 = task('K-1', 'todo', 'L1');
+    listTasks.mockReturnValue(of([k1]));
+    getTask.mockReturnValue(of({ ...k1, description: null }));
+    const fixture = await create();
+    (fixture.nativeElement.querySelector('[aria-label="Editar K-1"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.assignee-toggle') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(listMembers).toHaveBeenCalledTimes(1);
+    onEvent({ type: 'TASK_UPDATED', entityId: 'K-1', payload: { field: 'ASSIGNEES' } });
+    expect(listMembers).toHaveBeenCalledTimes(1);
+    for (const type of ['MEMBER_ADDED', 'MEMBER_REMOVED', 'MEMBER_LEFT']) onEvent({ type, entityId: 'u2' });
+    expect(listMembers).toHaveBeenCalledTimes(4);
   });
 
   it('la tarjeta muestra el icono de mensaje con el número de comentarios, solo si hay alguno', async () => {

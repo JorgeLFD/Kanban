@@ -28,6 +28,8 @@ import { TaskSheetComponent } from './task-sheet/task-sheet';
 import { taskColorValue } from '../../shared/task-colors';
 import { formatDueShort, isOverdue } from '../../shared/deadline';
 import { injectNow } from '../../shared/now';
+import { assigneeName, assigneeNames, assigneesLabel, cardAssignees } from '../../shared/assignees';
+import { initials } from '../../shared/initials';
 import { showsPriorityOnCard } from '../../shared/task-priority';
 import { searchMatches, searchStatus } from './board-search';
 import {
@@ -107,8 +109,16 @@ export class BoardPageComponent implements OnInit {
    * derecha, el número de comentarios (3-4) y los responsables (3-3). Sin nada que enseñar no se pinta.
    */
   hasCardFooter(task: TaskResponse): boolean {
-    return showsPriorityOnCard(task.priority) || !!task.dueDate || !!task.dueAt || task.commentCount > 0;
+    return showsPriorityOnCard(task.priority) || !!task.dueDate || !!task.dueAt || task.commentCount > 0
+      || task.assignees.length > 0;
   }
+
+  // Responsables en la tarjeta (unidad 3-3): hasta 3 círculos con las iniciales y «+N»; el nombre, al pasar el ratón.
+  readonly cardAssignees = cardAssignees;
+  readonly assigneeName = assigneeName;
+  readonly assigneeNames = assigneeNames;
+  readonly assigneesLabel = assigneesLabel;
+  readonly initials = initials;
 
   /** «1 comentario», «3 comentarios»: para los lectores de pantalla y al pasar el ratón. */
   commentCountLabel(task: TaskResponse): string {
@@ -304,9 +314,16 @@ export class BoardPageComponent implements OnInit {
    * pantalla avisa.
    */
   private onBoardEvent(event: BoardEvent): void {
+    // Saliendo del tablero, el aviso de la propia salida puede llegar antes que la respuesta: releer daría 404 y un
+    // error encima de «Has salido del tablero».
+    if (this.leaving || this.gone) return;
     // Diseno 2b §5.1: los avisos de miembros cambian la lista y, si tocan a quien mira, sus permisos (que llegan con
     // el tablero). La lista se relee aunque haya una tarjeta en el aire: no esta debajo.
-    if (MEMBER_EVENTS.includes(event.type)) this.membersDialog()?.reload();
+    if (MEMBER_EVENTS.includes(event.type)) {
+      this.membersDialog()?.reload();
+      // Unidad 3-3: la lista para elegir responsables de la ficha abierta también cambia.
+      this.taskSheet()?.membersChanged();
+    }
     // Hito 3 §6: la ficha abierta relee su tarea si el aviso es de ella o de miembros (puede haber perdido el permiso).
     // Lo que se está escribiendo no se toca. Va antes del arrastre: la ficha no está debajo de la tarjeta.
     const opened = this.openedTask();
