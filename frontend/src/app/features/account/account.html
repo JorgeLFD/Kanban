@@ -20,8 +20,6 @@
           </span>
         }
       </div>
-      @if (nameError()) { <p class="alert alert-error" role="alert">{{ nameError() }}</p> }
-      @if (nameMessage()) { <p class="alert alert-success" role="status">{{ nameMessage() }}</p> }
       <button class="btn btn-primary" type="submit" [disabled]="nameSaving()">
         {{ nameSaving() ? 'Guardando…' : 'Guardar nombre' }}
       </button>
@@ -71,8 +69,6 @@
           <span class="field-error" id="repeat-password-error">Repite la nueva contraseña.</span>
         }
       </div>
-      @if (passwordError()) { <p class="alert alert-error" role="alert">{{ passwordError() }}</p> }
-      @if (passwordMessage()) { <p class="alert alert-success" role="status">{{ passwordMessage() }}</p> }
       <button class="btn btn-primary" type="submit" [disabled]="passwordSaving()">
         {{ passwordSaving() ? 'Cambiando…' : 'Cambiar contraseña' }}
       </button>
@@ -92,8 +88,6 @@
       <p class="hint" id="show-move-arrows-hint">
         Añade a cada tarjeta los botones ← ↑ ↓ → para moverla sin arrastrar, también con el teclado o un lector de pantalla.
       </p>
-      @if (preferencesError()) { <p class="alert alert-error" role="alert">{{ preferencesError() }}</p> }
-      @if (preferencesMessage()) { <p class="alert alert-success" role="status">{{ preferencesMessage() }}</p> }
     </section>
   }
 </main>

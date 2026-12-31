@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { HomeComponent } from './home';
 import { AuthService } from '../../core/services/auth.service';
 import { BoardApiService, BoardResponse } from '../../core/services/board-api.service';
-import { FlashMessageService } from '../../core/services/flash-message.service';
 import { memberView, testBoard } from '../boards/test-boards';
+import { lastToast } from '../../core/services/toast-testing';
 
 /**
  * Lista de tableros: propios y compartidos, con su tipo de acceso (especificacion 2b §7, criterio 1), y lo que pide la
@@ -20,9 +21,10 @@ describe('HomeComponent', () => {
   ];
   const ARCHIVED = [memberView('READER', [], { id: 'b4', name: 'Viejo', archivedAt: '2026-11-27T00:00:00Z', ownerDisplayName: 'Ana' })];
 
-  async function create(flash?: string, role: 'USER' | 'ADMIN' = 'USER',
-                        list: { active: BoardResponse[]; archived: BoardResponse[] } = { active: ACTIVE, archived: ARCHIVED }) {
-    const api: Partial<BoardApiService> = { listBoards: () => of(list) };
+  type BoardList = { active: BoardResponse[]; archived: BoardResponse[] };
+  async function create(role: 'USER' | 'ADMIN' = 'USER', list: BoardList = { active: ACTIVE, archived: ARCHIVED },
+                        response: Observable<BoardList> = of(list)) {
+    const api: Partial<BoardApiService> = { listBoards: () => response };
     await TestBed.configureTestingModule({
       imports: [HomeComponent],
       providers: [
@@ -31,7 +33,6 @@ describe('HomeComponent', () => {
         { provide: AuthService, useValue: { user: signal({ id: 'u1', displayName: 'Yo', role }).asReadonly(), loading: signal(false) } }
       ]
     }).compileComponents();
-    if (flash) TestBed.inject(FlashMessageService).set(flash);
     const fixture = TestBed.createComponent(HomeComponent);
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
@@ -73,7 +74,7 @@ describe('HomeComponent', () => {
   });
 
   it('sin archivados no aparece su apartado', async () => {
-    const el: HTMLElement = (await create(undefined, 'USER', { active: ACTIVE, archived: [] })).nativeElement;
+    const el: HTMLElement = (await create('USER', { active: ACTIVE, archived: [] })).nativeElement;
     expect(section(el, 'archived-boards-title')).toBeNull();
   });
 
@@ -121,19 +122,19 @@ describe('HomeComponent', () => {
   });
 
   it('el ADMIN de la plataforma no tiene «Crear tablero» (ADR-004)', async () => {
-    const el: HTMLElement = (await create(undefined, 'ADMIN')).nativeElement;
+    const el: HTMLElement = (await create('ADMIN')).nativeElement;
     expect([...el.querySelectorAll('button')].some(b => b.textContent!.includes('Crear tablero'))).toBe(false);
   });
 
   it('sin tableros invita a crear el primero', async () => {
-    const el: HTMLElement = (await create(undefined, 'USER', { active: [], archived: [] })).nativeElement;
+    const el: HTMLElement = (await create('USER', { active: [], archived: [] })).nativeElement;
     expect(el.querySelector('.empty-state')!.textContent).toContain('Crea el primero');
     expect(el.querySelector('#board-filter')).toBeNull();
   });
 
-  it('muestra una sola vez el aviso que deja el tablero al volver', async () => {
-    const fixture = await create('Ya no eres miembro de este tablero.');
-    expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('Ya no eres miembro de este tablero.');
-    expect(TestBed.inject(FlashMessageService).take()).toBeNull();
+  it('si no puede leer los tableros lo dice en un aviso de error, sin banda en la página', async () => {
+    const fixture = await create('USER', undefined, throwError(() => new HttpErrorResponse({ status: 0 })));
+    expect(lastToast()).toMatchObject({ kind: 'error' });
+    expect(fixture.nativeElement.querySelector('.alert')).toBeNull();
   });
 });

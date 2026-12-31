@@ -7,11 +7,11 @@ import { vi } from 'vitest';
 import { BoardPageComponent, NO_LONGER_MEMBER_MESSAGE } from './board-page';
 import { AuthService } from '../../core/services/auth.service';
 import { BoardEvent, BoardRealtimeService } from '../../core/services/board-realtime.service';
-import { FlashMessageService } from '../../core/services/flash-message.service';
 import {
   BoardApiService, BoardResponse, ColumnResponse, SwimlaneResponse, TaskResponse
 } from '../../core/services/board-api.service';
 import { memberView, testUser } from './test-boards';
+import { lastToast, toasts } from '../../core/services/toast-testing';
 
 /** Pantalla del tablero segun los permisos de quien mira (diseno 2b §6.2 y §7, criterios 4, 7 y 9). */
 
@@ -27,7 +27,8 @@ const lane: SwimlaneResponse = { id: 'L1', boardId: 'b', name: 'Equipo', positio
 function task(id: string, columnId: string): TaskResponse {
   return {
     id, boardId: 'b', columnId, swimlaneId: 'L1', code: id, title: id, position: 0, archived: false, archivedAt: null,
-    archiveOrigin: null, createdAt: '', updatedAt: '', version: 0
+    archiveOrigin: null, createdAt: '', updatedAt: '', version: 0, titleVersion: 0,
+    descriptionVersion: 0, color: null
   };
 }
 
@@ -67,6 +68,7 @@ describe('BoardPageComponent segun permisos', () => {
       listColumns: () => of([column('todo', 0), column('doing', 1)]),
       listSwimlanes: () => of([lane]),
       listTasks: () => of([task('K-1', 'todo')]),
+      getTask: () => of({ ...task('K-1', 'todo'), description: '<p>Texto <strong>con formato</strong></p>' }),
       archiveTask,
       listMembers,
       listProfiles: () => of([])
@@ -141,10 +143,18 @@ describe('BoardPageComponent segun permisos', () => {
     expect(code.readOnly).toBe(true);
     expect(title.readOnly).toBe(true);
     expect(dialog.querySelector('button[type="submit"]')).toBeNull();
-    expect(dialog.textContent).toContain('Cerrar');
-    // Aunque se intentara enviar, no sale ninguna peticion.
-    fixture.componentInstance.submitTask();
-    expect(fixture.componentInstance.taskForm()?.mode).toBe('view');
+    // Se cierra con el aspa; ya no hay botón «Cerrar» abajo (PO, 31/12/2026).
+    expect(dialog.querySelector('button[aria-label="Cerrar la ficha"]')).not.toBeNull();
+    expect([...dialog.querySelectorAll('button')].some(b => b.textContent!.trim() === 'Cerrar')).toBe(false);
+    // Hito 3: la descripción se ve con su formato, sin barra ni botón para editarla, y el color sin selector.
+    expect(dialog.querySelector('.description-view strong')!.textContent).toBe('con formato');
+    expect(dialog.querySelector('.description-toolbar, .description-edit, .description-add')).toBeNull();
+    expect(dialog.querySelector('.color-picker')).toBeNull();
+    expect(dialog.querySelector('.sheet-data-value')!.textContent!.trim()).toBe('Sin color');
+    // Escribir en el título no abre ningún borrador ni ofrece Guardar.
+    title.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(dialog.querySelector('.sheet-part-actions')).toBeNull();
   });
 
   it('un Básico ve + y flechas y puede arrastrar, pero no Archivar ni los «⋯»', async () => {
@@ -205,11 +215,10 @@ describe('BoardPageComponent segun permisos', () => {
   it('el cierre 4403 seguido de 404 avisa «Ya no eres miembro de este tablero» y vuelve a la lista', async () => {
     const fixture = await create();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const flash = TestBed.inject(FlashMessageService);
     getBoard.mockReturnValue(throwError(notFound));
     onRevoked();
     expect(navigate).toHaveBeenCalledWith(['/']);
-    expect(flash.take()).toBe(NO_LONGER_MEMBER_MESSAGE);
+    expect(lastToast()).toMatchObject({ kind: 'warning', message: NO_LONGER_MEMBER_MESSAGE });
     expect(realtime.disconnect).toHaveBeenCalled();
     // No vuelve a conectar.
     expect(realtime.connect).toHaveBeenCalledTimes(1);
@@ -238,7 +247,8 @@ describe('BoardPageComponent segun permisos', () => {
     page.archive(task('K-1', 'todo'));
     fixture.detectChanges();
     expect(archiveTask).toHaveBeenCalledTimes(1);
-    expect(page.error()).toContain('Ya no tienes permiso para hacer esto');
+    expect(lastToast()).toMatchObject({ kind: 'error' });
+    expect(lastToast()!.message).toContain('Ya no tienes permiso para hacer esto');
     expect(getBoard).toHaveBeenCalledTimes(1);
     expect(view(fixture).archive).toBeNull();
     confirmSpy.mockRestore();
@@ -253,7 +263,8 @@ describe('BoardPageComponent segun permisos', () => {
     getBoard.mockReturnValue(throwError(notFound));
     fixture.componentInstance.archive(task('K-1', 'todo'));
     expect(navigate).toHaveBeenCalledWith(['/']);
-    expect(TestBed.inject(FlashMessageService).take()).toBe(NO_LONGER_MEMBER_MESSAGE);
+    // Solo el aviso de que ya no es miembro: el 404 de la escritura no saca otro.
+    expect(toasts()).toEqual([expect.objectContaining({ kind: 'warning', message: NO_LONGER_MEMBER_MESSAGE })]);
     confirmSpy.mockRestore();
     fixture.destroy();
   });
@@ -270,7 +281,7 @@ describe('BoardPageComponent segun permisos', () => {
     });
     fixture.componentInstance.leaveBoard();
     expect(navigate).toHaveBeenCalledTimes(1);
-    expect(TestBed.inject(FlashMessageService).take()).toBe('Has salido del tablero «Tablero».');
+    expect(lastToast()).toMatchObject({ kind: 'success', message: 'Has salido del tablero «Tablero».' });
     fixture.destroy();
   });
 });

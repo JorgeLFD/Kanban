@@ -2,6 +2,9 @@ package com.kanban.boards.controller;
 
 import com.kanban.boards.dto.CreateTaskRequest;
 import com.kanban.boards.dto.MoveTaskRequest;
+import com.kanban.boards.dto.TaskDetailResponse;
+import com.kanban.boards.dto.UpdateTaskColorRequest;
+import com.kanban.boards.dto.UpdateTaskDescriptionRequest;
 import com.kanban.boards.dto.TaskMutationResponse;
 import com.kanban.boards.dto.TaskResponse;
 import com.kanban.boards.dto.UpdateTaskRequest;
@@ -38,7 +41,7 @@ public class TaskController {
 
     @GetMapping("/{taskId}")
     @PreAuthorize("isAuthenticated()")
-    public TaskResponse get(@PathVariable UUID boardId, @PathVariable UUID taskId,
+    public TaskDetailResponse get(@PathVariable UUID boardId, @PathVariable UUID taskId,
                             @AuthenticationPrincipal UserDetails principal) {
         return service.get(boardId, taskId, false, principal);
     }
@@ -53,7 +56,7 @@ public class TaskController {
 
     @GetMapping("/archived/{taskId}")
     @PreAuthorize("isAuthenticated()")
-    public TaskResponse archivedGet(@PathVariable UUID boardId, @PathVariable UUID taskId,
+    public TaskDetailResponse archivedGet(@PathVariable UUID boardId, @PathVariable UUID taskId,
                                     @AuthenticationPrincipal UserDetails principal) {
         return service.get(boardId, taskId, true, principal);
     }
@@ -72,6 +75,24 @@ public class TaskController {
                                        @Valid @RequestBody UpdateTaskRequest request,
                                        @AuthenticationPrincipal UserDetails principal) {
         return service.update(boardId, taskId, request, principal);
+    }
+
+    /** Hito 3 §4: la descripcion entera, con la version de la descripcion. */
+    @PutMapping("/{taskId}/description")
+    @PreAuthorize("hasRole('USER')")
+    public TaskDetailResponse updateDescription(@PathVariable UUID boardId, @PathVariable UUID taskId,
+                                                @Valid @RequestBody UpdateTaskDescriptionRequest request,
+                                                @AuthenticationPrincipal UserDetails principal) {
+        return service.updateDescription(boardId, taskId, request.expectedVersion(), request.description(), principal);
+    }
+
+    /** Hito 3 §5: sin version; null = sin color. */
+    @PutMapping("/{taskId}/color")
+    @PreAuthorize("hasRole('USER')")
+    public TaskDetailResponse updateColor(@PathVariable UUID boardId, @PathVariable UUID taskId,
+                                          @RequestBody UpdateTaskColorRequest request,
+                                          @AuthenticationPrincipal UserDetails principal) {
+        return service.updateColor(boardId, taskId, request, principal);
     }
 
     @PostMapping("/{taskId}/move")

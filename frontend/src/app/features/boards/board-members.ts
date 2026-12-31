@@ -10,6 +10,7 @@ import {
   MemberResponse
 } from '../../core/services/board-api.service';
 import { ApiErrorService } from '../../core/services/api-error.service';
+import { ToastService } from '../../core/services/toast.service';
 import { AuthService } from '../../core/services/auth.service';
 import {
   BoardPermission, MemberProfile, PERMISSION_GROUPS, PERMISSION_LOST_MESSAGE, accessLabel, can, canLeave,
@@ -39,6 +40,7 @@ type Editor = { mode: 'add'; candidate: MemberCandidateResponse } | { mode: 'edi
 export class BoardMembersComponent implements OnInit {
   private readonly api = inject(BoardApiService);
   private readonly apiError = inject(ApiErrorService);
+  private readonly toast = inject(ToastService);
   private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
 
@@ -58,8 +60,8 @@ export class BoardMembersComponent implements OnInit {
   readonly draft = signal<BoardPermission[]>([]);
   readonly loading = signal(true);
   readonly busy = signal(false);
-  readonly error = signal<string | null>(null);
-  readonly notice = signal<string | null>(null);
+  /** Lo que falta para buscar se dice junto al buscador; el resto de avisos son flotantes. */
+  readonly searchHint = signal<string | null>(null);
 
   readonly groups = PERMISSION_GROUPS;
   readonly accessLabel = accessLabel;
@@ -85,7 +87,7 @@ export class BoardMembersComponent implements OnInit {
   ngOnInit(): void {
     this.api.listProfiles().subscribe({
       next: profiles => this.profiles.set(profiles),
-      error: (err: HttpErrorResponse) => this.error.set(this.apiError.getMessage(err))
+      error: (err: HttpErrorResponse) => this.toast.error(this.apiError.getMessage(err))
     });
     this.reload();
   }
@@ -99,7 +101,7 @@ export class BoardMembersComponent implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.loading.set(false);
-        this.error.set(this.apiError.getMessage(err));
+        this.toast.error(this.apiError.getMessage(err));
       }
     });
   }
@@ -125,9 +127,9 @@ export class BoardMembersComponent implements OnInit {
 
   searchCandidates(): void {
     const q = this.searchForm.getRawValue().q.trim();
-    this.clearMessages();
+    this.searchHint.set(null);
     if (q.length < 2) {
-      this.error.set('Escribe al menos 2 letras del nombre o del usuario.');
+      this.searchHint.set('Escribe al menos 2 letras del nombre o del usuario.');
       return;
     }
     this.api.searchMemberCandidates(this.board().id, q).subscribe({
@@ -137,7 +139,6 @@ export class BoardMembersComponent implements OnInit {
   }
 
   chooseCandidate(candidate: MemberCandidateResponse): void {
-    this.clearMessages();
     this.editor.set({ mode: 'add', candidate });
     this.customChosen.set(false);
     this.draft.set(this.profilePermissions('READER'));
@@ -146,7 +147,6 @@ export class BoardMembersComponent implements OnInit {
   // ------------------------------------------------------------------ editor de permisos
 
   openEdit(member: MemberResponse): void {
-    this.clearMessages();
     this.editor.set({ mode: 'edit', member });
     this.customChosen.set(false);
     this.draft.set([...member.permissions]);
@@ -178,7 +178,6 @@ export class BoardMembersComponent implements OnInit {
     if (!current) return;
     const permissions = sortPermissions(this.draft());
     const boardId = this.board().id;
-    this.clearMessages();
     if (current.mode === 'add') {
       const name = current.candidate.displayName;
       this.run(this.api.addMember(boardId, current.candidate.userId, permissions), `${name} se ha añadido al tablero.`, () => {
@@ -199,7 +198,6 @@ export class BoardMembersComponent implements OnInit {
 
   remove(member: MemberResponse): void {
     if (!confirm(`¿Retirar a ${member.displayName} del tablero? Dejará de verlo al momento.`)) return;
-    this.clearMessages();
     this.run(this.api.removeMember(this.board().id, member), `${member.displayName} ya no es miembro del tablero.`);
   }
 
@@ -208,7 +206,6 @@ export class BoardMembersComponent implements OnInit {
     if (!confirm(`¿Pasar la propiedad de «${board.name}» a ${member.displayName}?\n\n`
       + `${member.displayName} tendrá todos los permisos. Tú seguirás como miembro con todos los permisos, `
       + 'pero el nuevo propietario podrá recortártelos o retirarte.')) return;
-    this.clearMessages();
     this.run(this.api.transferOwnership(board, member.userId), `${member.displayName} es ahora el propietario del tablero.`);
   }
 
@@ -228,7 +225,7 @@ export class BoardMembersComponent implements OnInit {
         this.busy.set(false);
         this.closeEditor();
         onSuccess?.();
-        this.notice.set(message);
+        this.toast.success(message);
         this.reload();
         this.boardChanged.emit();
       },
@@ -239,18 +236,13 @@ export class BoardMembersComponent implements OnInit {
   private fail(err: HttpErrorResponse): void {
     this.busy.set(false);
     this.closeEditor();
-    this.error.set(err.status === 403 ? PERMISSION_LOST_MESSAGE : this.apiError.getMessage(err));
+    this.toast.error(err.status === 403 ? PERMISSION_LOST_MESSAGE : this.apiError.getMessage(err));
     this.reload();
     this.boardChanged.emit();
   }
 
   private profilePermissions(code: string): BoardPermission[] {
     return [...(this.profiles().find(p => p.code === code)?.permissions ?? [])];
-  }
-
-  private clearMessages(): void {
-    this.error.set(null);
-    this.notice.set(null);
   }
 }
 

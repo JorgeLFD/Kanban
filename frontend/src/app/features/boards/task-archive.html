@@ -4,13 +4,6 @@
     <h1>Archivo{{ board() ? ' — ' + board()!.name : '' }}</h1>
   </header>
 
-  @if (error()) {
-    <div class="alert alert-error" role="alert">{{ error() }}</div>
-  }
-  @if (notice()) {
-    <div class="alert alert-info" role="status">{{ notice() }}</div>
-  }
-
   @if (archivedColumns().length > 0) {
     <section class="archive-section" aria-labelledby="archived-columns-title">
       <h2 id="archived-columns-title">Columnas archivadas</h2>
@@ -59,15 +52,16 @@
   } @else {
     <ul class="archive-list">
       @for (task of tasks(); track task.id) {
-        <li class="archive-item">
-          <div class="task-info">
+        <li class="archive-item" [style.--color-task]="taskColorValue(task.color)">
+          <!-- Pulsar la tarea abre su ficha en solo lectura: en una tarea archivada todo se ve y nada se cambia. -->
+          <button class="task-info task-open" type="button" (click)="openTask(task)" [attr.aria-label]="'Ver ' + task.code">
             <span class="task-code">{{ task.code }}</span>
             <span class="task-title">{{ task.title }}</span>
             <span class="task-meta">
               Columna: {{ columnName(task.columnId) }}
               @if (task.archiveOrigin === 'COLUMN') { · archivada con su columna }
             </span>
-          </div>
+          </button>
           @if (canRestoreTasks() || canDeleteTasks()) {
             <div class="task-actions">
               @if (canRestoreTasks()) {
@@ -85,5 +79,10 @@
         </li>
       }
     </ul>
+  }
+
+  @if (openedTask(); as opened) {
+    <app-task-sheet [boardId]="boardId()" [task]="opened" [columns]="columns()" [archived]="true"
+                    (closed)="closeTask()" (pageError)="taskSheetPageError($event)" />
   }
 </div>

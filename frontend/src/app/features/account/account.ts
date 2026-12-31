@@ -8,6 +8,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { screenBreadcrumb } from '../../core/services/breadcrumb.service';
 import { AccountService } from '../../core/services/account.service';
 import { ApiErrorService } from '../../core/services/api-error.service';
+import { ToastService } from '../../core/services/toast.service';
 
 /** La nueva contraseña y su repetición coinciden (P5). */
 export const passwordsMatch: ValidatorFn = (group: AbstractControl): ValidationErrors | null => {
@@ -33,6 +34,7 @@ export class AccountComponent {
   private readonly auth = inject(AuthService);
   private readonly account = inject(AccountService);
   private readonly apiError = inject(ApiErrorService);
+  private readonly toast = inject(ToastService);
 
   readonly user = this.auth.user;
 
@@ -48,8 +50,6 @@ export class AccountComponent {
     })
   });
   readonly nameSaving = signal(false);
-  readonly nameMessage = signal<string | null>(null);
-  readonly nameError = signal<string | null>(null);
 
   readonly passwordForm = new FormGroup({
     currentPassword: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -57,30 +57,24 @@ export class AccountComponent {
     repeatPassword: new FormControl('', { nonNullable: true, validators: [Validators.required] })
   }, { validators: passwordsMatch });
   readonly passwordSaving = signal(false);
-  readonly passwordMessage = signal<string | null>(null);
-  readonly passwordError = signal<string | null>(null);
   /** La contraseña actual no es correcta: se dice junto a su campo. */
   readonly wrongCurrentPassword = signal(false);
 
   readonly arrowsSaving = signal(false);
-  readonly preferencesMessage = signal<string | null>(null);
-  readonly preferencesError = signal<string | null>(null);
 
   saveName(): void {
     this.nameForm.markAllAsTouched();
     if (this.nameForm.invalid || this.nameSaving()) return;
     this.nameSaving.set(true);
-    this.nameMessage.set(null);
-    this.nameError.set(null);
     this.account.updateDisplayName(this.nameForm.getRawValue().displayName.trim()).subscribe({
       next: user => {
         this.nameSaving.set(false);
         this.nameForm.reset({ displayName: user.displayName });
-        this.nameMessage.set('Nombre guardado.');
+        this.toast.success('Nombre guardado.');
       },
       error: (err: HttpErrorResponse) => {
         this.nameSaving.set(false);
-        this.nameError.set(this.apiError.getMessage(err));
+        this.toast.error(this.apiError.getMessage(err));
       }
     });
   }
@@ -90,14 +84,12 @@ export class AccountComponent {
     if (this.passwordForm.invalid || this.passwordSaving()) return;
     const { currentPassword, newPassword } = this.passwordForm.getRawValue();
     this.passwordSaving.set(true);
-    this.passwordMessage.set(null);
-    this.passwordError.set(null);
     this.wrongCurrentPassword.set(false);
     this.account.changePassword(currentPassword, newPassword).subscribe({
       next: () => {
         this.passwordSaving.set(false);
         this.passwordForm.reset();
-        this.passwordMessage.set(PASSWORD_CHANGED_MESSAGE);
+        this.toast.success(PASSWORD_CHANGED_MESSAGE);
       },
       error: (err: HttpErrorResponse) => {
         this.passwordSaving.set(false);
@@ -105,7 +97,7 @@ export class AccountComponent {
           this.wrongCurrentPassword.set(true);
           return;
         }
-        this.passwordError.set(this.apiError.getMessage(err));
+        this.toast.error(this.apiError.getMessage(err));
       }
     });
   }
@@ -115,17 +107,15 @@ export class AccountComponent {
     const checkbox = event.target as HTMLInputElement;
     const value = checkbox.checked;
     this.arrowsSaving.set(true);
-    this.preferencesMessage.set(null);
-    this.preferencesError.set(null);
     this.account.updatePreferences({ showMoveArrows: value }).subscribe({
       next: () => {
         this.arrowsSaving.set(false);
-        this.preferencesMessage.set(value ? 'Las tarjetas mostrarán las flechas.' : 'Las tarjetas ya no mostrarán las flechas.');
+        this.toast.success(value ? 'Las tarjetas mostrarán las flechas.' : 'Las tarjetas ya no mostrarán las flechas.');
       },
       error: (err: HttpErrorResponse) => {
         this.arrowsSaving.set(false);
         checkbox.checked = !value;
-        this.preferencesError.set(this.apiError.getMessage(err));
+        this.toast.error(this.apiError.getMessage(err));
       }
     });
   }

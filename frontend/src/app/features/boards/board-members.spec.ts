@@ -8,6 +8,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { BoardApiService, BoardProfileResponse, BoardResponse, MemberResponse } from '../../core/services/board-api.service';
 import { ALL_PERMISSIONS, BoardPermission } from './board-permissions';
 import { memberView, testBoard } from './test-boards';
+import { lastToast } from '../../core/services/toast-testing';
 
 /** Dialogo de miembros (especificacion 2b §6 y §7; diseno §6.2 y §7, criterio 13). */
 
@@ -155,7 +156,7 @@ describe('BoardMembersComponent', () => {
     expect(api.updateMemberPermissions).toHaveBeenCalledWith('b', BEA, PROFILES[2].permissions);
     expect(api.listMembers).toHaveBeenCalledTimes(2);
     expect(changed).toHaveBeenCalled();
-    expect(page.notice()).toBe('Permisos de Bea actualizados.');
+    expect(lastToast()).toMatchObject({ kind: 'success', message: 'Permisos de Bea actualizados.' });
   });
 
   it('con solo «Añadir y retirar miembros» se añade con un perfil fijo, sin casillas sueltas (PO-5)', async () => {
@@ -177,7 +178,7 @@ describe('BoardMembersComponent', () => {
     api.addMember.mockReturnValue(of(member('u9', 'Carla', ['TASK_EDIT', 'TASK_MOVE'])));
     page.submitEditor();
     expect(api.addMember).toHaveBeenCalledWith('b', 'u9', ['TASK_EDIT', 'TASK_MOVE']);
-    expect(page.notice()).toBe('Carla se ha añadido al tablero.');
+    expect(lastToast()).toMatchObject({ kind: 'success', message: 'Carla se ha añadido al tablero.' });
   });
 
   it('el buscador pide al menos 2 letras antes de consultar', async () => {
@@ -186,7 +187,10 @@ describe('BoardMembersComponent', () => {
     page.searchForm.setValue({ q: ' a ' });
     page.searchCandidates();
     expect(api.searchMemberCandidates).not.toHaveBeenCalled();
-    expect(page.error()).toContain('al menos 2');
+    fixture.detectChanges();
+    // Se dice junto al buscador, no en un aviso flotante.
+    expect(fixture.nativeElement.querySelector('#member-search-hint').textContent).toContain('al menos 2');
+    expect(lastToast()).toBeUndefined();
   });
 
   it('pasar la propiedad pide confirmacion y la envia con la version del tablero', async () => {
@@ -204,7 +208,7 @@ describe('BoardMembersComponent', () => {
     api.transferOwnership.mockReturnValue(of(board));
     page.transferTo(BEA);
     expect(api.transferOwnership).toHaveBeenCalledWith(board, 'u3');
-    expect(page.notice()).toBe('Bea es ahora el propietario del tablero.');
+    expect(lastToast()).toMatchObject({ kind: 'success', message: 'Bea es ahora el propietario del tablero.' });
     confirmSpy.mockRestore();
   });
 
@@ -224,7 +228,7 @@ describe('BoardMembersComponent', () => {
     api.removeMember.mockReturnValue(of(undefined));
     fixture.componentInstance.remove(BEA);
     expect(api.removeMember).toHaveBeenCalledWith('b', BEA);
-    expect(fixture.componentInstance.notice()).toBe('Bea ya no es miembro del tablero.');
+    expect(lastToast()).toMatchObject({ kind: 'success', message: 'Bea ya no es miembro del tablero.' });
     confirmSpy.mockRestore();
   });
 
@@ -240,7 +244,7 @@ describe('BoardMembersComponent', () => {
     })));
     page.submitEditor();
     expect(api.updateMemberPermissions).toHaveBeenCalledTimes(1);
-    expect(page.error()).toBe('El dato ha cambiado. Recarga.');
+    expect(lastToast()).toMatchObject({ kind: 'error', message: 'El dato ha cambiado. Recarga.' });
     expect(page.editor()).toBeNull();
     expect(api.listMembers).toHaveBeenCalledTimes(2);
     expect(changed).toHaveBeenCalled();
@@ -251,6 +255,6 @@ describe('BoardMembersComponent', () => {
       status: 403, error: { code: 'INSUFFICIENT_PERMISSIONS', message: 'x' }
     })));
     page.submitEditor();
-    expect(page.error()).toContain('Ya no tienes permiso para hacer esto');
+    expect(lastToast()?.message).toContain('Ya no tienes permiso para hacer esto');
   });
 });

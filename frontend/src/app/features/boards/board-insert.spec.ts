@@ -11,6 +11,7 @@ import {
   BoardApiService, BoardResponse, ColumnResponse, SwimlaneResponse, TaskResponse
 } from '../../core/services/board-api.service';
 import { memberView, testBoard } from './test-boards';
+import { lastToast } from '../../core/services/toast-testing';
 
 /**
  * Crear columnas y swimlanes en el sitio, desde los «⊕» de los bordes entre cabeceras (como insertar columnas en una
@@ -32,7 +33,8 @@ function lane(id: string, position: number): SwimlaneResponse {
 function task(id: string, columnId: string, swimlaneId: string | null): TaskResponse {
   return {
     id, boardId: 'b', columnId, swimlaneId, code: id, title: id, position: 0, archived: false, archivedAt: null,
-    archiveOrigin: null, createdAt: '', updatedAt: '', version: 0
+    archiveOrigin: null, createdAt: '', updatedAt: '', version: 0, titleVersion: 0,
+    descriptionVersion: 0, color: null
   };
 }
 
@@ -210,7 +212,7 @@ describe('BoardPageComponent: crear columnas y swimlanes en el sitio', () => {
     page.submitInsert();
     fixture.detectChanges();
     expect(page.insert()).toBeNull();
-    expect(page.error()).toContain('Ya no tienes permiso');
+    expect(lastToast()?.message).toContain('Ya no tienes permiso');
   });
 
   it('ya no estan los campos «Nueva columna» y «Nuevo swimlane» de la cabecera', async () => {

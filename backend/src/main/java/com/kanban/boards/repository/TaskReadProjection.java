@@ -16,4 +16,9 @@ public interface TaskReadProjection {
     Instant getCreatedAt();
     Instant getUpdatedAt();
     long getVersion();
+    long getTitleVersion();
+    long getDescriptionVersion();
+    String getColor();
+    /** Solo al leer una tarea concreta; en las listas, null (diseño del Hito 3, §2.5). */
+    String getDescription();
 }

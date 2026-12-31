@@ -5,13 +5,14 @@ import { of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { vi } from 'vitest';
-import { BoardCell, BoardPageComponent, TASK_CHANGED_MESSAGE } from './board-page';
+import { BoardCell, BoardPageComponent } from './board-page';
 import { AuthService } from '../../core/services/auth.service';
 import { BoardRealtimeService } from '../../core/services/board-realtime.service';
 import {
   BoardApiService, BoardResponse, ColumnResponse, SwimlaneResponse, TaskResponse
 } from '../../core/services/board-api.service';
 import { testBoard, testUser } from './test-boards';
+import { lastToast } from '../../core/services/toast-testing';
 
 function board(archivedAt: string | null = null): BoardResponse {
   return testBoard({ archivedAt });
@@ -29,7 +30,8 @@ const lane: SwimlaneResponse = { id: 'L1', boardId: 'b', name: 'Equipo', positio
 function task(id: string, columnId: string, swimlaneId: string | null, position = 0): TaskResponse {
   return {
     id, boardId: 'b', columnId, swimlaneId, code: id, title: id, position, archived: false, archivedAt: null,
-    archiveOrigin: null, createdAt: '', updatedAt: '', version: 0
+    archiveOrigin: null, createdAt: '', updatedAt: '', version: 0, titleVersion: 0,
+    descriptionVersion: 0, color: null
   };
 }
 
@@ -41,7 +43,6 @@ function dropEvent(dragged: TaskResponse, cell: BoardCell, currentIndex: number)
 
 describe('BoardPageComponent', () => {
   let current: BoardResponse;
-  const searchTasks = vi.fn();
   const reorderColumn = vi.fn();
   const restoreBoard = vi.fn();
   const moveTask = vi.fn();
@@ -62,7 +63,7 @@ describe('BoardPageComponent', () => {
       listColumns: () => of([column('doing', 1), column('todo', 0)]),
       listSwimlanes: () => of([lane]),
       listTasks,
-      searchTasks, reorderColumn, restoreBoard, moveTask, updateTask, getTask
+      reorderColumn, restoreBoard, moveTask, updateTask, getTask
     };
     await TestBed.configureTestingModule({
       imports: [BoardPageComponent],
@@ -80,29 +81,132 @@ describe('BoardPageComponent', () => {
     return fixture;
   }
 
-  it('busca por codigo o titulo y muestra la ubicacion de cada resultado', async () => {
-    const fixture = await create();
-    const page = fixture.componentInstance;
-    searchTasks.mockReturnValue(of([task('K-1', 'todo', 'L1'), task('K-2', 'doing', null)]));
-    page.searchForm.setValue({ q: '  k- ' });
-    page.search();
-    fixture.detectChanges();
-    expect(searchTasks).toHaveBeenCalledWith('b', 'k-');
-    expect(fixture.nativeElement.querySelector('.search-results').textContent)
-      .toContain('2 resultados');
-    expect(page.searchResults()!.map(t => page.location(t))).toEqual(['todo · Equipo', 'doing · Sin asignar']);
+  /** Buscador (PO, 31/12/2026): marca en el tablero las que coinciden, sin lista aparte ni consulta al servidor. */
+  describe('buscador', () => {
+    function type(fixture: Awaited<ReturnType<typeof create>>, text: string): void {
+      const input = fixture.nativeElement.querySelector('#board-search') as HTMLInputElement;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+    function key(fixture: Awaited<ReturnType<typeof create>>, name: string, shiftKey = false): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', { key: name, shiftKey, cancelable: true });
+      fixture.nativeElement.querySelector('#board-search').dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    }
+    const codes = (fixture: Awaited<ReturnType<typeof create>>, selector: string) =>
+      [...fixture.nativeElement.querySelectorAll(selector)].map((c: Element) => c.querySelector('.task-code')!.textContent!.trim());
+    const status = (fixture: Awaited<ReturnType<typeof create>>) =>
+      fixture.nativeElement.querySelector('#board-search-status').textContent.trim();
 
-    page.clearSearch();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.search-results')).toBeNull();
-  });
+    beforeEach(() => {
+      // Se leen swimlane a swimlane («Equipo» y luego «Sin asignar») y, en cada uno, columna a columna (todo, doing).
+      listTasks.mockReturnValue(of([
+        { ...task('K-2', 'doing', 'L1'), title: 'Textos' },
+        { ...task('K-1', 'todo', 'L1'), title: 'Diseñar la portada' },
+        { ...task('X-9', 'todo', 'L1', 1), title: 'Otra cosa' },
+        { ...task('K-3', 'todo', null), title: 'Sin carril' }
+      ]));
+    });
 
-  it('con el buscador vacio no consulta al servidor', async () => {
-    const fixture = await create();
-    fixture.componentInstance.searchForm.setValue({ q: '   ' });
-    fixture.componentInstance.search();
-    expect(searchTasks).not.toHaveBeenCalled();
-    expect(fixture.componentInstance.searchResults()).toBeNull();
+    it('al escribir marca las que coinciden, atenúa el resto y señala la primera', async () => {
+      const fixture = await create();
+      type(fixture, 'k-');
+      expect(fixture.nativeElement.querySelector('.board-grid').classList).toContain('searching');
+      expect(codes(fixture, '.task-card.search-hit')).toEqual(['K-1', 'K-2', 'K-3']);
+      expect(codes(fixture, '.task-card:not(.search-hit)')).toEqual(['X-9']);
+      expect(codes(fixture, '.task-card.search-current')).toEqual(['K-1']);
+      expect(status(fixture)).toBe('1 de 3');
+      // Ya no hay lista de resultados encima del tablero.
+      expect(fixture.nativeElement.querySelector('.search-results')).toBeNull();
+    });
+
+    it('encuentra sin acentos («disenar» → «Diseñar») y dice «Sin resultados» si no hay ninguna', async () => {
+      const fixture = await create();
+      type(fixture, 'disenar');
+      expect(codes(fixture, '.task-card.search-hit')).toEqual(['K-1']);
+      type(fixture, 'nada');
+      expect(codes(fixture, '.task-card.search-hit')).toEqual([]);
+      expect(status(fixture)).toBe('Sin resultados');
+    });
+
+    it('Intro y ↓ van a la siguiente, Mayúsculas+Intro y ↑ a la anterior, y dan la vuelta', async () => {
+      const fixture = await create();
+      type(fixture, 'k-');
+      expect(key(fixture, 'Enter').defaultPrevented).toBe(true);
+      expect(codes(fixture, '.task-card.search-current')).toEqual(['K-2']);
+      key(fixture, 'ArrowDown');
+      expect(codes(fixture, '.task-card.search-current')).toEqual(['K-3']);
+      expect(status(fixture)).toBe('3 de 3');
+      key(fixture, 'Enter');
+      expect(codes(fixture, '.task-card.search-current')).toEqual(['K-1']);
+      key(fixture, 'ArrowUp');
+      expect(codes(fixture, '.task-card.search-current')).toEqual(['K-3']);
+      key(fixture, 'Enter', true);
+      expect(codes(fixture, '.task-card.search-current')).toEqual(['K-2']);
+      // Los botones hacen lo mismo.
+      (fixture.nativeElement.querySelector('[aria-label="Siguiente resultado"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(codes(fixture, '.task-card.search-current')).toEqual(['K-3']);
+      (fixture.nativeElement.querySelector('[aria-label="Anterior resultado"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(codes(fixture, '.task-card.search-current')).toEqual(['K-2']);
+    });
+
+    it('al cambiar lo escrito vuelve a señalar la primera', async () => {
+      const fixture = await create();
+      type(fixture, 'k-');
+      key(fixture, 'Enter');
+      type(fixture, 'k-2');
+      expect(codes(fixture, '.task-card.search-current')).toEqual(['K-2']);
+      expect(status(fixture)).toBe('1 de 1');
+    });
+
+    it('Escape y la «×» lo borran y el tablero vuelve a verse entero', async () => {
+      const fixture = await create();
+      type(fixture, 'k-');
+      key(fixture, 'Escape');
+      expect((fixture.nativeElement.querySelector('#board-search') as HTMLInputElement).value).toBe('');
+      expect(fixture.nativeElement.querySelector('.board-grid').classList).not.toContain('searching');
+      expect(fixture.nativeElement.querySelectorAll('.task-card.search-hit, .task-card.search-current')).toHaveLength(0);
+      expect(status(fixture)).toBe('');
+      type(fixture, 'k-');
+      (fixture.nativeElement.querySelector('[aria-label="Borrar la búsqueda"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.board-grid').classList).not.toContain('searching');
+      // Sin búsqueda no hay flechas ni «×».
+      expect(fixture.nativeElement.querySelector('[aria-label="Borrar la búsqueda"]')).toBeNull();
+    });
+
+    it('con el buscador vacío (o solo espacios) no marca nada', async () => {
+      const fixture = await create();
+      type(fixture, '   ');
+      expect(fixture.nativeElement.querySelector('.board-grid').classList).not.toContain('searching');
+      expect(status(fixture)).toBe('');
+    });
+
+    it('sigue al tablero: si llega una tarea nueva que coincide, se marca sin volver a buscar', async () => {
+      const fixture = await create();
+      type(fixture, 'k-');
+      listTasks.mockReturnValue(of([task('K-7', 'todo', 'L1'), task('X-9', 'todo', 'L1', 1)]));
+      fixture.componentInstance.reload();
+      fixture.detectChanges();
+      expect(codes(fixture, '.task-card.search-hit')).toEqual(['K-7']);
+      expect(status(fixture)).toBe('1 de 1');
+    });
+
+    it('lleva el tablero hasta la señalada', async () => {
+      const fixture = await create();
+      const scroll = vi.fn();
+      (Element.prototype as unknown as { scrollIntoView: unknown }).scrollIntoView = scroll;
+      type(fixture, 'k-');
+      key(fixture, 'Enter');
+      await fixture.whenStable();
+      expect(scroll).toHaveBeenCalled();
+      expect((scroll.mock.contexts.at(-1) as Element).querySelector('.task-code')!.textContent!.trim()).toBe('K-2');
+      delete (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView;
+    });
   });
 
   it('mueve una columna una posicion y no permite salirse de los extremos', async () => {
@@ -134,7 +238,7 @@ describe('BoardPageComponent', () => {
     current = board();
     page.restoreBoard();
     expect(restoreBoard).toHaveBeenCalled();
-    expect(page.notice()).toBe('Tablero restaurado.');
+    expect(lastToast()).toMatchObject({ kind: 'success', message: 'Tablero restaurado.' });
     expect(page.canEditTasks()).toBe(true);
   });
 
@@ -173,7 +277,7 @@ describe('BoardPageComponent', () => {
     page.drop(dropEvent(k1, { columnId: 'doing', swimlaneId: null }, 1));
     expect(moveTask).toHaveBeenCalledWith('b', 'K-1', { expectedVersion: 0, columnId: 'doing', swimlaneId: null, position: 1 });
     expect(page.tasksIn('doing', null).map(t => t.id)).toEqual(['K-2', 'K-1']);
-    expect(page.notice()).toBe('Operacion realizada, pero la columna supera su limite WIP.');
+    expect(lastToast()).toMatchObject({ kind: 'warning', message: 'Operación realizada, pero la columna supera su límite WIP.' });
   });
 
   it('soltar en su mismo sitio no envia nada', async () => {
@@ -196,7 +300,7 @@ describe('BoardPageComponent', () => {
     page.drop(dropEvent(k1, { columnId: 'doing', swimlaneId: 'L1' }, 0));
     expect(moveTask).toHaveBeenCalledTimes(1);
     expect(page.tasksIn('todo', 'L1').map(t => t.id)).toEqual(['K-1']);
-    expect(page.error()).toBeTruthy();
+    expect(lastToast()).toMatchObject({ kind: 'error', message: 'La columna ha alcanzado su limite WIP.' });
     expect(listTasks).toHaveBeenCalledTimes(1);
   });
 
@@ -226,60 +330,37 @@ describe('BoardPageComponent', () => {
     expect(listTasks).toHaveBeenCalledTimes(1);
   });
 
-  describe('ficha de la tarea (Rev18 §12.4)', () => {
-    function conflict(): HttpErrorResponse {
-      return new HttpErrorResponse({
-        status: 409,
-        error: { code: 'RESOURCE_VERSION_CONFLICT', message: 'El recurso ha sido modificado por otro usuario.' }
-      });
-    }
+  // La ficha de la tarea (choques, tarea que desaparece...) se prueba en task-sheet/task-sheet.spec.ts.
+  it('pulsar una tarjeta abre su ficha, que relee su tarea con cada aviso de ella', async () => {
+    let onEvent: (event: unknown) => void = () => undefined;
+    realtime.connect.mockImplementation((_id: string, handler: (event: unknown) => void) => { onEvent = handler; });
+    const k1 = task('K-1', 'todo', 'L1');
+    listTasks.mockReturnValue(of([k1, task('K-2', 'todo', 'L1', 1)]));
+    getTask.mockReturnValue(of({ ...k1, description: null }));
+    const fixture = await create();
+    (fixture.nativeElement.querySelector('[aria-label="Editar K-1"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-task-sheet .task-sheet')).not.toBeNull();
+    expect(getTask).toHaveBeenCalledTimes(1);
 
-    function dialogAlert(fixture: { nativeElement: HTMLElement }): string | null {
-      return fixture.nativeElement.querySelector('.dialog [role="alert"]')?.textContent?.trim() ?? null;
-    }
+    onEvent({ type: 'TASK_UPDATED', entityId: 'K-1', payload: { field: 'COLOR' } });
+    expect(getTask).toHaveBeenCalledTimes(2);
+    onEvent({ type: 'TASK_UPDATED', entityId: 'K-2', payload: { field: 'COLOR' } });
+    expect(getTask).toHaveBeenCalledTimes(2);
+    onEvent({ type: 'COMMENT_CREATED', entityId: 'c1', payload: { taskId: 'K-1' } });
+    expect(getTask).toHaveBeenCalledTimes(3);
+    onEvent({ type: 'MEMBER_PERMISSIONS_CHANGED', entityId: 'u2', payload: {} });
+    expect(getTask).toHaveBeenCalledTimes(4);
+  });
 
-    it('si otra persona guardo antes, el aviso sale en la ficha, que sigue abierta con el dato vigente', async () => {
-      const k1 = task('K-1', 'todo', 'L1');
-      listTasks.mockReturnValue(of([k1]));
-      const fixture = await create();
-      const page = fixture.componentInstance;
-      page.openTask(k1);
-      page.form.controls.title.setValue('Version de Bea');
-      updateTask.mockReturnValue(throwError(() => conflict()));
-      getTask.mockReturnValue(of({ ...k1, title: 'Version del PO', version: 1 }));
-
-      page.submitTask();
-      fixture.detectChanges();
-
-      expect(updateTask).toHaveBeenCalledTimes(1);
-      expect(page.taskForm()).toEqual({ mode: 'edit', task: { ...k1, title: 'Version del PO', version: 1 } });
-      expect(page.form.controls.title.value).toBe('Version del PO');
-      expect(dialogAlert(fixture)).toBe(TASK_CHANGED_MESSAGE);
-      expect(page.error()).toBeNull();
-
-      // Al volver a guardar se envia la version vigente.
-      updateTask.mockReturnValue(of({ task: { ...k1, version: 2 }, operation: {} }));
-      page.form.controls.title.setValue('Otra vez');
-      page.submitTask();
-      expect(updateTask).toHaveBeenLastCalledWith('b', expect.objectContaining({ version: 1 }), 'K-1', 'Otra vez');
-      expect(page.taskForm()).toBeNull();
-      expect(page.taskFormError()).toBeNull();
-    });
-
-    it('si la tarea ya no existe, la ficha lo dice y queda solo para consultar', async () => {
-      const k1 = task('K-1', 'todo', 'L1');
-      listTasks.mockReturnValue(of([k1]));
-      const fixture = await create();
-      const page = fixture.componentInstance;
-      page.openTask(k1);
-      updateTask.mockReturnValue(throwError(() => new HttpErrorResponse({
-        status: 404, error: { code: 'TASK_NOT_FOUND', message: 'La tarea no existe o no esta disponible.' }
-      })));
-      page.submitTask();
-      fixture.detectChanges();
-      expect(page.taskForm()?.mode).toBe('view');
-      expect(dialogAlert(fixture)).toContain('ya no existe');
-      expect(fixture.nativeElement.querySelector('.dialog button[type="submit"]')).toBeNull();
-    });
+  it('la barrita de cada tarjeta es la de su color, y gris claro sin color', async () => {
+    listTasks.mockReturnValue(of([{ ...task('K-1', 'todo', 'L1'), color: 'GREEN' }, task('K-2', 'todo', 'L1', 1)]));
+    const fixture = await create();
+    const cards = [...fixture.nativeElement.querySelectorAll('.task-card')] as HTMLElement[];
+    expect(cards[0].style.getPropertyValue('--color-task')).toBe('var(--task-color-green)');
+    expect(cards[1].style.getPropertyValue('--color-task')).toBe('var(--task-color-none)');
+    // El fondo no se tiñe: el color solo va en la variable de la barrita.
+    expect(cards[0].style.background).toBe('');
+    expect(cards[0].style.backgroundColor).toBe('');
   });
 });

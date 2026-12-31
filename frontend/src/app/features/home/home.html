@@ -40,13 +40,6 @@
     </form>
   }
 
-  @if (notice()) {
-    <p class="alert alert-info" role="status">{{ notice() }}</p>
-  }
-  @if (boardsError()) {
-    <p class="alert alert-error" role="alert">{{ boardsError() }}</p>
-  }
-
   @if (loaded() && boards().length === 0 && archivedBoards().length === 0) {
     <div class="empty-state">
       <p>Todavía no hay tableros.</p>

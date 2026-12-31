@@ -12,8 +12,11 @@ import {
 } from '../../core/services/board-api.service';
 import { screenBreadcrumb } from '../../core/services/breadcrumb.service';
 import { ApiErrorService } from '../../core/services/api-error.service';
+import { ToastService } from '../../core/services/toast.service';
 import { deleteColumnQuestion } from './board-layout';
 import { PERMISSION_LOST_MESSAGE, can, canArchiveColumn, canDeleteColumn } from './board-permissions';
+import { TaskSheetComponent } from './task-sheet/task-sheet';
+import { taskColorValue } from '../../shared/task-colors';
 
 /** Codigos que indican que la lista local esta desfasada: se recarga (Rev18 §12.4). */
 const STALE_CODES = ['RESOURCE_VERSION_CONFLICT', 'TASK_NOT_FOUND', 'COLUMN_NOT_FOUND', 'COLUMN_ALREADY_ACTIVE'];
@@ -25,13 +28,14 @@ const STALE_CODES = ['RESOURCE_VERSION_CONFLICT', 'TASK_NOT_FOUND', 'COLUMN_NOT_
 @Component({
   selector: 'app-task-archive',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, TaskSheetComponent],
   templateUrl: './task-archive.html',
   styleUrl: './task-archive.scss'
 })
 export class TaskArchiveComponent implements OnInit {
   private readonly api = inject(BoardApiService);
   private readonly apiError = inject(ApiErrorService);
+  private readonly toast = inject(ToastService);
   private readonly fb = inject(FormBuilder);
   /** Ruta de la barra superior: «Tableros › tablero › Archivo». */
   private readonly setBreadcrumb = screenBreadcrumb();
@@ -45,8 +49,9 @@ export class TaskArchiveComponent implements OnInit {
   readonly columns = signal<ColumnResponse[]>([]);
   readonly loading = signal(true);
   readonly busy = signal(false);
-  readonly error = signal<string | null>(null);
-  readonly notice = signal<string | null>(null);
+  /** Tarea archivada con la ficha abierta, en solo lectura (diseño del Hito 3, §7.1; criterio 12). */
+  readonly openedTask = signal<TaskResponse | null>(null);
+  readonly taskColorValue = taskColorValue;
 
   readonly archivedColumns = computed(() =>
     this.columns().filter(c => c.archivedAt).sort((a, b) => a.name.localeCompare(b.name)));
@@ -86,14 +91,16 @@ export class TaskArchiveComponent implements OnInit {
 
   /** Rev18 §8.8: vuelve al principio del tablero con todas las tareas archivadas con ella, o no se restaura nada. */
   restoreColumn(column: ColumnResponse): void {
-    this.clearMessages();
     this.busy.set(true);
     this.api.restoreColumn(this.boardId(), column).subscribe({
       next: restored => {
         this.busy.set(false);
         const parts = [`Columna ${column.name} restaurada al principio del tablero.`];
-        if (restored.warning === 'WIP_LIMIT_EXCEEDED') parts.push('La columna supera su limite WIP.');
-        this.notice.set(parts.join(' '));
+        const overWip = restored.warning === 'WIP_LIMIT_EXCEEDED';
+        if (overWip) parts.push('La columna supera su limite WIP.');
+        const message = parts.join(' ');
+        if (overWip) this.toast.warning(message);
+        else this.toast.success(message);
         this.reload();
       },
       error: (err: HttpErrorResponse) => this.failColumn(err)
@@ -102,12 +109,11 @@ export class TaskArchiveComponent implements OnInit {
 
   removeColumn(column: ColumnResponse): void {
     if (!confirm(deleteColumnQuestion(column))) return;
-    this.clearMessages();
     this.busy.set(true);
     this.api.deleteColumn(this.boardId(), column).subscribe({
       next: () => {
         this.busy.set(false);
-        this.notice.set(`Columna ${column.name} eliminada.`);
+        this.toast.success(`Columna ${column.name} eliminada.`);
         this.reload();
       },
       error: (err: HttpErrorResponse) => this.failColumn(err)
@@ -122,6 +128,20 @@ export class TaskArchiveComponent implements OnInit {
     });
   }
 
+  openTask(task: TaskResponse): void {
+    this.openedTask.set(task);
+  }
+
+  closeTask(): void {
+    this.openedTask.set(null);
+  }
+
+  /** La ficha no pudo leer la tarea por un error de la pantalla (sin permiso o ya no es miembro). */
+  taskSheetPageError(err: HttpErrorResponse): void {
+    this.closeTask();
+    this.fail(err);
+  }
+
   columnName(columnId: string): string {
     return this.columns().find(c => c.id === columnId)?.name ?? '';
   }
@@ -132,12 +152,14 @@ export class TaskArchiveComponent implements OnInit {
   }
 
   restore(task: TaskResponse): void {
-    this.clearMessages();
     this.busy.set(true);
     this.api.restoreTask(this.boardId(), task).subscribe({
       next: result => {
         this.busy.set(false);
-        this.notice.set(this.restoredMessage(task, result));
+        // Con algo que conviene saber (otra columna, límite WIP superado), advertencia; si no, éxito.
+        const message = this.restoredMessage(task, result);
+        if (result.operation.wipWarning || result.operation.locationChanged) this.toast.warning(message);
+        else this.toast.success(message);
         this.search();
       },
       error: (err: HttpErrorResponse) => this.fail(err)
@@ -146,12 +168,11 @@ export class TaskArchiveComponent implements OnInit {
 
   remove(task: TaskResponse): void {
     if (!confirm(`¿Eliminar definitivamente la tarea ${task.code}? No se podra recuperar.`)) return;
-    this.clearMessages();
     this.busy.set(true);
     this.api.deleteTask(this.boardId(), task).subscribe({
       next: () => {
         this.busy.set(false);
-        this.notice.set(`Tarea ${task.code} eliminada.`);
+        this.toast.success(`Tarea ${task.code} eliminada.`);
         this.search();
       },
       error: (err: HttpErrorResponse) => this.fail(err)
@@ -172,7 +193,7 @@ export class TaskArchiveComponent implements OnInit {
     const codes: string[] | undefined = err.error?.conflictingCodes;
     if (err.error?.code === 'TASK_CODE_ALREADY_EXISTS' && codes?.length) {
       this.busy.set(false);
-      this.error.set(`No se puede restaurar: ya hay tareas activas con ${codes.length === 1 ? 'el codigo' : 'los codigos'} `
+      this.toast.error(`No se puede restaurar: ya hay tareas activas con ${codes.length === 1 ? 'el codigo' : 'los codigos'} `
         + `${codes.join(', ')}. Cambia su codigo o archivalas antes.`);
       return;
     }
@@ -185,16 +206,11 @@ export class TaskArchiveComponent implements OnInit {
     this.loading.set(false);
     // 403: le han quitado el permiso con la pantalla abierta. Se explica y se relee el tablero con sus permisos.
     if (err.status === 403) {
-      this.error.set(PERMISSION_LOST_MESSAGE);
+      this.toast.error(PERMISSION_LOST_MESSAGE);
       this.reload();
       return;
     }
-    this.error.set(this.apiError.getMessage(err));
+    this.toast.error(this.apiError.getMessage(err));
     if (STALE_CODES.includes(err.error?.code)) this.search();
-  }
-
-  private clearMessages(): void {
-    this.error.set(null);
-    this.notice.set(null);
   }
 }

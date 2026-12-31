@@ -38,6 +38,7 @@ Que una tarea deje de ser solo un código y un título. Cada tarea podrá llevar
 - **Crear una tarea:** el «+» de la columna sigue pidiendo solo el código y el título. Lo demás se rellena después en la ficha, y la tarea nace sin descripción, sin color, con prioridad media, sin fecha y sin responsables. **[Propuesta]**
 - **Tareas que ya existen:** quedan sin descripción, sin color, con prioridad **media**, sin fecha, sin responsables y sin comentarios. **[PO, 13]**
 - **Búsqueda:** el buscador del tablero sigue buscando en el código y el título; no busca en la descripción ni en los comentarios. **[Propuesta]**
+- **Cómo se ve la búsqueda [PO, 31/12/2026]:** ya no hay lista de resultados. Mientras se escribe, el tablero pone en amarillo muy claro el fondo de las tarjetas que coinciden (algo más oscuro en la señalada) y atenúa las demás; «2 de 5» y las flechas (o Intro) llevan de una a otra, y el tablero se desplaza hasta ella. Escape la borra. No distingue mayúsculas ni acentos.
 - **Textos y fechas:** todo en español, con fechas como «12 dic 2026». **[Aprobado, borrador]**
 
 ### 3.1. Cómo se guarda y se actualiza la ficha

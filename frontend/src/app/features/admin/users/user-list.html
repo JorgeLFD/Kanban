@@ -7,13 +7,6 @@
     <button class="btn btn-primary" (click)="openCreate()">+ Nuevo usuario</button>
   </div>
 
-  @if (error()) {
-    <div class="alert alert-error">{{ error() }}</div>
-  }
-  @if (successMsg()) {
-    <div class="alert alert-success">{{ successMsg() }}</div>
-  }
-
   @if (invitationToken()) {
     <div class="invitation-panel">
       <strong>Token de invitacion para {{ invitationUsername() }}</strong>

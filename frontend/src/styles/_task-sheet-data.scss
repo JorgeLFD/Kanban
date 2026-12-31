@@ -1,0 +1,234 @@
+// Ficha de una tarea, partes del Hito 3 (diseño técnico §7 a §9): «Guardar» de cada parte, fila de datos con el
+// selector de color, y la descripción con su editor (Tiptap) y su barra de botones. Global, como _task-sheet.scss.
+
+// Cada parte que se escribe tiene su «Guardar» y «Cancelar», que aparecen al empezar a escribir (§3.1).
+.sheet-part-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.sheet-part > .sheet-part-actions { margin: 0.5rem 2rem 0 0; }
+
+// Fila de datos: etiqueta pequeña encima de cada dato (color; después, prioridad, fecha y responsables).
+.sheet-data {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  margin: 0 0 1.5rem;
+}
+
+.sheet-data-label, .sheet-section-title {
+  display: block;
+  margin: 0 0 0.4rem;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.sheet-data-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.875rem;
+  color: var(--color-text);
+}
+
+// Selector de color: 9 muestras redondas con su nombre al pasar el ratón y para los lectores de pantalla.
+.color-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.color-swatch, .color-dot {
+  border-radius: 50%;
+  background: var(--swatch);
+}
+
+.color-swatch {
+  position: relative;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 2px solid var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border-soft);
+  cursor: pointer;
+
+  &:hover:not(:disabled) { box-shadow: 0 0 0 2px var(--color-border); }
+  &:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  &[aria-checked='true'] { box-shadow: 0 0 0 2px var(--color-primary); }
+  // La elegida lleva un punto blanco en el centro: no depende solo del color.
+  &[aria-checked='true']::after {
+    content: '';
+    position: absolute;
+    inset: 0.4rem;
+    border-radius: 50%;
+    background: var(--color-surface);
+  }
+  &:disabled { cursor: default; }
+}
+
+// «Sin color»: gris claro cruzado por una raya, para que no parezca un color más.
+.color-swatch.none, .color-dot.none {
+  background:
+    linear-gradient(135deg, transparent 44%, var(--color-text-muted) 44%, var(--color-text-muted) 56%, transparent 56%),
+    var(--swatch);
+}
+
+.color-dot {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+// ------------------------------------------------------------------ descripción
+
+.sheet-description { margin: 0 0 1.5rem; }
+
+.description-view {
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+
+  &.editable {
+    margin: 0 -0.5rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    cursor: text;
+
+    &:hover { border-color: var(--color-border-soft); }
+  }
+}
+
+.description-view, .description-editor-content {
+  > :first-child { margin-top: 0; }
+  > :last-child { margin-bottom: 0; }
+  p { margin: 0 0 0.5em; }
+  ul, ol { margin: 0 0 0.5em; padding-left: 1.5em; }
+  a { color: var(--color-primary); text-decoration: underline; }
+}
+
+.description-edit { margin-top: 0.5rem; }
+
+.description-add {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-alt);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover:not(:disabled) { color: var(--color-text); background: var(--color-primary-soft); }
+}
+
+.description-empty, .description-loading {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+.description-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--color-border);
+  border-bottom: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--color-surface-alt);
+
+  button {
+    display: grid;
+    place-items: center;
+    min-width: 2rem;
+    height: 2rem;
+    padding: 0 0.4rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--color-text-strong);
+    font: inherit;
+    font-size: 0.95rem;
+    cursor: pointer;
+
+    &:hover { background: var(--color-primary-softer); }
+    &[aria-pressed='true'] { border-color: var(--color-primary); background: var(--color-primary-soft); }
+  }
+
+  svg {
+    width: 1.15rem;
+    height: 1.15rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+
+    circle { fill: currentColor; stroke: none; }
+  }
+}
+
+.description-link {
+  padding: 0.5rem;
+  border: 1px solid var(--color-border);
+  border-bottom: none;
+  background: var(--color-surface-alt);
+
+  label { display: block; margin-bottom: 0.25rem; font-size: 0.8rem; font-weight: 500; }
+  .description-link-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .input { flex: 1 1 12rem; min-width: 0; }
+}
+
+.description-editor.active {
+  border: 1px solid var(--color-border);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--color-surface);
+
+  &:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+  &.too-long { border-color: var(--color-danger); }
+}
+
+.description-editor-content {
+  min-height: 7rem;
+  max-height: 22rem;
+  overflow-y: auto;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  outline: none;
+
+  // Texto de ayuda de Tiptap en el cuadro vacío.
+  p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    color: var(--color-text-faint);
+    pointer-events: none;
+  }
+}
+
+.description-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.description-counter {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+
+  &.too-long { color: var(--color-danger); font-weight: 600; }
+}

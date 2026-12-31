@@ -19,8 +19,9 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import jakarta.persistence.EntityManager;
 
+import java.util.Map;
 import java.util.UUID;
-import java.util.function.Supplier;
+import java.util.function.LongSupplier;
 
 @Service
 public class BoardChildAccessService {
@@ -125,11 +126,19 @@ public class BoardChildAccessService {
      *
      * @param version versión de la entidad tras el cambio; null si se eliminó
      */
-    public void finishWrite(Board board, BoardEventType type, UUID entityId, Supplier<Long> version,
+    public void finishWrite(Board board, BoardEventType type, UUID entityId, LongSupplier version,
                             UserDetails principal) {
         finishWrite(board);
-        events.publish(BoardEvent.of(type, board.getId(), entityId, version == null ? null : version.get(),
+        events.publish(BoardEvent.of(type, board.getId(), entityId, version == null ? null : version.getAsLong(),
                 principal.getUsername()));
+    }
+
+    /** Como la anterior, con un {@code payload} en el aviso (p. ej. el dato de la tarea que cambió, Hito 3 §6). */
+    public void finishWrite(Board board, BoardEventType type, UUID entityId, LongSupplier version,
+                            UserDetails principal, Map<String, Object> payload) {
+        finishWrite(board);
+        events.publish(BoardEvent.of(type, board.getId(), entityId, version == null ? null : version.getAsLong(),
+                principal.getUsername(), payload));
     }
 
     public boolean isReadOnly(UserDetails principal) {

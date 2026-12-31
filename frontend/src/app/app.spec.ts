@@ -31,6 +31,12 @@ describe('App', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('router-outlet')).not.toBeNull();
   });
 
+  it('monta los avisos flotantes, con sesión y sin ella (p. ej. al caducar la sesión)', async () => {
+    expect((await create()).nativeElement.querySelector('app-toasts section.toasts')).not.toBeNull();
+    TestBed.resetTestingModule();
+    expect((await create(true)).nativeElement.querySelector('app-toasts section.toasts')).not.toBeNull();
+  });
+
   /** Barra superior con sesión (rediseño visual §3): logotipo que lleva a los tableros y ruta de navegación. */
   describe('barra superior', () => {
     function crumbs(el: HTMLElement): string[] {

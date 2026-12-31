@@ -25,11 +25,13 @@ const LANE: SwimlaneResponse = { id: 'L1', boardId: 'b', name: 'Diseño', positi
 
 const K1: TaskResponse = {
   id: 'K-1', boardId: 'b', columnId: 'doing', swimlaneId: 'L1', code: 'K-1', title: 'Revisar los textos', position: 0,
-  archived: false, archivedAt: null, archiveOrigin: null, createdAt: '2026-12-21T09:30:00Z', updatedAt: '', version: 4
+  archived: false, archivedAt: null, archiveOrigin: null, createdAt: '2026-12-21T09:30:00Z', updatedAt: '', version: 4, titleVersion: 0,
+    descriptionVersion: 0, color: null
 };
 
 describe('BoardPageComponent: rediseño visual', () => {
   const updateTask = vi.fn();
+  const getTask = vi.fn();
   const realtime = { status: signal('live'), connect: vi.fn(), disconnect: vi.fn() };
   let lanes: SwimlaneResponse[];
   let tasks: TaskResponse[];
@@ -39,6 +41,7 @@ describe('BoardPageComponent: rediseño visual', () => {
     lanes = [LANE];
     tasks = [K1];
     updateTask.mockReturnValue(of({ task: { ...K1, version: 5 }, operation: {} }));
+    getTask.mockImplementation(() => of({ ...tasks[0], description: null }));
   });
 
   async function create(board: BoardResponse = testBoard({ name: 'Sprint 48', description: 'Trabajo de diciembre' })) {
@@ -47,7 +50,8 @@ describe('BoardPageComponent: rediseño visual', () => {
       listColumns: () => of([column('todo', 'Por hacer', 0), column('doing', 'En curso', 1)]),
       listSwimlanes: () => of(lanes),
       listTasks: () => of(tasks),
-      updateTask
+      updateTask,
+      getTask
     };
     await TestBed.configureTestingModule({
       imports: [BoardPageComponent],
@@ -141,6 +145,49 @@ describe('BoardPageComponent: rediseño visual', () => {
     });
   });
 
+  /** «Añadir tarea» al final de cada columna, solo sin swimlanes (PO, 31/12/2026). El «+» de la cabecera se queda. */
+  describe('«Añadir tarea» al final de la columna', () => {
+    function addButtons(el: HTMLElement): HTMLButtonElement[] {
+      return [...el.querySelectorAll<HTMLButtonElement>('button.add-task')];
+    }
+
+    it('sin swimlanes hay uno al final de cada columna, después de sus tarjetas, y abre «Nueva tarea» en ella', async () => {
+      lanes = [];
+      tasks = [{ ...K1, swimlaneId: null }];
+      const fixture = await create();
+      const el: HTMLElement = fixture.nativeElement;
+      const buttons = addButtons(el);
+      expect(buttons.map(b => b.getAttribute('aria-label'))).toEqual(['Añadir tarea en Por hacer', 'Añadir tarea en En curso']);
+      expect(buttons[0].textContent!.trim()).toBe('Añadir tarea');
+      // Va el último de su columna, detrás de la tarjeta (K-1 está en «En curso»).
+      const cell = buttons[1].closest('.cell')!;
+      expect(cell.lastElementChild).toBe(buttons[1]);
+      expect(cell.querySelector('.task-card')).not.toBeNull();
+      // No es una tarjeta que se pueda arrastrar.
+      expect(buttons[0].closest('.task-card')).toBeNull();
+      // El «+» de la cabecera sigue.
+      expect(el.querySelector('[aria-label="Nueva tarea en Por hacer"]')).not.toBeNull();
+
+      buttons[1].click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.taskForm()).toEqual({ columnId: 'doing' });
+      expect(el.querySelector('.task-sheet .dialog-context')!.textContent).toContain('Columna: En curso');
+    });
+
+    it('con swimlanes no aparece: solo el «+» de la cabecera', async () => {
+      const el: HTMLElement = (await create()).nativeElement;
+      expect(addButtons(el)).toEqual([]);
+      expect(el.querySelector('[aria-label="Nueva tarea en Por hacer"]')).not.toBeNull();
+    });
+
+    it('sin permiso para crear tareas (Lector) no aparece', async () => {
+      lanes = [];
+      tasks = [];
+      const el: HTMLElement = (await create(memberView('READER', []))).nativeElement;
+      expect(addButtons(el)).toEqual([]);
+    });
+  });
+
   describe('ficha de la tarea', () => {
     it('bajo el título dice la columna, la fecha de creación y el swimlane', async () => {
       const sheet = openSheet(await create());
@@ -180,15 +227,17 @@ describe('BoardPageComponent: rediseño visual', () => {
       const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
       title.dispatchEvent(enter);
       expect(enter.defaultPrevented).toBe(true);
-      expect(updateTask).toHaveBeenCalledWith('b', K1, 'K-1', 'Título nuevo');
+      expect(updateTask).toHaveBeenCalledWith('b', 'K-1', 0, 'K-1', 'Título nuevo');
     });
 
     it('un salto de línea pegado en el título se guarda como un espacio', async () => {
       const fixture = await create();
       openSheet(fixture);
-      fixture.componentInstance.form.controls.title.setValue('Primera\r\n  segunda');
-      fixture.componentInstance.submitTask();
-      expect(updateTask).toHaveBeenCalledWith('b', K1, 'K-1', 'Primera segunda');
+      const title = fixture.nativeElement.querySelector('#task-title') as HTMLTextAreaElement;
+      title.value = 'Primera\r\n  segunda';
+      title.dispatchEvent(new Event('input'));
+      title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      expect(updateTask).toHaveBeenCalledWith('b', 'K-1', 0, 'K-1', 'Primera segunda');
     });
 
     it('Escape y la «×» cierran la ficha', async () => {
