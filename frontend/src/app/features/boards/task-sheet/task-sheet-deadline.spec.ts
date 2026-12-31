@@ -18,7 +18,7 @@ const K1: TaskResponse = {
   id: 'K-1', boardId: 'b', columnId: 'todo', swimlaneId: null, code: 'K-1', title: 'Original', position: 0,
   archived: false, archivedAt: null, archiveOrigin: null, createdAt: '2026-12-21T09:30:00Z', updatedAt: '', version: 4,
   titleVersion: 2, descriptionVersion: 5, color: null, priority: 'MEDIUM', dueDate: null, dueAt: null, dueNote: null,
-  deadlineVersion: 3, commentCount: 0
+  deadlineVersion: 3, commentCount: 0, assignees: []
 };
 
 function detail(overrides: Partial<TaskDetailResponse> = {}): TaskDetailResponse {
@@ -548,7 +548,7 @@ describe('TaskSheetComponent: prioridad y fecha límite', () => {
       expect(t.q('#task-due-date, #task-due-time, #task-due-note')).toBeNull();
       expect(clearButton(t)).toBeUndefined();
       const values = [...t.el.querySelectorAll('.sheet-data-value')].map(v => v.textContent!.replace(/\s+/g, ' ').trim());
-      expect(values).toEqual(['Sin color', 'Alta', '1 abr 2027, 09:05']);
+      expect(values).toEqual(['Sin color', 'Alta', '1 abr 2027, 09:05', 'Sin responsables']);
       expect(t.q('.sheet-due-note')!.textContent).toBe('Pendiente');
 
       t.sheet().choosePriority({ target: { value: 'LOW' } } as unknown as Event);

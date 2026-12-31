@@ -28,7 +28,7 @@ function task(id: string, columnId: string): TaskResponse {
   return {
     id, boardId: 'b', columnId, swimlaneId: 'L1', code: id, title: id, position: 0, archived: false, archivedAt: null,
     archiveOrigin: null, createdAt: '', updatedAt: '', version: 0, titleVersion: 0,
-    descriptionVersion: 0, color: null, priority: 'MEDIUM', dueDate: null, dueAt: null, dueNote: null, deadlineVersion: 0, commentCount: 0
+    descriptionVersion: 0, color: null, priority: 'MEDIUM', dueDate: null, dueAt: null, dueNote: null, deadlineVersion: 0, commentCount: 0, assignees: []
   };
 }
 
@@ -283,6 +283,23 @@ describe('BoardPageComponent segun permisos', () => {
     fixture.componentInstance.leaveBoard();
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(lastToast()).toMatchObject({ kind: 'success', message: 'Has salido del tablero «Tablero».' });
+    fixture.destroy();
+  });
+
+  it('salir del tablero no saca un error si el aviso de la propia salida llega antes que la respuesta', async () => {
+    const leaveBoard = vi.fn();
+    const fixture = await create();
+    const api = TestBed.inject(BoardApiService) as Partial<BoardApiService>;
+    api.leaveBoard = leaveBoard;
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    getBoard.mockReturnValue(throwError(notFound));
+    listMembers.mockReturnValue(throwError(notFound));
+    leaveBoard.mockImplementation(() => {
+      onEvent({ type: 'MEMBER_LEFT', boardId: 'b', entityId: 'u2', version: 0, occurredAt: '', actor: 'u2', payload: {} });
+      return of(undefined);
+    });
+    fixture.componentInstance.leaveBoard();
+    expect(toasts()).toEqual([expect.objectContaining({ kind: 'success', message: 'Has salido del tablero «Tablero».' })]);
     fixture.destroy();
   });
 });

@@ -7,6 +7,7 @@ import com.kanban.boards.entity.TaskPriority;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -23,6 +24,7 @@ import java.util.UUID;
  * @param dueNote            nota de la fecha límite, o null
  * @param deadlineVersion    versión de la fecha límite (fecha, hora y nota)
  * @param commentCount       número de comentarios (Hito 3, unidad 3-4)
+ * @param assignees          responsables, por orden de asignación (Hito 3, unidad 3-3)
  */
 public record TaskResponse(UUID id, UUID boardId, UUID columnId, UUID swimlaneId,
                            String code, String title, Long position, boolean archived,
@@ -30,14 +32,14 @@ public record TaskResponse(UUID id, UUID boardId, UUID columnId, UUID swimlaneId
                            Instant createdAt, Instant updatedAt, long version,
                            long titleVersion, long descriptionVersion, TaskColor color,
                            TaskPriority priority, LocalDate dueDate, Instant dueAt, String dueNote,
-                           long deadlineVersion, long commentCount) {
-    public static TaskResponse from(Task t, long commentCount) {
+                           long deadlineVersion, long commentCount, List<AssigneeResponse> assignees) {
+    public static TaskResponse from(Task t, long commentCount, List<AssigneeResponse> assignees) {
         return new TaskResponse(t.getId(), t.getBoardId(), t.getColumnId(), t.getSwimlaneId(),
                 t.getCode(), t.getTitle(), t.getArchivedAt() == null ? t.getPosition() : null,
                 t.getArchivedAt() != null, t.getArchivedAt(), t.getArchiveOrigin(),
                 t.getCreatedAt(), t.getUpdatedAt(), t.getVersion(),
                 t.getTitleVersion(), t.getDescriptionVersion(), t.getColor(),
                 t.getPriority(), t.getDueDate(), t.getDueAt(), t.getDueNote(), t.getDeadlineVersion(),
-                commentCount);
+                commentCount, assignees);
     }
 }

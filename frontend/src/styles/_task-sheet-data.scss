@@ -1,5 +1,6 @@
 // Ficha de una tarea, partes del Hito 3 (diseño técnico §7 a §9): «Guardar» de cada parte, fila de datos con el
-// selector de color, y la descripción con su editor (Tiptap) y su barra de botones. Global, como _task-sheet.scss.
+// selector de color, los responsables, y la descripción con su editor (Tiptap) y su barra de botones. Global, como
+// _task-sheet.scss.
 
 // Cada parte que se escribe tiene su «Guardar» y «Cancelar», que aparecen al empezar a escribir (§3.1).
 .sheet-part-actions {
@@ -129,6 +130,112 @@
   font-size: 0.8125rem;
   color: var(--color-text-secondary);
   overflow-wrap: anywhere;
+}
+
+// ------------------------------------------------------------------ responsables (3-3)
+
+// En su propia línea, bajo color, prioridad y fecha: los nombres no caben en una columna estrecha.
+.sheet-assignees { flex: 1 1 100%; }
+
+.assignee-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.assignee-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.6rem 0.15rem 0.15rem;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-pill);
+  font-size: 0.875rem;
+  color: var(--color-text);
+}
+
+.assignee-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--color-primary-border);
+  border-radius: 50%;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-text);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.assignee-chip.inactive .assignee-avatar, .assignee-option.inactive .assignee-avatar {
+  border-style: dashed;
+  border-color: var(--color-border);
+  background: var(--color-neutral);
+  color: var(--color-text-subtle);
+}
+
+.assignee-inactive, .assignee-self { font-weight: 400; color: var(--color-text-subtle); }
+
+// Botón «+» que abre la lista: un círculo como los de las personas, con borde discontinuo.
+.assignee-toggle {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px dashed var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+
+  svg {
+    width: 1.1rem;
+    height: 1.1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+
+  &:hover { background: var(--color-primary-soft); color: var(--color-primary-text); border-style: solid; }
+  &[aria-expanded='true'] { border-style: solid; border-color: var(--color-primary); color: var(--color-primary-text); }
+}
+
+// Lista de miembros con una casilla cada uno, bajo la fila.
+.assignee-panel {
+  display: grid;
+  gap: 0.15rem;
+  max-width: 24rem;
+  margin: 0.5rem 0 0;
+  padding: 0.4rem;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.assignee-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.5rem;          // cómodo de pulsar en el móvil
+  padding: 0.2rem 0.4rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  cursor: pointer;
+
+  &:hover { background: var(--color-bg); }
+  input { flex: none; width: 1rem; height: 1rem; margin: 0; }
+  &:has(input:disabled) { cursor: default; }
+}
+
+.assignee-note {
+  margin: 0.25rem 0.4rem;
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
 }
 
 // ------------------------------------------------------------------ descripción

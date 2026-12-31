@@ -124,6 +124,16 @@ export interface TaskResponse {
   deadlineVersion: number;
   /** Numero de comentarios (Hito 3, unidad 3-4): la tarjeta lo muestra si hay alguno. */
   commentCount: number;
+  /** Responsables (Hito 3, unidad 3-3), por orden de asignacion. */
+  assignees: AssigneeResponse[];
+}
+
+/** Responsable de una tarea (Hito 3 §8; diseno §2.5). Nunca lleva el correo. */
+export interface AssigneeResponse {
+  userId: string;
+  displayName: string;
+  /** La cuenta sigue activa; si no, sigue en sus tareas y se marca como «desactivado». */
+  active: boolean;
 }
 
 /** Una tarea con su descripcion (Hito 3 §2.5): la lectura de una tarea y las escrituras de sus datos. */
@@ -369,6 +379,16 @@ export class BoardApiService {
   /** La nota, con la version de la fecha limite que se estaba editando. Vacia la quita. */
   updateTaskDueNote(boardId: string, taskId: string, expectedVersion: number, note: string): Observable<TaskDetailResponse> {
     return this.http.put<TaskDetailResponse>(`${this.base}/${boardId}/tasks/${taskId}/deadline/note`, { expectedVersion, note });
+  }
+
+  /** Asigna a un miembro del tablero (Hito 3 §8): sin version; repetirlo no cambia nada. */
+  assignTask(boardId: string, taskId: string, userId: string): Observable<TaskDetailResponse> {
+    return this.http.put<TaskDetailResponse>(`${this.base}/${boardId}/tasks/${taskId}/assignees/${userId}`, null);
+  }
+
+  /** Quita a un responsable; quitar a quien no esta no es un error. */
+  unassignTask(boardId: string, taskId: string, userId: string): Observable<TaskDetailResponse> {
+    return this.http.delete<TaskDetailResponse>(`${this.base}/${boardId}/tasks/${taskId}/assignees/${userId}`);
   }
 
   // ------------------------------------------------------------------ comentarios (Hito 3 §9; diseno §5)

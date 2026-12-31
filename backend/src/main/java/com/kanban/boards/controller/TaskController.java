@@ -133,6 +133,22 @@ public class TaskController {
         return service.updateDueNote(boardId, taskId, request, principal);
     }
 
+    /** Hito 3 §8: asigna a un miembro del tablero; sin cuerpo ni version, y repetirlo no cambia nada. */
+    @PutMapping("/{taskId}/assignees/{userId}")
+    @PreAuthorize("hasRole('USER')")
+    public TaskDetailResponse assign(@PathVariable UUID boardId, @PathVariable UUID taskId, @PathVariable UUID userId,
+                                     @AuthenticationPrincipal UserDetails principal) {
+        return service.assign(boardId, taskId, userId, principal);
+    }
+
+    /** Hito 3 §8: quita a un responsable; quitar a quien no esta no es un error. */
+    @DeleteMapping("/{taskId}/assignees/{userId}")
+    @PreAuthorize("hasRole('USER')")
+    public TaskDetailResponse unassign(@PathVariable UUID boardId, @PathVariable UUID taskId, @PathVariable UUID userId,
+                                       @AuthenticationPrincipal UserDetails principal) {
+        return service.unassign(boardId, taskId, userId, principal);
+    }
+
     @PostMapping("/{taskId}/move")
     @PreAuthorize("hasRole('USER')")
     public TaskMutationResponse move(@PathVariable UUID boardId, @PathVariable UUID taskId,

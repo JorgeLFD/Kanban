@@ -126,7 +126,7 @@
     letter-spacing: 0.03em;
   }
 
-  // A la derecha: número de comentarios (3-4) y, después, responsables (3-3). Con poco sitio baja a otra línea.
+  // A la derecha: número de comentarios (3-4) y, detrás, responsables (3-3). Con poco sitio baja a otra línea.
   .task-footer-end {
     display: inline-flex;
     align-items: center;
@@ -142,6 +142,43 @@
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+
+  // Responsables (3-3): círculos con las iniciales, montados un poco unos sobre otros, como en el ejemplo de Canvaso;
+  // hasta 3 y «+N». Un desactivado, en gris y con borde discontinuo (también lo dice su nombre al pasar el ratón).
+  .task-assignees {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .task-assignee {
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border: 1px solid var(--color-primary-border);
+    border-radius: 50%;
+    background: var(--color-primary-soft);
+    box-shadow: 0 0 0 1.5px var(--color-surface);
+    color: var(--color-primary-text);
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+
+    & + & { margin-left: -0.3rem; }
+
+    &.inactive {
+      border-style: dashed;
+      border-color: var(--color-border);
+      background: var(--color-neutral);
+      color: var(--color-text-subtle);
+    }
+
+    &.more {
+      border-color: var(--color-border-soft);
+      background: var(--color-surface);
+      color: var(--color-text-subtle);
+    }
   }
 
   .task-actions {
