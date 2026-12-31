@@ -4,6 +4,9 @@ import com.kanban.boards.dto.CreateTaskRequest;
 import com.kanban.boards.dto.MoveTaskRequest;
 import com.kanban.boards.dto.TaskDetailResponse;
 import com.kanban.boards.dto.UpdateTaskColorRequest;
+import com.kanban.boards.dto.UpdateTaskDeadlineRequest;
+import com.kanban.boards.dto.UpdateTaskDueNoteRequest;
+import com.kanban.boards.dto.UpdateTaskPriorityRequest;
 import com.kanban.boards.dto.UpdateTaskDescriptionRequest;
 import com.kanban.boards.dto.TaskMutationResponse;
 import com.kanban.boards.dto.TaskResponse;
@@ -93,6 +96,41 @@ public class TaskController {
                                           @RequestBody UpdateTaskColorRequest request,
                                           @AuthenticationPrincipal UserDetails principal) {
         return service.updateColor(boardId, taskId, request, principal);
+    }
+
+    /** Hito 3 §6: sin version; obligatoria. */
+    @PutMapping("/{taskId}/priority")
+    @PreAuthorize("hasRole('USER')")
+    public TaskDetailResponse updatePriority(@PathVariable UUID boardId, @PathVariable UUID taskId,
+                                             @RequestBody UpdateTaskPriorityRequest request,
+                                             @AuthenticationPrincipal UserDetails principal) {
+        return service.updatePriority(boardId, taskId, request, principal);
+    }
+
+    /** Hito 3 §7: {@code { date }} o {@code { at }}, sin version; conserva la nota. */
+    @PutMapping("/{taskId}/deadline")
+    @PreAuthorize("hasRole('USER')")
+    public TaskDetailResponse updateDeadline(@PathVariable UUID boardId, @PathVariable UUID taskId,
+                                             @RequestBody UpdateTaskDeadlineRequest request,
+                                             @AuthenticationPrincipal UserDetails principal) {
+        return service.updateDeadline(boardId, taskId, request, principal);
+    }
+
+    /** Hito 3 §7: quita fecha, hora y nota. */
+    @DeleteMapping("/{taskId}/deadline")
+    @PreAuthorize("hasRole('USER')")
+    public TaskDetailResponse clearDeadline(@PathVariable UUID boardId, @PathVariable UUID taskId,
+                                            @AuthenticationPrincipal UserDetails principal) {
+        return service.clearDeadline(boardId, taskId, principal);
+    }
+
+    /** Hito 3 §7: la nota, con la version de la fecha limite. */
+    @PutMapping("/{taskId}/deadline/note")
+    @PreAuthorize("hasRole('USER')")
+    public TaskDetailResponse updateDueNote(@PathVariable UUID boardId, @PathVariable UUID taskId,
+                                            @Valid @RequestBody UpdateTaskDueNoteRequest request,
+                                            @AuthenticationPrincipal UserDetails principal) {
+        return service.updateDueNote(boardId, taskId, request, principal);
     }
 
     @PostMapping("/{taskId}/move")

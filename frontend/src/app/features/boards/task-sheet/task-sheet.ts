@@ -1,17 +1,24 @@
 import {
-  Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, input, output, signal, untracked, viewChild
+  Component, ElementRef, Injector, OnDestroy, OnInit, afterNextRender, computed, effect, inject, input, output, signal,
+  untracked, viewChild
 } from '@angular/core';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Observable } from 'rxjs';
 import {
-  BoardApiService, ColumnResponse, SwimlaneResponse, TaskDetailResponse, TaskResponse
+  BoardApiService, ColumnResponse, SwimlaneResponse, TaskDeadline, TaskDetailResponse, TaskPriority, TaskResponse
 } from '../../../core/services/board-api.service';
 import { ApiErrorService } from '../../../core/services/api-error.service';
 import { formatDay } from '../../../shared/format-date';
 import { oneLine } from '../../../shared/one-line';
 import { TASK_COLORS, TaskColorOption, taskColorLabel, taskColorValue } from '../../../shared/task-colors';
 import { MAX_DESCRIPTION_LENGTH, descriptionTextLength, isBlankDescription } from '../../../shared/description-text';
+import { TASK_PRIORITIES, taskPriorityLabel } from '../../../shared/task-priority';
+import {
+  MAX_DUE_NOTE_LENGTH, deadlineInputs, formatDueLong, isOverdue, sameDeadline, toDeadline
+} from '../../../shared/deadline';
+import { injectNow } from '../../../shared/now';
 import type { DescriptionEditor, ToolbarState } from './description-editor';
 import { DESCRIPTION_EDITOR_LOADER } from './description-editor-loader';
 
@@ -30,6 +37,11 @@ interface TitleDraft {
   version: number;
 }
 
+/** Borrador de la nota de la fecha límite: lo escrito está en el formulario; aquí, la versión de la fecha límite. */
+interface NoteDraft {
+  version: number;
+}
+
 /** Borrador de la descripción: versión del dato al empezar y el HTML con que arrancó el editor. */
 interface DescriptionDraft {
   version: number;
@@ -43,7 +55,7 @@ const NO_TOOLBAR: ToolbarState = { bold: false, italic: false, bulletList: false
  * un borrador por cada parte que se escribe (código y título; descripción), con la versión de ese dato al empezar:
  *
  * - lo que se escribe tiene su propio «Guardar» y «Cancelar»; guardar una parte no toca las demás;
- * - lo que se elige (el color) se guarda al momento, sin versión;
+ * - lo que se elige (color, prioridad, fecha y hora, quitar la fecha) se guarda al momento, sin versión;
  * - al releer la tarea ({@link refresh}, con cada aviso de esa tarea), las partes sin borrador muestran el valor nuevo y
  *   las que lo tienen no cambian; si otro cambió ese mismo dato, el choque llega al guardar (409) y se cierra solo
  *   ese borrador;
@@ -62,9 +74,15 @@ export class TaskSheetComponent implements OnInit, OnDestroy {
   private readonly apiError = inject(ApiErrorService);
   private readonly fb = inject(FormBuilder);
   private readonly loadEditor = inject(DESCRIPTION_EDITOR_LOADER);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly formatDay = formatDay;
   readonly colors = TASK_COLORS;
   readonly maxDescription = MAX_DESCRIPTION_LENGTH;
+  readonly priorities = TASK_PRIORITIES;
+  readonly maxNote = MAX_DUE_NOTE_LENGTH;
+  /** Hora que avanza sola: «Vencida» aparece cuando pasa el momento (diseño §9.3). */
+  readonly now = injectNow();
 
   readonly boardId = input.required<string>();
   /** La tarea tal como está en el tablero (o en el Archivo); la ficha lee enseguida la tarea entera. */
@@ -102,6 +120,11 @@ export class TaskSheetComponent implements OnInit, OnDestroy {
   readonly linkOpen = signal(false);
   readonly linkError = signal<string | null>(null);
   readonly colorSaving = signal(false);
+  readonly prioritySaving = signal(false);
+  /** Se está guardando la fecha, la hora o quitando la fecha. */
+  readonly deadlineSaving = signal(false);
+  readonly noteDraft = signal<NoteDraft | null>(null);
+  readonly noteSaving = signal(false);
 
   readonly editable = computed(() => this.canEdit() && !this.archived() && !this.gone());
   readonly color = computed(() => this.current()?.color ?? null);
@@ -114,12 +137,30 @@ export class TaskSheetComponent implements OnInit, OnDestroy {
     return this.swimlanes().find(l => l.id === this.current()?.swimlaneId)?.name ?? 'Sin asignar';
   });
   readonly descriptionTooLong = computed(() => this.descriptionLength() > MAX_DESCRIPTION_LENGTH);
+  readonly priority = computed<TaskPriority>(() => this.current()?.priority ?? 'MEDIUM');
+  readonly priorityLabel = computed(() => taskPriorityLabel(this.priority()));
+  readonly hasDeadline = computed(() => !!this.current()?.dueDate || !!this.current()?.dueAt);
+  /** Valores de los campos de fecha y hora, en la hora del ordenador. */
+  readonly deadlineFields = computed(() => {
+    const task = this.current();
+    return task ? deadlineInputs(task) : { date: '', time: '' };
+  });
+  readonly deadlineText = computed(() => {
+    const task = this.current();
+    return task ? formatDueLong(task) : '';
+  });
+  /** Una tarea archivada no se marca nunca (Hito 3 §7). */
+  readonly overdue = computed(() => {
+    const task = this.current();
+    return !!task && !this.archived() && isOverdue(task, this.now());
+  });
 
   readonly titleForm = this.fb.nonNullable.group({
     code: ['', [Validators.required, Validators.maxLength(64)]],
     title: ['', [Validators.required, Validators.maxLength(255)]]
   });
   readonly linkForm = this.fb.nonNullable.group({ url: [''] });
+  readonly noteForm = this.fb.nonNullable.group({ note: ['', Validators.maxLength(MAX_DUE_NOTE_LENGTH)] });
 
   private readonly editorHost = viewChild<ElementRef<HTMLElement>>('editorHost');
   private readonly linkInput = viewChild<ElementRef<HTMLInputElement>>('linkInput');
@@ -137,6 +178,7 @@ export class TaskSheetComponent implements OnInit, OnDestroy {
     const task = this.task();
     this.current.set({ ...task, description: null });
     this.titleForm.reset({ code: task.code, title: task.title });
+    this.noteForm.reset({ note: task.dueNote ?? '' });
     this.refresh();
   }
 
@@ -162,6 +204,7 @@ export class TaskSheetComponent implements OnInit, OnDestroy {
     this.current.set(task);
     this.loaded.set(true);
     if (!this.titleDraft()) this.titleForm.reset({ code: task.code, title: task.title });
+    if (!this.noteDraft()) this.noteForm.reset({ note: task.dueNote ?? '' });
   }
 
   private readFailed(err: HttpErrorResponse): void {
@@ -365,16 +408,19 @@ export class TaskSheetComponent implements OnInit, OnDestroy {
   /** Se guarda al elegir, sin versión: queda lo último que llega (diseño §3.1). */
   chooseColor(option: TaskColorOption): void {
     if (!this.editable() || this.colorSaving() || option.code === this.color()) return;
+    const refocus = this.keepFocus();
     this.colorSaving.set(true);
     this.error.set(null);
     this.api.updateTaskColor(this.boardId(), this.task().id, option.code).subscribe({
       next: task => {
         this.colorSaving.set(false);
         this.applyCurrent(task);
+        refocus('button[role="radio"][aria-checked="true"]');
         this.saved.emit();
       },
       error: (err: HttpErrorResponse) => {
         this.colorSaving.set(false);
+        refocus('button[role="radio"][aria-checked="true"]');
         this.saveFailed(err);
       }
     });
@@ -405,11 +451,163 @@ export class TaskSheetComponent implements OnInit, OnDestroy {
     return `var(${option.cssVar})`;
   }
 
+  // ------------------------------------------------------------------ prioridad
+
+  /** Se guarda al elegir, sin versión: queda lo último que llega (diseño §3.1). */
+  choosePriority(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const priority = select.value as TaskPriority;
+    if (!this.editable() || this.prioritySaving() || priority === this.priority()) return;
+    const refocus = this.keepFocus();
+    this.prioritySaving.set(true);
+    this.error.set(null);
+    this.api.updateTaskPriority(this.boardId(), this.task().id, priority).subscribe({
+      next: task => {
+        this.prioritySaving.set(false);
+        this.applyCurrent(task);
+        refocus('#task-priority');
+        this.saved.emit();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.prioritySaving.set(false);
+        // El selector vuelve a lo que hay guardado.
+        select.value = this.priority();
+        refocus('#task-priority');
+        this.saveFailed(err);
+      }
+    });
+  }
+
+  // ------------------------------------------------------------------ fecha límite
+
+  /**
+   * Fecha u hora elegidas (diseño §9.3): se guardan al momento y sin versión. Mientras se teclea un año (0002, 0020…)
+   * o con la fecha a medio borrar, la fecha no está completa y no se manda nada: quitarla es «Quitar fecha», para no
+   * perder la nota por borrar un número. La hora vacía es «sin hora».
+   */
+  chooseDeadline(dateInput: HTMLInputElement, timeInput: HTMLInputElement): void {
+    if (!this.editable() || this.deadlineSaving()) return;
+    const deadline = toDeadline(dateInput.value, timeInput.value);
+    if (!deadline || sameDeadline(this.current()!, deadline)) return;
+    this.sendDeadline(this.api.updateTaskDeadline(this.boardId(), this.task().id, deadline), deadline,
+      () => this.resetDeadlineInputs(dateInput, timeInput));
+  }
+
+  /** Al salir de la fecha a medio escribir o borrar, vuelve a la guardada. */
+  restoreDeadlineDate(dateInput: HTMLInputElement): void {
+    if (this.deadlineSaving() || toDeadline(dateInput.value, '') !== null) return;
+    dateInput.value = this.deadlineFields().date;
+  }
+
+  private resetDeadlineInputs(dateInput: HTMLInputElement, timeInput: HTMLInputElement): void {
+    dateInput.value = this.deadlineFields().date;
+    timeInput.value = this.deadlineFields().time;
+  }
+
+  /** Quita la fecha, la hora y la nota (Hito 3 §7). */
+  clearDeadline(): void {
+    if (!this.editable() || this.deadlineSaving() || !this.hasDeadline()) return;
+    this.sendDeadline(this.api.clearTaskDeadline(this.boardId(), this.task().id), null, () => undefined);
+  }
+
+  private sendDeadline(request: Observable<TaskDetailResponse>, deadline: TaskDeadline | null, resetInputs: () => void): void {
+    const before = this.current()!.deadlineVersion;
+    // Tras «Quitar fecha» el botón desaparece: el foco va a la fecha, que sigue ahí.
+    const refocus = this.keepFocus();
+    const target = deadline === null ? '#task-due-date' : null;
+    this.deadlineSaving.set(true);
+    this.error.set(null);
+    request.subscribe({
+      next: task => {
+        this.deadlineSaving.set(false);
+        const draft = this.noteDraft();
+        if (deadline === null) {
+          // Sin fecha no hay nota: lo que se estaba escribiendo se va con ella.
+          this.cancelNote();
+        } else if (draft?.version === before && task.deadlineVersion === before + 1) {
+          // Solo cambió la fecha, y la cambió quien escribe la nota: la nota no debe chocar consigo misma.
+          this.noteDraft.set({ version: task.deadlineVersion });
+        }
+        this.applyCurrent(task);
+        refocus(target);
+        this.saved.emit();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.deadlineSaving.set(false);
+        // Los campos vuelven a lo que hay guardado.
+        resetInputs();
+        refocus(null);
+        this.saveFailed(err);
+      }
+    });
+  }
+
+  /** Al escribir en la nota se abre su borrador, con la versión vigente de la fecha límite. */
+  startNoteDraft(): void {
+    if (!this.editable() || this.noteDraft()) return;
+    this.noteDraft.set({ version: this.current()!.deadlineVersion });
+  }
+
+  cancelNote(): void {
+    this.noteDraft.set(null);
+    this.noteForm.reset({ note: this.current()?.dueNote ?? '' });
+  }
+
+  /** Escape en la nota: con un borrador, lo cancela y no deja que la ficha se cierre. */
+  noteEscape(event: Event): void {
+    if (!this.noteDraft()) return;
+    event.stopPropagation();
+    this.cancelNote();
+  }
+
+  saveNote(): void {
+    const draft = this.noteDraft();
+    if (!draft || !this.editable() || this.noteSaving() || this.noteForm.invalid) return;
+    this.noteSaving.set(true);
+    this.error.set(null);
+    this.api.updateTaskDueNote(this.boardId(), this.task().id, draft.version, this.noteForm.getRawValue().note.trim())
+      .subscribe({
+        next: task => {
+          this.noteSaving.set(false);
+          this.noteDraft.set(null);
+          this.applyCurrent(task);
+          this.saved.emit();
+        },
+        error: (err: HttpErrorResponse) => {
+          this.noteSaving.set(false);
+          this.saveFailed(err, () => this.cancelNote());
+        }
+      });
+  }
+
+  /**
+   * Mientras se guarda algo que se elige, su control queda desactivado y el navegador le quita el foco (se iría a la
+   * página: Escape ya no cerraría la ficha y con el teclado habría que empezar de nuevo). Devuelve la función que, al
+   * acabar y ya repintada la ficha, devuelve el foco al control que lo tenía, o al que indique el selector, si el
+   * foco no se ha ido a otro sitio entretanto.
+   */
+  private keepFocus(): (selector: string | null) => void {
+    const sheet = this.host.nativeElement;
+    const before = document.activeElement as HTMLElement | null;
+    const hadFocus = !!before && sheet.contains(before);
+    return selector => {
+      if (!hadFocus) return;
+      afterNextRender(() => {
+        const now = document.activeElement;
+        if (now && now !== document.body && now !== before && sheet.contains(now)) return;
+        const target = (selector ? sheet.querySelector<HTMLElement>(selector) : null)
+          ?? (before && sheet.contains(before) ? before : null);
+        target?.focus();
+      }, { injector: this.injector });
+    };
+  }
+
   // ------------------------------------------------------------------ cerrar
 
   /** Hay algún texto escrito y sin guardar. */
   hasUnsavedChanges(): boolean {
-    return (this.titleDraft() !== null && this.titleChanged()) || (this.descriptionDraft() !== null && this.descriptionDirty());
+    return (this.titleDraft() !== null && this.titleChanged()) || (this.descriptionDraft() !== null && this.descriptionDirty())
+      || (this.noteDraft() !== null && this.noteForm.getRawValue().note.trim() !== (this.current()?.dueNote ?? ''));
   }
 
   private titleChanged(): boolean {
@@ -428,6 +626,7 @@ export class TaskSheetComponent implements OnInit, OnDestroy {
   private closeDrafts(): void {
     if (this.titleDraft()) this.cancelTitle();
     if (this.descriptionDraft() || this.editor) this.cancelDescription();
+    if (this.noteDraft()) this.cancelNote();
   }
 
   // ------------------------------------------------------------------ errores

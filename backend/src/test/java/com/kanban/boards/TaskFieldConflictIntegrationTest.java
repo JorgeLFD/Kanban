@@ -159,6 +159,64 @@ class TaskFieldConflictIntegrationTest {
         assertThat(events.stream(BoardEvent.class).count()).isZero();
     }
 
+    // ------------------------------------------------------------------ prioridad y fecha límite (3-2)
+
+    @Test
+    void laPrioridadYLaFechaElegidasNoChocanNunca() throws Exception {
+        List<MvcResult> priorities = parallel(priority(ana, "HIGH"), priority(luis, "URGENT"));
+        assertThat(priorities).allMatch(r -> r.getResponse().getStatus() == 200);
+        assertThat(row().get("priority")).isIn("HIGH", "URGENT");
+
+        List<MvcResult> deadlines = parallel(deadline(ana, "{\"date\":\"2027-03-15\"}"),
+                deadline(luis, "{\"at\":\"2027-03-20T10:00:00Z\"}"));
+        assertThat(deadlines).allMatch(r -> r.getResponse().getStatus() == 200);
+        assertThat(row()).containsEntry("deadline_version", 2L);
+    }
+
+    @Test
+    void laNotaChocaSiOtroCambiaLaFechaPeroNoPorOtrosDatos() throws Exception {
+        assertThat(status(deadline(ana, "{\"date\":\"2027-03-15\"}"))).isEqualTo(200);
+        // Luis abre la ficha con la fecha límite en la versión 1 y empieza a escribir la nota.
+        assertThat(status(priority(ana, "URGENT"))).isEqualTo(200);
+        assertThat(status(color(ana, "BLUE"))).isEqualTo(200);
+        assertThat(status(title(ana, 0, "Otro título"))).isEqualTo(200);
+        assertThat(status(move(ana, 0, doing))).isEqualTo(200);
+        assertThat(status(note(luis, 1, "De Luis"))).as("otros datos: no choca").isEqualTo(200);
+
+        // Ahora Ana cambia la fecha mientras Luis corrige la nota: a Luis le choca.
+        assertThat(status(deadline(ana, "{\"date\":\"2027-03-16\"}"))).isEqualTo(200);
+        MvcResult loser = mvc.perform(note(luis, 2, "De Luis, corregida")).andReturn();
+        assertThat(loser.getResponse().getStatus()).isEqualTo(409);
+        assertThat(JsonPath.<String>read(loser.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("RESOURCE_VERSION_CONFLICT");
+        assertThat(row()).containsEntry("due_note", "De Luis").containsEntry("deadline_version", 3L);
+    }
+
+    @Test
+    void dosNotasALaVezPrevaleceLaPrimera() throws Exception {
+        assertThat(status(deadline(ana, "{\"date\":\"2027-03-15\"}"))).isEqualTo(200);
+        List<MvcResult> results = parallel(note(ana, 1, "De Ana"), note(luis, 1, "De Luis"));
+        List<Integer> statuses = results.stream().map(r -> r.getResponse().getStatus()).toList();
+        assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+        String winner = statuses.get(0) == 200 ? "De Ana" : "De Luis";
+        assertThat(row()).containsEntry("due_note", winner).containsEntry("deadline_version", 2L);
+    }
+
+    @Test
+    void laPrioridadYLaFechaNoSubenLaVersionDelSitioNiHacenChocarAlTituloOLaDescripcion() throws Exception {
+        assertThat(status(priority(ana, "URGENT"))).isEqualTo(200);
+        assertThat(status(deadline(ana, "{\"date\":\"2027-03-15\"}"))).isEqualTo(200);
+        assertThat(status(note(ana, 1, "Nota"))).isEqualTo(200);
+        assertThat(status(clearDeadline(ana))).isEqualTo(200);
+        assertThat(row()).containsEntry("version", 0L).containsEntry("title_version", 0L)
+                .containsEntry("description_version", 0L).containsEntry("deadline_version", 3L);
+        assertThat(status(title(luis, 0, "Luis"))).isEqualTo(200);
+        assertThat(status(description(luis, 0, "<p>Luis</p>"))).isEqualTo(200);
+        assertThat(status(move(luis, 0, doing))).isEqualTo(200);
+        // Mover no sube la versión de la fecha límite.
+        assertThat(row()).containsEntry("deadline_version", 3L).containsEntry("priority", "URGENT");
+    }
+
     // ------------------------------------------------------------------ ayudantes
 
     private MockHttpServletRequestBuilder title(String who, long version, String title) {
@@ -176,6 +234,26 @@ class TaskFieldConflictIntegrationTest {
     private MockHttpServletRequestBuilder color(String who, String color) {
         return put("/api/boards/{b}/tasks/{t}/color", boardId, task).with(as(who)).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"color\":\"" + color + "\"}");
+    }
+
+    private MockHttpServletRequestBuilder priority(String who, String priority) {
+        return put("/api/boards/{b}/tasks/{t}/priority", boardId, task).with(as(who)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"priority\":\"" + priority + "\"}");
+    }
+
+    private MockHttpServletRequestBuilder deadline(String who, String body) {
+        return put("/api/boards/{b}/tasks/{t}/deadline", boardId, task).with(as(who)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+
+    private MockHttpServletRequestBuilder clearDeadline(String who) {
+        return delete("/api/boards/{b}/tasks/{t}/deadline", boardId, task).with(as(who)).with(csrf());
+    }
+
+    private MockHttpServletRequestBuilder note(String who, long version, String note) {
+        return put("/api/boards/{b}/tasks/{t}/deadline/note", boardId, task).with(as(who)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedVersion\":" + version + ",\"note\":\"" + note + "\"}");
     }
 
     private MockHttpServletRequestBuilder move(String who, long version, UUID column) {

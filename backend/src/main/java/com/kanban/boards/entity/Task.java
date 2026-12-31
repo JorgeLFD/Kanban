@@ -3,6 +3,7 @@ package com.kanban.boards.entity;
 import jakarta.persistence.*;
 import org.hibernate.annotations.OptimisticLock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -29,6 +30,14 @@ public class Task {
     @OptimisticLock(excluded = true) @Column(columnDefinition = "text") private String description;
     @OptimisticLock(excluded = true) @Column(name = "description_version", nullable = false) private long descriptionVersion;
     @OptimisticLock(excluded = true) @Enumerated(EnumType.STRING) @Column(length = 16) private TaskColor color;
+    @OptimisticLock(excluded = true) @Enumerated(EnumType.STRING) @Column(nullable = false, length = 10)
+    private TaskPriority priority = TaskPriority.MEDIUM;
+    // Fecha límite (Hito 3 §7 y diseño §2.2): sin hora, due_date (vence al terminar ese día en la hora de quien mira);
+    // con hora, due_at (un instante). Nunca las dos. Fecha, hora y nota son un mismo dato con una sola versión.
+    @OptimisticLock(excluded = true) @Column(name = "due_date") private LocalDate dueDate;
+    @OptimisticLock(excluded = true) @Column(name = "due_at") private Instant dueAt;
+    @OptimisticLock(excluded = true) @Column(name = "due_note", length = 100) private String dueNote;
+    @OptimisticLock(excluded = true) @Column(name = "deadline_version", nullable = false) private long deadlineVersion;
     @OptimisticLock(excluded = true) @Column private Long position;
     @Column(name = "archived_position") private Long archivedPosition;
     @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
@@ -82,6 +91,59 @@ public class Task {
         touch();
         return true;
     }
+    public TaskPriority getPriority() { return priority; }
+
+    /** Sin versión: queda lo último que llega (diseño §3.1). @return si cambió */
+    public boolean changePriority(TaskPriority priority) {
+        if (this.priority == Objects.requireNonNull(priority)) return false;
+        this.priority = priority;
+        touch();
+        return true;
+    }
+
+    public LocalDate getDueDate() { return dueDate; }
+    public Instant getDueAt() { return dueAt; }
+    public String getDueNote() { return dueNote; }
+    public long getDeadlineVersion() { return deadlineVersion; }
+    public boolean hasDeadline() { return dueDate != null || dueAt != null; }
+
+    /**
+     * Pone la fecha límite: un día ({@code date}) o un instante ({@code at}), exactamente uno. Conserva la nota.
+     * @return si cambió
+     */
+    public boolean changeDeadline(LocalDate date, Instant at) {
+        if ((date == null) == (at == null)) throw new IllegalArgumentException("Fecha o instante, exactamente uno");
+        if (Objects.equals(dueDate, date) && Objects.equals(dueAt, at)) return false;
+        dueDate = date;
+        dueAt = at;
+        changedDeadline();
+        return true;
+    }
+
+    /** Quita fecha, hora y nota. @return si había fecha */
+    public boolean clearDeadline() {
+        if (!hasDeadline()) return false;
+        dueDate = null;
+        dueAt = null;
+        dueNote = null;
+        changedDeadline();
+        return true;
+    }
+
+    /** @param note nota ya recortada, o null sin nota; exige fecha. @return si cambió */
+    public boolean changeDueNote(String note) {
+        if (note != null && !hasDeadline()) throw new IllegalStateException("La nota necesita una fecha");
+        if (Objects.equals(dueNote, note)) return false;
+        dueNote = note;
+        changedDeadline();
+        return true;
+    }
+
+    private void changedDeadline() {
+        deadlineVersion++;
+        touch();
+    }
+
     public Long getPosition() { return position; } public void setPosition(Long position) { this.position = position; }
     public Long getArchivedPosition() { return archivedPosition; } public void setArchivedPosition(Long archivedPosition) { this.archivedPosition = archivedPosition; }
     public Instant getCreatedAt() { return createdAt; } public Instant getUpdatedAt() { return updatedAt; }

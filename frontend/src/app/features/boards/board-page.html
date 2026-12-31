@@ -131,10 +131,42 @@
                          [class.search-hit]="searching() && isSearchHit(task)" [class.search-current]="searching() && isCurrentHit(task)"
                          [cdkDragStartDelay]="{ touch: 300, mouse: 0 }"
                          (cdkDragStarted)="dragStarted()" (cdkDragEnded)="dragEnded()">
+                  <!-- La fila inferior va dentro del botón (pulsarla también abre la ficha) y es su descripción para los
+                       lectores de pantalla. -->
                   <button class="task-body" type="button" (click)="openTask(task)"
-                          [attr.aria-label]="(canEditTasks() ? 'Editar ' : 'Ver ') + task.code">
+                          [attr.aria-label]="(canEditTasks() ? 'Editar ' : 'Ver ') + task.code"
+                          [attr.aria-describedby]="hasCardFooter(task) ? 'task-footer-' + task.id : null">
                     <span class="task-code">{{ task.code }}</span>
                     <span class="task-title">{{ task.title }}</span>
+                    <!-- Fila inferior (Hito 3 §6, §7 y §13): prioridad, solo alta y urgente, y fecha límite resumida, con
+                         «Vencida» en rojo. Después, a la derecha, comentarios (3-4) y responsables (3-3). Sin nada que
+                         enseñar no se pinta. -->
+                    @if (hasCardFooter(task)) {
+                      <span class="task-footer" [id]="'task-footer-' + task.id">
+                        @if (task.priority === 'URGENT') {
+                          <span class="task-priority urgent">
+                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6.5v7M12 17.5v.01" /></svg>
+                            Urgente
+                          </span>
+                        } @else if (task.priority === 'HIGH') {
+                          <span class="task-priority high">
+                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+                            Alta
+                          </span>
+                        }
+                        @if (task.dueDate || task.dueAt) {
+                          <span class="task-due" [class.overdue]="isOverdue(task, now())">
+                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                              <rect x="4" y="5.5" width="16" height="14.5" rx="2" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+                            </svg>
+                            <span class="visually-hidden">Fecha límite: </span>{{ formatDueShort(task, now()) }}
+                            @if (isOverdue(task, now())) {
+                              <span class="task-due-flag">Vencida</span>
+                            }
+                          </span>
+                        }
+                      </span>
+                    }
                   </button>
                   @if (canArchiveTasks()) {
                     <!-- Tooltip propio: el del navegador (title) no sale al llegar con el teclado. -->
@@ -159,8 +191,6 @@
                               aria-label="Mover a la columna siguiente" title="Columna siguiente">&rarr;</button>
                     </div>
                   }
-                  <!-- Hito 3: fila inferior con prioridad y fecha limite (izquierda) y numero de comentarios e iniciales
-                       de los responsables (derecha). No se pinta hasta que el servidor tenga esos datos. -->
                 </article>
               }
               <!-- Sin swimlanes, también al final de la columna (como en el ejemplo de Canvaso, PO 31/12/2026). Fuera

@@ -149,6 +149,37 @@ class BoardRealtimeIntegrationTest {
         assertThat(inbox.poll(500)).isNull();
     }
 
+    /** Hito 3 §6 (3-2): prioridad y fecha límite avisan con su campo; una nota que choca no avisa. */
+    @Test
+    void rt07_cambiarPrioridadOFechaAvisaConSuCampoYUnRechazoNo() throws Exception {
+        Browser ownerBrowser = Browser.login(port, owner);
+        Inbox inbox = subscribe(Browser.login(port, owner));
+        HttpResponse<String> created = ownerBrowser.postJson("/api/boards/" + boardId + "/tasks",
+                "{\"columnId\":\"" + columnId + "\",\"swimlaneId\":null,\"code\":\"RT-7\",\"title\":\"t\"}");
+        assertThat(created.statusCode()).isEqualTo(201);
+        String taskId = com.jayway.jsonpath.JsonPath.read(created.body(), "$.task.id");
+        assertThat(inbox.next()).containsEntry("type", "TASK_CREATED");
+        String path = "/api/boards/" + boardId + "/tasks/" + taskId;
+
+        assertThat(ownerBrowser.putJson(path + "/priority", "{\"priority\":\"HIGH\"}").statusCode()).isEqualTo(200);
+        assertThat(inbox.next()).containsEntry("type", "TASK_UPDATED").containsEntry("entityId", taskId)
+                .containsEntry("payload", Map.of("field", "PRIORITY"));
+
+        assertThat(ownerBrowser.putJson(path + "/deadline", "{\"date\":\"2027-03-15\"}").statusCode()).isEqualTo(200);
+        assertThat(inbox.next()).containsEntry("type", "TASK_UPDATED").containsEntry("version", 1)
+                .containsEntry("payload", Map.of("field", "DEADLINE"));
+
+        // Nota con la versión de antes de la fecha: 409 y rollback, sin aviso.
+        assertThat(ownerBrowser.putJson(path + "/deadline/note", "{\"expectedVersion\":0,\"note\":\"x\"}")
+                .statusCode()).isEqualTo(409);
+        assertThat(ownerBrowser.putJson(path + "/deadline/note", "{\"expectedVersion\":1,\"note\":\"x\"}")
+                .statusCode()).isEqualTo(200);
+        assertThat(inbox.next()).as("el siguiente es el de la nota buena, no el del rechazo")
+                .containsEntry("type", "TASK_UPDATED").containsEntry("version", 2)
+                .containsEntry("payload", Map.of("field", "DEADLINE"));
+        assertThat(inbox.poll(500)).isNull();
+    }
+
     @Test
     void rt03_unUsuarioQueNoEsMiembroNoPuedeSuscribirse() throws Exception {
         Browser outsiderBrowser = Browser.login(port, outsider);
