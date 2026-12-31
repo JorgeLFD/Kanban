@@ -19,6 +19,7 @@ import com.kanban.boards.entity.TaskColor;
 import com.kanban.boards.entity.TaskPriority;
 import com.kanban.boards.entity.WipMode;
 import com.kanban.boards.realtime.BoardEventType;
+import com.kanban.boards.repository.TaskCommentRepository;
 import com.kanban.boards.repository.TaskReadProjection;
 import com.kanban.boards.repository.TaskRepository;
 import com.kanban.boards.repository.BoardColumnRepository;
@@ -34,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -56,16 +58,18 @@ public class TaskService {
     private final SwimlaneRepository swimlanes;
     private final EntityManager entityManager;
     private final TaskDescriptionSanitizer sanitizer;
+    private final TaskCommentRepository comments;
 
     public TaskService(TaskRepository taskRepository, BoardChildAccessService access,
                        BoardColumnRepository columns, SwimlaneRepository swimlanes, EntityManager entityManager,
-                       TaskDescriptionSanitizer sanitizer) {
+                       TaskDescriptionSanitizer sanitizer, TaskCommentRepository comments) {
         this.taskRepository = taskRepository;
         this.access = access;
         this.columns = columns;
         this.swimlanes = swimlanes;
         this.entityManager = entityManager;
         this.sanitizer = sanitizer;
+        this.comments = comments;
     }
 
     /** Dato de la tarea que cambia un {@code TASK_UPDATED} ({@code payload.field}, diseño del Hito 3, §6). */
@@ -75,15 +79,17 @@ public class TaskService {
                                    boolean unassigned, boolean archived, UserDetails principal) {
         access.authorizeRead(boardId, principal);
         validateFilters(boardId, columnId, swimlaneId, unassigned);
+        Map<UUID, Long> commentCounts = commentCounts(boardId);
         return taskRepository.findForRead(boardId, null, columnId, swimlaneId, unassigned,
-                        normalizeQuery(q), archived).stream().map(TaskService::response).toList();
+                        normalizeQuery(q), archived).stream()
+                .map(t -> response(t, commentCounts.getOrDefault(t.getId(), 0L))).toList();
     }
 
     /** Una tarea con su descripcion (diseño del Hito 3, §2.5). */
     public TaskDetailResponse get(UUID boardId, UUID taskId, boolean archived, UserDetails principal) {
         access.authorizeRead(boardId, principal);
         return taskRepository.findForRead(boardId, taskId, null, null, false, null, archived).stream()
-                .findFirst().map(t -> new TaskDetailResponse(response(t), t.getDescription()))
+                .findFirst().map(t -> new TaskDetailResponse(response(t, comments.countByTaskId(t.getId())), t.getDescription()))
                 .orElseThrow(this::taskNotFound);
     }
 
@@ -106,7 +112,7 @@ public class TaskService {
         long position = activeGroup(column.getId(), request.swimlaneId()).size();
         Task task = taskRepository.save(new Task(boardId, column.getId(), request.swimlaneId(), code, title, position));
         access.finishWrite(board, BoardEventType.TASK_CREATED, task.getId(), task::getVersion, principal);
-        return TaskMutationResponse.of(TaskResponse.from(task), wipWarning);
+        return TaskMutationResponse.of(response(task), wipWarning);
     }
 
     /**
@@ -127,7 +133,7 @@ public class TaskService {
         if (task.changeCodeAndTitle(code, title)) {
             finishDataWrite(board, task, TaskField.TITLE, task::getTitleVersion, principal);
         }
-        return TaskMutationResponse.of(TaskResponse.from(task), false);
+        return TaskMutationResponse.of(response(task), false);
     }
 
     /**
@@ -144,7 +150,7 @@ public class TaskService {
         if (task.changeDescription(clean)) {
             finishDataWrite(board, task, TaskField.DESCRIPTION, task::getDescriptionVersion, principal);
         }
-        return TaskDetailResponse.from(task);
+        return detail(task);
     }
 
     /** Hito 3 §5: se guarda al elegir y sin version; queda lo ultimo que llega. */
@@ -156,7 +162,7 @@ public class TaskService {
             // El color no tiene version propia: el aviso lleva la del sitio, que no cambia.
             finishDataWrite(board, task, TaskField.COLOR, task::getVersion, principal);
         }
-        return TaskDetailResponse.from(task);
+        return detail(task);
     }
 
     /** Hito 3 §6: se guarda al elegir y sin version; queda lo ultimo que llega. */
@@ -169,7 +175,7 @@ public class TaskService {
             // Como el color, la prioridad no tiene version propia: el aviso lleva la del sitio, que no cambia.
             finishDataWrite(board, task, TaskField.PRIORITY, task::getVersion, principal);
         }
-        return TaskDetailResponse.from(task);
+        return detail(task);
     }
 
     /**
@@ -185,7 +191,7 @@ public class TaskService {
         if (task.changeDeadline(request.date(), request.at())) {
             finishDataWrite(board, task, TaskField.DEADLINE, task::getDeadlineVersion, principal);
         }
-        return TaskDetailResponse.from(task);
+        return detail(task);
     }
 
     /** Hito 3 §7: quitar la fecha quita tambien la hora y la nota. Sin version, como elegirla. */
@@ -196,7 +202,7 @@ public class TaskService {
         if (task.clearDeadline()) {
             finishDataWrite(board, task, TaskField.DEADLINE, task::getDeadlineVersion, principal);
         }
-        return TaskDetailResponse.from(task);
+        return detail(task);
     }
 
     /**
@@ -214,7 +220,7 @@ public class TaskService {
         if (task.changeDueNote(note)) {
             finishDataWrite(board, task, TaskField.DEADLINE, task::getDeadlineVersion, principal);
         }
-        return TaskDetailResponse.from(task);
+        return detail(task);
     }
 
     /** Aviso {@code TASK_UPDATED} con el dato que cambio (diseño del Hito 3, §6). */
@@ -245,7 +251,7 @@ public class TaskService {
         int index = Math.min(request.position(), destination.size());
         if (sameGroup && index == originalIndex) {
             // Sin cambios: no se toca la version para no provocar conflictos falsos en otros clientes.
-            return TaskMutationResponse.of(TaskResponse.from(task), false);
+            return TaskMutationResponse.of(response(task), false);
         }
         destination.add(index, task);
 
@@ -266,7 +272,7 @@ public class TaskService {
         if (!sameGroup) normalize(destination);
         access.finishWrite(board, sameGroup ? BoardEventType.TASK_REORDERED : BoardEventType.TASK_MOVED,
                 task.getId(), task::getVersion, principal);
-        return TaskMutationResponse.of(TaskResponse.from(task), wipWarning);
+        return TaskMutationResponse.of(response(task), wipWarning);
     }
 
     /** Rev18 §8.5: guarda la posicion logica, retira la tarea y normaliza el grupo restante. */
@@ -286,7 +292,7 @@ public class TaskService {
         task.setPosition(null);
         normalize(group);
         access.finishWrite(board, BoardEventType.TASK_ARCHIVED, task.getId(), task::getVersion, principal);
-        return TaskMutationResponse.of(TaskResponse.from(task), false);
+        return TaskMutationResponse.of(response(task), false);
     }
 
     /**
@@ -331,7 +337,7 @@ public class TaskService {
         task.setArchivedPosition(null);
         normalize(group);
         access.finishWrite(board, BoardEventType.TASK_RESTORED, task.getId(), task::getVersion, principal);
-        return TaskMutationResponse.restored(TaskResponse.from(task), wipWarning, alternative ? target.getId() : null);
+        return TaskMutationResponse.restored(response(task), wipWarning, alternative ? target.getId() : null);
     }
 
     /** Rev18 §8.7: borrado definitivo de una tarea activa o archivada. Si estaba activa, se renumera su grupo. */
@@ -471,11 +477,27 @@ public class TaskService {
         return q == null || q.isBlank() ? null : q.trim();
     }
 
+    /** Hito 3, unidad 3-4: recuento de comentarios de cada tarea del tablero, en una consulta (diseño §2.5). */
+    private Map<UUID, Long> commentCounts(UUID boardId) {
+        Map<UUID, Long> counts = new HashMap<>();
+        comments.countByTaskForBoard(boardId).forEach(c -> counts.put(c.getTaskId(), c.getCount()));
+        return counts;
+    }
+
+    /** La tarea tal como la recibe la pantalla, con su número de comentarios. */
+    private TaskResponse response(Task task) {
+        return TaskResponse.from(task, comments.countByTaskId(task.getId()));
+    }
+
+    private TaskDetailResponse detail(Task task) {
+        return TaskDetailResponse.from(task, comments.countByTaskId(task.getId()));
+    }
+
     private KanbanException taskNotFound() {
         return KanbanException.notFound(ErrorCode.TASK_NOT_FOUND);
     }
 
-    private static TaskResponse response(TaskReadProjection task) {
+    private static TaskResponse response(TaskReadProjection task, long commentCount) {
         return new TaskResponse(task.getId(), task.getBoardId(), task.getColumnId(), task.getSwimlaneId(),
                 task.getCode(), task.getTitle(), task.getPosition(), task.getArchivedAt() != null,
                 task.getArchivedAt(), task.getArchiveOrigin() == null ? null : ArchiveOrigin.valueOf(task.getArchiveOrigin()),
@@ -483,6 +505,6 @@ public class TaskService {
                 task.getVersion(), task.getTitleVersion(), task.getDescriptionVersion(),
                 task.getColor() == null ? null : TaskColor.valueOf(task.getColor()),
                 TaskPriority.valueOf(task.getPriority()), task.getDueDate(), task.getDueAt(), task.getDueNote(),
-                task.getDeadlineVersion());
+                task.getDeadlineVersion(), commentCount);
     }
 }

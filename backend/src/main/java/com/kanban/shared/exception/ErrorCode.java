@@ -58,6 +58,9 @@ public enum ErrorCode {
     BOARD_OWNER_PROTECTED,
     SELF_MEMBERSHIP_CHANGE,
 
+    // Comentarios de una tarea (Hito 3, diseno tecnico §5)
+    COMMENT_NOT_FOUND,
+
     // Errores tecnicos
     VALIDATION_ERROR,
     INTERNAL_ERROR

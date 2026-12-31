@@ -163,6 +163,7 @@ public class GlobalExceptionHandler {
             case MEMBER_INACTIVE           -> "El usuario esta desactivado y no puede recibir la propiedad del tablero.";
             case BOARD_OWNER_PROTECTED     -> "Al propietario del tablero no se le puede retirar ni cambiar los permisos, y no puede salir del tablero.";
             case SELF_MEMBERSHIP_CHANGE    -> "No puedes cambiar tus propios permisos, retirarte ni pasarte la propiedad a ti mismo. Para dejar el tablero, usa Salir.";
+            case COMMENT_NOT_FOUND         -> "El comentario no existe o ya se ha borrado.";
             case VALIDATION_ERROR        -> "Los datos introducidos no son validos.";
             case INTERNAL_ERROR          -> "Se ha producido un error inesperado. Intentalo de nuevo.";
         };

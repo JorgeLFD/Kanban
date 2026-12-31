@@ -21,6 +21,8 @@ import {
 import { injectNow } from '../../../shared/now';
 import type { DescriptionEditor, ToolbarState } from './description-editor';
 import { DESCRIPTION_EDITOR_LOADER } from './description-editor-loader';
+import { TaskCommentsComponent } from './task-comments';
+import { OverlayScrollDirective } from '../../../shared/overlay-scroll';
 
 /** Choque al guardar una parte de la ficha: la ficha ya muestra lo que guardó la otra persona. */
 export const TASK_CHANGED_MESSAGE =
@@ -66,7 +68,7 @@ const NO_TOOLBAR: ToolbarState = { bold: false, italic: false, bulletList: false
 @Component({
   selector: 'app-task-sheet',
   standalone: true,
-  imports: [ReactiveFormsModule, CdkTrapFocus],
+  imports: [ReactiveFormsModule, CdkTrapFocus, TaskCommentsComponent, OverlayScrollDirective],
   templateUrl: './task-sheet.html'
 })
 export class TaskSheetComponent implements OnInit, OnDestroy {
@@ -164,6 +166,7 @@ export class TaskSheetComponent implements OnInit, OnDestroy {
 
   private readonly editorHost = viewChild<ElementRef<HTMLElement>>('editorHost');
   private readonly linkInput = viewChild<ElementRef<HTMLInputElement>>('linkInput');
+  private readonly commentsPart = viewChild(TaskCommentsComponent);
   private editor: DescriptionEditor | null = null;
   private destroyed = false;
 
@@ -220,7 +223,12 @@ export class TaskSheetComponent implements OnInit, OnDestroy {
     this.error.set(this.apiError.getMessage(err));
   }
 
-  private markGone(): void {
+  /** Aviso de comentarios de esta tarea (diseño §6): se releen los comentarios, sin tocar lo que se escribe en ellos. */
+  refreshComments(): void {
+    this.commentsPart()?.refresh();
+  }
+
+  markGone(): void {
     this.gone.set(true);
     this.loaded.set(true);
     this.error.set(TASK_GONE_MESSAGE);
@@ -607,7 +615,8 @@ export class TaskSheetComponent implements OnInit, OnDestroy {
   /** Hay algún texto escrito y sin guardar. */
   hasUnsavedChanges(): boolean {
     return (this.titleDraft() !== null && this.titleChanged()) || (this.descriptionDraft() !== null && this.descriptionDirty())
-      || (this.noteDraft() !== null && this.noteForm.getRawValue().note.trim() !== (this.current()?.dueNote ?? ''));
+      || (this.noteDraft() !== null && this.noteForm.getRawValue().note.trim() !== (this.current()?.dueNote ?? ''))
+      || (this.commentsPart()?.hasUnsavedChanges() ?? false);
   }
 
   private titleChanged(): boolean {
@@ -627,6 +636,7 @@ export class TaskSheetComponent implements OnInit, OnDestroy {
     if (this.titleDraft()) this.cancelTitle();
     if (this.descriptionDraft() || this.editor) this.cancelDescription();
     if (this.noteDraft()) this.cancelNote();
+    this.commentsPart()?.closeDrafts();
   }
 
   // ------------------------------------------------------------------ errores

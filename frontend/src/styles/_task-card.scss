@@ -60,7 +60,7 @@
   }
 
   // Fila inferior (Hito 3 §6, §7 y §13; como en el ejemplo de Canvaso): separada del título por una línea fina, con la
-  // prioridad (solo alta y urgente) y la fecha límite a la izquierda. Después, a la derecha, comentarios y responsables.
+  // prioridad (solo alta y urgente) y la fecha límite a la izquierda, y a la derecha comentarios y responsables.
   .task-footer {
     display: flex;
     flex-wrap: wrap;
@@ -124,6 +124,24 @@
     font-size: 0.6875rem;
     text-transform: uppercase;
     letter-spacing: 0.03em;
+  }
+
+  // A la derecha: número de comentarios (3-4) y, después, responsables (3-3). Con poco sitio baja a otra línea.
+  .task-footer-end {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-left: auto;
+  }
+
+  // Número de comentarios: el icono de mensaje y la cifra.
+  .task-comments {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   .task-actions {

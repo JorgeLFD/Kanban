@@ -25,7 +25,7 @@ function task(id: string, overrides: Partial<TaskResponse> = {}): TaskResponse {
     id, boardId: 'b', columnId: 'todo', swimlaneId: null, code: id, title: 'Tarea ' + id, position: 0,
     archived: false, archivedAt: null, archiveOrigin: null, createdAt: '2026-12-21T09:30:00Z', updatedAt: '', version: 0,
     titleVersion: 0, descriptionVersion: 0, color: null, priority: 'MEDIUM', dueDate: null, dueAt: null, dueNote: null,
-    deadlineVersion: 0, ...overrides
+    deadlineVersion: 0, commentCount: 0, ...overrides
   };
 }
 

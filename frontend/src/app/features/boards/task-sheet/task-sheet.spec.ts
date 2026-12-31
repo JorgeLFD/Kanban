@@ -19,7 +19,7 @@ const COLUMN: ColumnResponse = {
 const K1: TaskResponse = {
   id: 'K-1', boardId: 'b', columnId: 'todo', swimlaneId: null, code: 'K-1', title: 'Original', position: 0,
   archived: false, archivedAt: null, archiveOrigin: null, createdAt: '2026-12-21T09:30:00Z', updatedAt: '', version: 4,
-  titleVersion: 2, descriptionVersion: 5, color: null, priority: 'MEDIUM', dueDate: null, dueAt: null, dueNote: null, deadlineVersion: 0
+  titleVersion: 2, descriptionVersion: 5, color: null, priority: 'MEDIUM', dueDate: null, dueAt: null, dueNote: null, deadlineVersion: 0, commentCount: 0
 };
 
 function detail(overrides: Partial<TaskDetailResponse> = {}): TaskDetailResponse {
@@ -58,6 +58,8 @@ describe('TaskSheetComponent', () => {
   const updateTask = vi.fn();
   const updateTaskDescription = vi.fn();
   const updateTaskColor = vi.fn();
+  const listComments = vi.fn();
+  const createComment = vi.fn();
   let confirmSpy: ReturnType<typeof vi.spyOn>;
   /** Editor de mentira que da la carga del editor: el de verdad (ProseMirror) va en description-editor.spec.ts. */
   let fake: ReturnType<typeof fakeEditor>;
@@ -66,6 +68,7 @@ describe('TaskSheetComponent', () => {
     vi.clearAllMocks();
     getTask.mockReturnValue(of(detail()));
     getArchivedTask.mockReturnValue(of(detail({ archived: true, color: 'TEAL' })));
+    listComments.mockReturnValue(of([]));
     confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     fake = fakeEditor();
   });
@@ -73,7 +76,9 @@ describe('TaskSheetComponent', () => {
   afterEach(() => confirmSpy.mockRestore());
 
   async function create(setup: (host: HostComponent) => void = () => undefined) {
-    const api: Partial<BoardApiService> = { getTask, getArchivedTask, updateTask, updateTaskDescription, updateTaskColor };
+    const api: Partial<BoardApiService> = {
+      getTask, getArchivedTask, updateTask, updateTaskDescription, updateTaskColor, listComments, createComment
+    };
     await TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [
@@ -503,6 +508,20 @@ describe('TaskSheetComponent', () => {
       expect(first.destroyed).toBe(true);
     });
 
+    it('con un comentario escrito y sin publicar también se pregunta; si se responde que sí, se descarta', async () => {
+      confirmSpy.mockReturnValue(false);
+      const t = await create();
+      type(t.q<HTMLTextAreaElement>('#comment-new')!, 'A medias');
+      t.render();
+      closeBy(t, '×');
+      expect(confirmSpy).toHaveBeenCalledWith(DISCARD_QUESTION);
+      expect(t.host.closed).toBe(0);
+      expect(t.q<HTMLTextAreaElement>('#comment-new')!.value).toBe('A medias');
+      confirmSpy.mockReturnValue(true);
+      closeBy(t, '×');
+      expect(t.host.closed).toBe(1);
+    });
+
     it('el primer Escape dentro de un texto cancela ese texto; el segundo cierra la ficha', async () => {
       const t = await create();
       const title = t.q<HTMLTextAreaElement>('#task-title')!;
@@ -566,6 +585,63 @@ describe('TaskSheetComponent', () => {
       expect(t.q('.sheet-data-value')!.textContent!.trim()).toBe('Turquesa');
       expect(t.q('.task-sheet')!.style.getPropertyValue('--color-task')).toBe('var(--task-color-teal)');
       expect(t.q('.description-edit')).toBeNull();
+      // Comentarios: se leen de la tarea archivada, sin cuadro para escribir.
+      expect(listComments).toHaveBeenCalledWith('b', 'K-1');
+      expect(t.q('.sheet-comments')).not.toBeNull();
+      expect(t.q('#comment-new')).toBeNull();
+    });
+
+    it('sin «editar tareas» los comentarios se leen pero no hay cuadro para escribir', async () => {
+      listComments.mockReturnValue(of([{ id: 'c1', authorId: 'luis', authorName: 'Luis', authorActive: true, body: 'Hola',
+        createdAt: '2026-12-03T10:00:00Z', editedAt: null, version: 0, mine: true }]));
+      const t = await create(host => host.canEdit.set(false));
+      expect(t.q('.comment-body')!.textContent).toBe('Hola');
+      expect(t.q('#comment-new')).toBeNull();
+      expect(t.el.querySelectorAll('.comment button')).toHaveLength(0);
+    });
+  });
+
+  describe('comentarios (unidad 3-4)', () => {
+    it('van en su apartado bajo la descripción, cuando la tarea ya se ha leído', async () => {
+      const t = await create();
+      const comments = t.q('app-task-comments .sheet-comments')!;
+      expect(comments).not.toBeNull();
+      expect(t.q('.sheet-description')!.compareDocumentPosition(comments) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(listComments).toHaveBeenCalledWith('b', 'K-1');
+    });
+
+    it('releer los comentarios no relee la tarea ni toca el título que se está escribiendo (criterio 9)', async () => {
+      const t = await create();
+      type(t.q<HTMLTextAreaElement>('#task-title')!, 'A medias');
+      t.render();
+      getTask.mockClear();
+      t.sheet().refreshComments();
+      t.render();
+      expect(listComments).toHaveBeenCalledTimes(2);
+      expect(getTask).not.toHaveBeenCalled();
+      expect(t.q<HTMLTextAreaElement>('#task-title')!.value).toBe('A medias');
+      expect(t.sheet().titleDraft()).toEqual({ version: 2 });
+    });
+
+    it('publicar un comentario avisa al tablero para que la tarjeta muestre el número', async () => {
+      const t = await create();
+      createComment.mockReturnValue(of({ id: 'c1', authorId: 'u1', authorName: 'Ana', authorActive: true, body: 'Hola',
+        createdAt: '2026-12-03T10:00:00Z', editedAt: null, version: 0, mine: true }));
+      type(t.q<HTMLTextAreaElement>('#comment-new')!, 'Hola');
+      t.render();
+      t.q<HTMLButtonElement>('.comment-composer .btn-primary')!.click();
+      expect(t.host.saved).toBe(1);
+    });
+
+    it('si la tarea desaparece al comentar, la ficha lo dice y queda de solo lectura', async () => {
+      const t = await create();
+      createComment.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404, error: { code: 'TASK_NOT_FOUND' } })));
+      type(t.q<HTMLTextAreaElement>('#comment-new')!, 'Tarde');
+      t.render();
+      t.q<HTMLButtonElement>('.comment-composer .btn-primary')!.click();
+      t.render();
+      expect(t.q('.alert-error')!.textContent!.trim()).toBe(TASK_GONE_MESSAGE);
+      expect(t.q('#comment-new')).toBeNull();
     });
   });
 

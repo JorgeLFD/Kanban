@@ -1,0 +1,96 @@
+<!--
+  Comentarios de la tarea (Hito 3 §9), bajo la descripción. Encima, el cuadro para escribir (con «editar tareas»);
+  debajo, la lista con el más reciente arriba. El texto se pinta como texto, con sus saltos de línea, nunca como HTML.
+-->
+<section class="sheet-comments" aria-labelledby="task-comments-label">
+  <h3 id="task-comments-label" class="sheet-section-title">
+    Comentarios
+    @if (comments().length > 0) {
+      <span class="comment-count">{{ comments().length }}</span>
+    }
+  </h3>
+
+  @if (error()) {
+    <div class="alert alert-error comment-alert" role="alert">{{ error() }}</div>
+  }
+
+  @if (canComment()) {
+    <form class="comment-composer" (submit)="$event.preventDefault(); post()">
+      <label class="visually-hidden" for="comment-new">Escribe un comentario</label>
+      <textarea #composer id="comment-new" class="input comment-input" rows="1" placeholder="Escribe un comentario…"
+                [value]="newBody()" [disabled]="posting()" [attr.aria-invalid]="newTooLong()"
+                [attr.aria-describedby]="newTooLong() ? 'comment-new-error' : null"
+                (input)="typeNew($event)" (keydown.escape)="composerEscape($event)"
+                (keydown.control.enter)="composerSubmit($event)" (keydown.meta.enter)="composerSubmit($event)"></textarea>
+      @if (!newBlank()) {
+        <div class="comment-composer-footer">
+          @if (newTooLong()) {
+            <span id="comment-new-error" class="field-error" aria-live="polite">
+              El comentario tiene {{ newBody().trim().length }} caracteres; el máximo es {{ maxLength }}.
+            </span>
+          }
+          <div class="sheet-part-actions">
+            <button class="btn btn-sm" type="button" (click)="newBody.set(''); focusComposer()">Cancelar</button>
+            <button class="btn btn-sm btn-primary" type="submit" [disabled]="posting() || newTooLong()">Comentar</button>
+          </div>
+        </div>
+      }
+    </form>
+  }
+
+  @if (comments().length > 0) {
+    <ul class="comment-list">
+      @for (comment of comments(); track comment.id) {
+        <li class="comment" [attr.aria-label]="'Comentario de ' + comment.authorName">
+          <span class="comment-avatar" aria-hidden="true">{{ initials(comment.authorName) }}</span>
+          <div class="comment-main">
+            <div class="comment-head">
+              <span class="comment-author">
+                {{ comment.authorName }}
+                @if (!comment.authorActive) {
+                  <span class="comment-inactive">· desactivado</span>
+                }
+              </span>
+              <time class="comment-date" [attr.datetime]="comment.editedAt ?? comment.createdAt"
+                    [title]="dateTitle(comment)">{{ dateLabel(comment) }}</time>
+              @if (canComment() && comment.mine && draft()?.comment?.id !== comment.id) {
+                <span class="comment-actions">
+                  <button [id]="'comment-edit-' + comment.id" class="comment-action" type="button"
+                          aria-label="Editar el comentario" [disabled]="deleting() === comment.id"
+                          (click)="startEdit(comment)">Editar</button>
+                  <button class="comment-action" type="button" aria-label="Borrar el comentario"
+                          [disabled]="deleting() === comment.id" (click)="remove(comment)">Borrar</button>
+                </span>
+              }
+            </div>
+            @if (draft()?.comment?.id === comment.id) {
+              <form class="comment-edit" (submit)="$event.preventDefault(); saveEdit()">
+                <label class="visually-hidden" [for]="'comment-draft-' + comment.id">Texto del comentario</label>
+                <textarea #draftInput [id]="'comment-draft-' + comment.id" class="input comment-input" rows="2"
+                          [value]="draft()!.body" [disabled]="draftSaving()" [attr.aria-invalid]="draftTooLong()"
+                          (input)="typeDraft($event)" (keydown.escape)="editEscape($event)"
+                          (keydown.control.enter)="editSubmit($event)" (keydown.meta.enter)="editSubmit($event)"></textarea>
+                <div class="comment-composer-footer">
+                  @if (draftTooLong()) {
+                    <span class="field-error" aria-live="polite">
+                      El comentario tiene {{ draft()!.body.trim().length }} caracteres; el máximo es {{ maxLength }}.
+                    </span>
+                  }
+                  <div class="sheet-part-actions">
+                    <button class="btn btn-sm" type="button" (click)="cancelEdit()">Cancelar</button>
+                    <button class="btn btn-sm btn-primary" type="submit"
+                            [disabled]="draftSaving() || draftBlank() || draftTooLong()">Guardar</button>
+                  </div>
+                </div>
+              </form>
+            } @else {
+              <p class="comment-body">{{ comment.body }}</p>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  } @else if (loaded()) {
+    <p class="comment-empty">Todavía no hay comentarios.</p>
+  }
+</section>

@@ -31,7 +31,7 @@ function task(id: string, columnId: string, swimlaneId: string | null, position 
   return {
     id, boardId: 'b', columnId, swimlaneId, code: id, title: id, position, archived: false, archivedAt: null,
     archiveOrigin: null, createdAt: '', updatedAt: '', version: 0, titleVersion: 0,
-    descriptionVersion: 0, color: null, priority: 'MEDIUM', dueDate: null, dueAt: null, dueNote: null, deadlineVersion: 0
+    descriptionVersion: 0, color: null, priority: 'MEDIUM', dueDate: null, dueAt: null, dueNote: null, deadlineVersion: 0, commentCount: 0
   };
 }
 
@@ -49,12 +49,14 @@ describe('BoardPageComponent', () => {
   const listTasks = vi.fn();
   const updateTask = vi.fn();
   const getTask = vi.fn();
+  const listComments = vi.fn();
   const realtime = { status: signal('live'), connect: vi.fn(), disconnect: vi.fn() };
 
   beforeEach(() => {
     vi.clearAllMocks();
     current = board();
     listTasks.mockReturnValue(of([]));
+    listComments.mockReturnValue(of([]));
   });
 
   async function create() {
@@ -63,7 +65,7 @@ describe('BoardPageComponent', () => {
       listColumns: () => of([column('doing', 1), column('todo', 0)]),
       listSwimlanes: () => of([lane]),
       listTasks,
-      reorderColumn, restoreBoard, moveTask, updateTask, getTask
+      reorderColumn, restoreBoard, moveTask, updateTask, getTask, listComments
     };
     await TestBed.configureTestingModule({
       imports: [BoardPageComponent],
@@ -351,6 +353,47 @@ describe('BoardPageComponent', () => {
     expect(getTask).toHaveBeenCalledTimes(3);
     onEvent({ type: 'MEMBER_PERMISSIONS_CHANGED', entityId: 'u2', payload: {} });
     expect(getTask).toHaveBeenCalledTimes(4);
+  });
+
+  it('con la ficha abierta, los avisos de comentarios de esa tarea releen sus comentarios; los de otra, no', async () => {
+    let onEvent: (event: unknown) => void = () => undefined;
+    realtime.connect.mockImplementation((_id: string, handler: (event: unknown) => void) => { onEvent = handler; });
+    const k1 = task('K-1', 'todo', 'L1');
+    listTasks.mockReturnValue(of([k1, task('K-2', 'todo', 'L1', 1)]));
+    getTask.mockReturnValue(of({ ...k1, description: null }));
+    const fixture = await create();
+    (fixture.nativeElement.querySelector('[aria-label="Editar K-1"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(listComments).toHaveBeenCalledTimes(1);
+    for (const type of ['COMMENT_CREATED', 'COMMENT_UPDATED', 'COMMENT_DELETED']) {
+      onEvent({ type, entityId: 'c1', version: null, payload: { taskId: 'K-1' } });
+    }
+    expect(listComments).toHaveBeenCalledTimes(4);
+    onEvent({ type: 'COMMENT_CREATED', entityId: 'c2', payload: { taskId: 'K-2' } });
+    onEvent({ type: 'TASK_UPDATED', entityId: 'K-1', payload: { field: 'COLOR' } });
+    expect(listComments).toHaveBeenCalledTimes(4);
+  });
+
+  it('la tarjeta muestra el icono de mensaje con el número de comentarios, solo si hay alguno', async () => {
+    listTasks.mockReturnValue(of([
+      { ...task('K-1', 'todo', 'L1'), commentCount: 3 },
+      { ...task('K-2', 'todo', 'L1', 1), commentCount: 1 },
+      task('K-3', 'todo', 'L1', 2)
+    ]));
+    const fixture = await create();
+    const cards = [...fixture.nativeElement.querySelectorAll('.task-card')] as HTMLElement[];
+    const counter = (card: HTMLElement) => card.querySelector('.task-body .task-footer .task-footer-end .task-comments');
+    expect(counter(cards[0])!.querySelector('svg')).not.toBeNull();
+    expect(counter(cards[0])!.querySelector('span[aria-hidden="true"]')!.textContent!.trim()).toBe('3');
+    expect(counter(cards[0])!.getAttribute('title')).toBe('3 comentarios');
+    expect(counter(cards[1])!.getAttribute('title')).toBe('1 comentario');
+    // Sin comentarios (ni nada más que enseñar) la tarjeta no lleva fila inferior.
+    expect(cards[2].querySelector('.task-footer')).toBeNull();
+    // El botón de la tarjeta se describe con su fila inferior: el lector de pantalla oye «3 comentarios».
+    const body = cards[0].querySelector('.task-body')!;
+    const footer = fixture.nativeElement.querySelector('#' + body.getAttribute('aria-describedby')) as HTMLElement;
+    expect(footer.textContent).toContain('3 comentarios');
+    expect(cards[2].querySelector('.task-body')!.hasAttribute('aria-describedby')).toBe(false);
   });
 
   it('la barrita de cada tarjeta es la de su color, y gris claro sin color', async () => {

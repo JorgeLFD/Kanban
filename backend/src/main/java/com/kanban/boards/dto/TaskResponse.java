@@ -22,6 +22,7 @@ import java.util.UUID;
  * @param dueAt              fecha límite con hora (un instante), o null; nunca va con {@code dueDate}
  * @param dueNote            nota de la fecha límite, o null
  * @param deadlineVersion    versión de la fecha límite (fecha, hora y nota)
+ * @param commentCount       número de comentarios (Hito 3, unidad 3-4)
  */
 public record TaskResponse(UUID id, UUID boardId, UUID columnId, UUID swimlaneId,
                            String code, String title, Long position, boolean archived,
@@ -29,13 +30,14 @@ public record TaskResponse(UUID id, UUID boardId, UUID columnId, UUID swimlaneId
                            Instant createdAt, Instant updatedAt, long version,
                            long titleVersion, long descriptionVersion, TaskColor color,
                            TaskPriority priority, LocalDate dueDate, Instant dueAt, String dueNote,
-                           long deadlineVersion) {
-    public static TaskResponse from(Task t) {
+                           long deadlineVersion, long commentCount) {
+    public static TaskResponse from(Task t, long commentCount) {
         return new TaskResponse(t.getId(), t.getBoardId(), t.getColumnId(), t.getSwimlaneId(),
                 t.getCode(), t.getTitle(), t.getArchivedAt() == null ? t.getPosition() : null,
                 t.getArchivedAt() != null, t.getArchivedAt(), t.getArchiveOrigin(),
                 t.getCreatedAt(), t.getUpdatedAt(), t.getVersion(),
                 t.getTitleVersion(), t.getDescriptionVersion(), t.getColor(),
-                t.getPriority(), t.getDueDate(), t.getDueAt(), t.getDueNote(), t.getDeadlineVersion());
+                t.getPriority(), t.getDueDate(), t.getDueAt(), t.getDueNote(), t.getDeadlineVersion(),
+                commentCount);
     }
 }

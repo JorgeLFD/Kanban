@@ -18,7 +18,7 @@ const K1: TaskResponse = {
   id: 'K-1', boardId: 'b', columnId: 'todo', swimlaneId: null, code: 'K-1', title: 'Original', position: 0,
   archived: false, archivedAt: null, archiveOrigin: null, createdAt: '2026-12-21T09:30:00Z', updatedAt: '', version: 4,
   titleVersion: 2, descriptionVersion: 5, color: null, priority: 'MEDIUM', dueDate: null, dueAt: null, dueNote: null,
-  deadlineVersion: 3
+  deadlineVersion: 3, commentCount: 0
 };
 
 function detail(overrides: Partial<TaskDetailResponse> = {}): TaskDetailResponse {
@@ -78,7 +78,8 @@ describe('TaskSheetComponent: prioridad y fecha límite', () => {
 
   async function create(setup: (host: HostComponent) => void = () => undefined) {
     const api: Partial<BoardApiService> = {
-      getTask, getArchivedTask, updateTaskPriority, updateTaskDeadline, clearTaskDeadline, updateTaskDueNote
+      getTask, getArchivedTask, updateTaskPriority, updateTaskDeadline, clearTaskDeadline, updateTaskDueNote,
+      listComments: () => of([])
     };
     await TestBed.configureTestingModule({
       imports: [HostComponent],

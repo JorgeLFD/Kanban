@@ -32,5 +32,13 @@ public enum BoardEventType {
     MEMBER_PERMISSIONS_CHANGED,
     MEMBER_REMOVED,
     MEMBER_LEFT,
-    OWNERSHIP_TRANSFERRED
+    OWNERSHIP_TRANSFERRED,
+
+    /**
+     * Comentarios (diseño del Hito 3, §6): {@code entityId} es el comentario, {@code version} la suya (null al borrar) y
+     * {@code payload.taskId} su tarea.
+     */
+    COMMENT_CREATED,
+    COMMENT_UPDATED,
+    COMMENT_DELETED
 }

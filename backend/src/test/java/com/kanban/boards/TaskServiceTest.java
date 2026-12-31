@@ -32,6 +32,7 @@ class TaskServiceTest {
     @Mock SwimlaneRepository swimlanes;
     @Mock UserDetails principal;
     @Mock jakarta.persistence.EntityManager entityManager;
+    @Mock com.kanban.boards.repository.TaskCommentRepository comments;
 
     private TaskService service;
     private final UUID boardId = UUID.randomUUID();
@@ -39,7 +40,7 @@ class TaskServiceTest {
     @BeforeEach
     void setUp() {
         service = new TaskService(tasks, access, columns, swimlanes, entityManager,
-                new com.kanban.boards.service.TaskDescriptionSanitizer());
+                new com.kanban.boards.service.TaskDescriptionSanitizer(), comments);
     }
 
     @Test

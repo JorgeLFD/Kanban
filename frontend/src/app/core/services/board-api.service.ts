@@ -122,12 +122,30 @@ export interface TaskResponse {
   dueNote: string | null;
   /** Version de la fecha limite: fecha, hora y nota. */
   deadlineVersion: number;
+  /** Numero de comentarios (Hito 3, unidad 3-4): la tarjeta lo muestra si hay alguno. */
+  commentCount: number;
 }
 
 /** Una tarea con su descripcion (Hito 3 §2.5): la lectura de una tarea y las escrituras de sus datos. */
 export interface TaskDetailResponse extends TaskResponse {
   /** HTML ya limpio por el servidor, o null sin descripcion. */
   description: string | null;
+}
+
+/** Comentario de una tarea (Hito 3 §9; diseno §5). Texto sencillo: se pinta siempre como texto, nunca como HTML. */
+export interface CommentResponse {
+  id: string;
+  authorId: string;
+  authorName: string;
+  /** El autor sigue con la cuenta activa; si no, se marca como «desactivado». */
+  authorActive: boolean;
+  body: string;
+  createdAt: string;
+  /** Ultima edicion, o null si no se ha editado nunca. */
+  editedAt: string | null;
+  version: number;
+  /** Lo escribio quien mira: puede editarlo y borrarlo (el servidor lo vuelve a comprobar). */
+  mine: boolean;
 }
 
 /** Respuesta de las escrituras de tareas: la tarea y, separado, el contexto de la operacion. */
@@ -351,6 +369,28 @@ export class BoardApiService {
   /** La nota, con la version de la fecha limite que se estaba editando. Vacia la quita. */
   updateTaskDueNote(boardId: string, taskId: string, expectedVersion: number, note: string): Observable<TaskDetailResponse> {
     return this.http.put<TaskDetailResponse>(`${this.base}/${boardId}/tasks/${taskId}/deadline/note`, { expectedVersion, note });
+  }
+
+  // ------------------------------------------------------------------ comentarios (Hito 3 §9; diseno §5)
+
+  /** El mas reciente primero. Tambien de una tarea archivada. */
+  listComments(boardId: string, taskId: string): Observable<CommentResponse[]> {
+    return this.http.get<CommentResponse[]>(`${this.base}/${boardId}/tasks/${taskId}/comments`);
+  }
+
+  createComment(boardId: string, taskId: string, body: string): Observable<CommentResponse> {
+    return this.http.post<CommentResponse>(`${this.base}/${boardId}/tasks/${taskId}/comments`, { body });
+  }
+
+  /** Solo el autor, con la version del comentario que se estaba editando. */
+  updateComment(boardId: string, taskId: string, comment: CommentResponse, body: string): Observable<CommentResponse> {
+    return this.http.put<CommentResponse>(`${this.base}/${boardId}/tasks/${taskId}/comments/${comment.id}`,
+      { expectedVersion: comment.version, body });
+  }
+
+  deleteComment(boardId: string, taskId: string, comment: CommentResponse): Observable<void> {
+    return this.http.delete<void>(`${this.base}/${boardId}/tasks/${taskId}/comments/${comment.id}`,
+      { params: { expectedVersion: String(comment.version) } });
   }
 
   moveTask(boardId: string, taskId: string, req: MoveTaskRequest): Observable<TaskMutationResponse> {
