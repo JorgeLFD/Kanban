@@ -109,6 +109,11 @@ class TaskServiceTest {
             public long getTitleVersion() { return 0; }
             public long getDescriptionVersion() { return 0; }
             public String getColor() { return null; }
+            public String getPriority() { return "MEDIUM"; }
+            public java.time.LocalDate getDueDate() { return null; }
+            public Instant getDueAt() { return null; }
+            public String getDueNote() { return null; }
+            public long getDeadlineVersion() { return 0; }
             public String getDescription() { return null; }
         };
     }

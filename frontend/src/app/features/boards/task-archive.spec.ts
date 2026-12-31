@@ -21,7 +21,7 @@ function task(id: string, columnId: string, archiveOrigin: 'INDIVIDUAL' | 'COLUM
   return {
     id, boardId: 'b', columnId, swimlaneId: null, code: id, title: id, position: null, archived: true,
     archivedAt: '2026-11-26T00:00:00Z', archiveOrigin, createdAt: '', updatedAt: '', version: 1, titleVersion: 0,
-    descriptionVersion: 0, color: null, commentCount: 0
+    descriptionVersion: 0, color: null, priority: 'MEDIUM', dueDate: null, dueAt: null, dueNote: null, deadlineVersion: 0, commentCount: 0
   };
 }
 

@@ -85,6 +85,52 @@
   height: 0.9rem;
 }
 
+// ------------------------------------------------------------------ prioridad y fecha límite (3-2)
+
+.sheet-priority { min-width: 8rem; }
+
+// Fecha, hora (opcional), «Quitar fecha» y, debajo, la nota con su «Guardar».
+.sheet-deadline { flex: 1 1 18rem; }
+
+.deadline-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+
+  input[type='date'] { width: 10.5rem; }
+  input[type='time'] { width: 7.5rem; }
+}
+
+.deadline-note {
+  margin-top: 0.4rem;
+
+  .input { width: 100%; }
+  .sheet-part-actions { margin-top: 0.4rem; }
+}
+
+// «Vencida» en rojo, con la palabra para que no dependa solo del color (Hito 3 §7).
+.sheet-due-flag {
+  padding: 0.1rem 0.45rem;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-sm);
+  color: var(--color-danger);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.sheet-data-value.overdue { color: var(--color-danger); font-weight: 600; }
+
+.sheet-due-note {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
 // ------------------------------------------------------------------ descripción
 
 .sheet-description { margin: 0 0 1.5rem; }

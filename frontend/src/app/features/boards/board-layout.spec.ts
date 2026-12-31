@@ -13,7 +13,7 @@ function column(id: string, position: number): ColumnResponse {
 function task(id: string, columnId: string, swimlaneId: string | null, position: number, version = 0): TaskResponse {
   return {
     id, boardId: 'b', columnId, swimlaneId, code: id, title: id, position, archived: false, archivedAt: null, archiveOrigin: null,
-    createdAt: '', updatedAt: '', version, titleVersion: 0, descriptionVersion: 0, color: null, commentCount: 0
+    createdAt: '', updatedAt: '', version, titleVersion: 0, descriptionVersion: 0, color: null, priority: 'MEDIUM', dueDate: null, dueAt: null, dueNote: null, deadlineVersion: 0, commentCount: 0
   };
 }
 

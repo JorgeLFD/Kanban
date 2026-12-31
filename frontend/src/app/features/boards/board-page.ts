@@ -26,6 +26,9 @@ import { OverlayScrollDirective } from '../../shared/overlay-scroll';
 import { BoardMembersComponent } from './board-members';
 import { TaskSheetComponent } from './task-sheet/task-sheet';
 import { taskColorValue } from '../../shared/task-colors';
+import { formatDueShort, isOverdue } from '../../shared/deadline';
+import { injectNow } from '../../shared/now';
+import { showsPriorityOnCard } from '../../shared/task-priority';
 import { searchMatches, searchStatus } from './board-search';
 import {
   BoardPermission, PERMISSION_LOST_MESSAGE, can, canArchiveColumn, canDeleteColumn, canManageMembers, canRestoreBoard,
@@ -93,13 +96,18 @@ export class BoardPageComponent implements OnInit {
   readonly realtime = inject(BoardRealtimeService);
   /** Barrita de color de la tarjeta (Hito 3 §5): sin color, gris claro. */
   readonly taskColorValue = taskColorValue;
+  /** Fila inferior de la tarjeta (Hito 3 §6 y §7). */
+  readonly isOverdue = isOverdue;
+  readonly formatDueShort = formatDueShort;
+  /** Hora que avanza sola cada 30 s: «Vencida» aparece cuando pasa el momento, sin recargar (diseño §9.3). */
+  readonly now = injectNow();
 
   /**
-   * La tarjeta lleva su fila inferior (Hito 3): a la izquierda, prioridad y fecha límite (3-2); a la derecha, el número
-   * de comentarios (3-4) y los responsables (3-3). Sin nada que enseñar no se pinta.
+   * La tarjeta lleva su fila inferior (Hito 3): a la izquierda, prioridad alta o urgente y fecha límite (3-2); a la
+   * derecha, el número de comentarios (3-4) y los responsables (3-3). Sin nada que enseñar no se pinta.
    */
   hasCardFooter(task: TaskResponse): boolean {
-    return task.commentCount > 0;
+    return showsPriorityOnCard(task.priority) || !!task.dueDate || !!task.dueAt || task.commentCount > 0;
   }
 
   /** «1 comentario», «3 comentarios»: para los lectores de pantalla y al pasar el ratón. */

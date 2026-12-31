@@ -6,6 +6,9 @@ import com.kanban.boards.dto.TaskDetailResponse;
 import com.kanban.boards.dto.TaskMutationResponse;
 import com.kanban.boards.dto.TaskResponse;
 import com.kanban.boards.dto.UpdateTaskColorRequest;
+import com.kanban.boards.dto.UpdateTaskDeadlineRequest;
+import com.kanban.boards.dto.UpdateTaskDueNoteRequest;
+import com.kanban.boards.dto.UpdateTaskPriorityRequest;
 import com.kanban.boards.dto.UpdateTaskRequest;
 import com.kanban.boards.entity.ArchiveOrigin;
 import com.kanban.boards.entity.Board;
@@ -13,6 +16,7 @@ import com.kanban.boards.entity.BoardPermission;
 import com.kanban.boards.entity.BoardColumn;
 import com.kanban.boards.entity.Task;
 import com.kanban.boards.entity.TaskColor;
+import com.kanban.boards.entity.TaskPriority;
 import com.kanban.boards.entity.WipMode;
 import com.kanban.boards.realtime.BoardEventType;
 import com.kanban.boards.repository.TaskCommentRepository;
@@ -45,6 +49,8 @@ import java.util.function.LongSupplier;
 public class TaskService {
     static final int MAX_CODE_LENGTH = 64;
     static final int MAX_TITLE_LENGTH = 255;
+    /** Especificación del Hito 3, §7: nota de la fecha límite, como mucho 100 caracteres. */
+    static final int MAX_DUE_NOTE_LENGTH = 100;
 
     private final TaskRepository taskRepository;
     private final BoardChildAccessService access;
@@ -67,7 +73,7 @@ public class TaskService {
     }
 
     /** Dato de la tarea que cambia un {@code TASK_UPDATED} ({@code payload.field}, diseño del Hito 3, §6). */
-    public enum TaskField { TITLE, DESCRIPTION, COLOR }
+    public enum TaskField { TITLE, DESCRIPTION, COLOR, PRIORITY, DEADLINE }
 
     public List<TaskResponse> list(UUID boardId, String q, UUID columnId, UUID swimlaneId,
                                    boolean unassigned, boolean archived, UserDetails principal) {
@@ -155,6 +161,64 @@ public class TaskService {
         if (task.changeColor(request.parsed())) {
             // El color no tiene version propia: el aviso lleva la del sitio, que no cambia.
             finishDataWrite(board, task, TaskField.COLOR, task::getVersion, principal);
+        }
+        return detail(task);
+    }
+
+    /** Hito 3 §6: se guarda al elegir y sin version; queda lo ultimo que llega. */
+    @Transactional
+    public TaskDetailResponse updatePriority(UUID boardId, UUID taskId, UpdateTaskPriorityRequest request,
+                                             UserDetails principal) {
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.TASK_EDIT);
+        Task task = activeTask(boardId, taskId);
+        if (task.changePriority(request.parsed())) {
+            // Como el color, la prioridad no tiene version propia: el aviso lleva la del sitio, que no cambia.
+            finishDataWrite(board, task, TaskField.PRIORITY, task::getVersion, principal);
+        }
+        return detail(task);
+    }
+
+    /**
+     * Hito 3 §7 y diseño §3.1: la fecha (con o sin hora) se guarda al elegirla y sin version, asi que no choca nunca,
+     * pero sube la de la fecha limite: quien estaba escribiendo la nota choca al guardarla. Conserva la nota.
+     */
+    @Transactional
+    public TaskDetailResponse updateDeadline(UUID boardId, UUID taskId, UpdateTaskDeadlineRequest request,
+                                             UserDetails principal) {
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.TASK_EDIT);
+        Task task = activeTask(boardId, taskId);
+        request.validate();
+        if (task.changeDeadline(request.date(), request.at())) {
+            finishDataWrite(board, task, TaskField.DEADLINE, task::getDeadlineVersion, principal);
+        }
+        return detail(task);
+    }
+
+    /** Hito 3 §7: quitar la fecha quita tambien la hora y la nota. Sin version, como elegirla. */
+    @Transactional
+    public TaskDetailResponse clearDeadline(UUID boardId, UUID taskId, UserDetails principal) {
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.TASK_EDIT);
+        Task task = activeTask(boardId, taskId);
+        if (task.clearDeadline()) {
+            finishDataWrite(board, task, TaskField.DEADLINE, task::getDeadlineVersion, principal);
+        }
+        return detail(task);
+    }
+
+    /**
+     * Hito 3 §7 y diseño §3.1: la nota se escribe y tiene su «Guardar», asi que comprueba la version de la fecha limite:
+     * choca (409) si otro cambio la fecha, la hora o la nota desde que se empezo a escribir. Sin fecha, 400.
+     */
+    @Transactional
+    public TaskDetailResponse updateDueNote(UUID boardId, UUID taskId, UpdateTaskDueNoteRequest request,
+                                            UserDetails principal) {
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.TASK_EDIT);
+        Task task = activeTask(boardId, taskId);
+        String note = dueNote(request.note());
+        checkDataVersion(task.getDeadlineVersion(), request.expectedVersion());
+        if (note != null && !task.hasDeadline()) throw KanbanException.badRequest(ErrorCode.VALIDATION_ERROR);
+        if (task.changeDueNote(note)) {
+            finishDataWrite(board, task, TaskField.DEADLINE, task::getDeadlineVersion, principal);
         }
         return detail(task);
     }
@@ -382,6 +446,13 @@ public class TaskService {
         return trimmed(value, MAX_TITLE_LENGTH);
     }
 
+    /** Especificacion del Hito 3, §7: opcional, recortada, maximo 100 caracteres; vacia = sin nota. */
+    private static String dueNote(String value) {
+        String result = value == null ? "" : value.trim();
+        if (result.length() > MAX_DUE_NOTE_LENGTH) throw KanbanException.badRequest(ErrorCode.VALIDATION_ERROR);
+        return result.isEmpty() ? null : result;
+    }
+
     private static String trimmed(String value, int maxLength) {
         String result = value == null ? "" : value.trim();
         if (result.isEmpty() || result.length() > maxLength) throw KanbanException.badRequest(ErrorCode.VALIDATION_ERROR);
@@ -432,6 +503,8 @@ public class TaskService {
                 task.getArchivedAt(), task.getArchiveOrigin() == null ? null : ArchiveOrigin.valueOf(task.getArchiveOrigin()),
                 task.getCreatedAt(), task.getUpdatedAt(),
                 task.getVersion(), task.getTitleVersion(), task.getDescriptionVersion(),
-                task.getColor() == null ? null : TaskColor.valueOf(task.getColor()), commentCount);
+                task.getColor() == null ? null : TaskColor.valueOf(task.getColor()),
+                TaskPriority.valueOf(task.getPriority()), task.getDueDate(), task.getDueAt(), task.getDueNote(),
+                task.getDeadlineVersion(), commentCount);
     }
 }

@@ -1,7 +1,7 @@
 <!--
   Ficha de una tarea (diseño del Hito 3, §7). Al abrirla el foco entra en ella y, al cerrarla, vuelve a la tarjeta
   (cdkTrapFocus). ×, Escape o pulsar fuera la cierran, y si hay algo escrito sin guardar se pregunta antes. Cada parte
-  que se escribe tiene su «Guardar»; el color se guarda al elegirlo.
+  que se escribe tiene su «Guardar»; color, prioridad y fecha se guardan al elegirlos.
 -->
 <div class="dialog-backdrop" (click)="requestClose()"></div>
 <div class="dialog task-sheet" role="dialog" aria-modal="true" aria-labelledby="task-form-title" cdkTrapFocus
@@ -53,7 +53,7 @@
     }
   </p>
 
-  <!-- Fila de datos (Hito 3 §5): color. Prioridad, fecha límite y responsables llegarán en las siguientes unidades. -->
+  <!-- Fila de datos (Hito 3 §5 a §7): color, prioridad y fecha límite. Los responsables llegarán en la 3-3. -->
   <div class="sheet-data">
     <div class="sheet-data-item">
       <span class="sheet-data-label" id="task-color-label">Color</span>
@@ -71,6 +71,70 @@
           <span class="color-dot" [class.none]="color() === null" [style.--swatch]="colorValue()" aria-hidden="true"></span>
           {{ colorLabel() }}
         </span>
+      }
+    </div>
+
+    <!-- Prioridad (Hito 3 §6): se ve siempre y se guarda al elegirla. Selector nativo: teclado y móvil. -->
+    <div class="sheet-data-item">
+      @if (editable()) {
+        <label class="sheet-data-label" for="task-priority">Prioridad</label>
+        <select id="task-priority" class="input sheet-priority" [disabled]="prioritySaving()" (change)="choosePriority($event)">
+          @for (option of priorities; track option.code) {
+            <option [value]="option.code" [selected]="option.code === priority()">{{ option.label }}</option>
+          }
+        </select>
+      } @else {
+        <span class="sheet-data-label">Prioridad</span>
+        <span class="sheet-data-value">{{ priorityLabel() }}</span>
+      }
+    </div>
+
+    <!-- Fecha límite (Hito 3 §7): fecha y hora (opcional) se guardan al elegirlas; la nota, con su «Guardar». -->
+    <div class="sheet-data-item sheet-deadline" role="group" aria-labelledby="task-deadline-label">
+      <span class="sheet-data-label" id="task-deadline-label">Fecha límite</span>
+      @if (editable()) {
+        <div class="deadline-row">
+          <label class="visually-hidden" for="task-due-date">Fecha</label>
+          <input #dueDate id="task-due-date" class="input" type="date" min="1000-01-01" max="9999-12-31"
+                 [value]="deadlineFields().date" [disabled]="deadlineSaving()"
+                 [attr.aria-describedby]="overdue() ? 'task-due-overdue' : null"
+                 (change)="chooseDeadline(dueDate, dueTime)" (blur)="restoreDeadlineDate(dueDate)" />
+          <label class="visually-hidden" for="task-due-time">Hora (opcional)</label>
+          <input #dueTime id="task-due-time" class="input" type="time" title="Hora (opcional)"
+                 [value]="deadlineFields().time" [disabled]="deadlineSaving() || !hasDeadline()"
+                 (change)="chooseDeadline(dueDate, dueTime)" />
+          @if (hasDeadline()) {
+            <button class="btn btn-sm" type="button" (click)="clearDeadline()" [disabled]="deadlineSaving()">Quitar fecha</button>
+          }
+          @if (overdue()) {
+            <span id="task-due-overdue" class="sheet-due-flag">Vencida</span>
+          }
+        </div>
+        @if (hasDeadline() || noteDraft()) {
+          <form class="deadline-note" [formGroup]="noteForm" (ngSubmit)="saveNote()">
+            <label class="visually-hidden" for="task-due-note">Nota de la fecha límite</label>
+            <input id="task-due-note" class="input" formControlName="note" [maxlength]="maxNote" autocomplete="off"
+                   placeholder="Nota (opcional)" (input)="startNoteDraft()" (keydown.escape)="noteEscape($event)" />
+            @if (noteDraft()) {
+              <div class="sheet-part-actions">
+                <button class="btn btn-sm" type="button" (click)="cancelNote()">Cancelar</button>
+                <button class="btn btn-sm btn-primary" type="submit" [disabled]="noteSaving()">Guardar</button>
+              </div>
+            }
+          </form>
+        }
+      } @else if (hasDeadline()) {
+        <span class="sheet-data-value" [class.overdue]="overdue()">
+          {{ deadlineText() }}
+          @if (overdue()) {
+            <span class="sheet-due-flag">Vencida</span>
+          }
+        </span>
+        @if (current()?.dueNote; as note) {
+          <span class="sheet-due-note">{{ note }}</span>
+        }
+      } @else {
+        <span class="sheet-data-value">Sin fecha</span>
       }
     </div>
   </div>

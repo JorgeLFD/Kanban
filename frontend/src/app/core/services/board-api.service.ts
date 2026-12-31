@@ -88,6 +88,12 @@ export interface SwimlaneResponse {
 /** Paleta fija de colores de una tarea (Hito 3 §5). Sin color es null. */
 export type TaskColor = 'RED' | 'ORANGE' | 'YELLOW' | 'GREEN' | 'TEAL' | 'BLUE' | 'PURPLE' | 'PINK';
 
+/** Prioridad de una tarea (Hito 3 §6): obligatoria, «media» por defecto. */
+export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+
+/** Fecha limite elegida (Hito 3 §7): un dia sin hora ({@code date}, «2027-03-15») o un instante con hora ({@code at}). */
+export type TaskDeadline = { date: string } | { at: string };
+
 export interface TaskResponse {
   id: string;
   boardId: string;
@@ -108,6 +114,14 @@ export interface TaskResponse {
   /** Version de la descripcion. */
   descriptionVersion: number;
   color: TaskColor | null;
+  priority: TaskPriority;
+  /** Fecha limite sin hora («2027-03-15»): vence al terminar ese dia en la hora de quien mira. */
+  dueDate: string | null;
+  /** Fecha limite con hora: un instante (ISO, en UTC). Nunca va con {@code dueDate}. */
+  dueAt: string | null;
+  dueNote: string | null;
+  /** Version de la fecha limite: fecha, hora y nota. */
+  deadlineVersion: number;
   /** Numero de comentarios (Hito 3, unidad 3-4): la tarjeta lo muestra si hay alguno. */
   commentCount: number;
 }
@@ -335,6 +349,26 @@ export class BoardApiService {
   /** Se guarda al elegir, sin version (Hito 3 §3.1). null = sin color. */
   updateTaskColor(boardId: string, taskId: string, color: TaskColor | null): Observable<TaskDetailResponse> {
     return this.http.put<TaskDetailResponse>(`${this.base}/${boardId}/tasks/${taskId}/color`, { color });
+  }
+
+  /** Se guarda al elegir, sin version (Hito 3 §3.1). */
+  updateTaskPriority(boardId: string, taskId: string, priority: TaskPriority): Observable<TaskDetailResponse> {
+    return this.http.put<TaskDetailResponse>(`${this.base}/${boardId}/tasks/${taskId}/priority`, { priority });
+  }
+
+  /** Fecha (con o sin hora), al elegirla y sin version. Conserva la nota. */
+  updateTaskDeadline(boardId: string, taskId: string, deadline: TaskDeadline): Observable<TaskDetailResponse> {
+    return this.http.put<TaskDetailResponse>(`${this.base}/${boardId}/tasks/${taskId}/deadline`, deadline);
+  }
+
+  /** Quita la fecha, la hora y la nota. */
+  clearTaskDeadline(boardId: string, taskId: string): Observable<TaskDetailResponse> {
+    return this.http.delete<TaskDetailResponse>(`${this.base}/${boardId}/tasks/${taskId}/deadline`);
+  }
+
+  /** La nota, con la version de la fecha limite que se estaba editando. Vacia la quita. */
+  updateTaskDueNote(boardId: string, taskId: string, expectedVersion: number, note: string): Observable<TaskDetailResponse> {
+    return this.http.put<TaskDetailResponse>(`${this.base}/${boardId}/tasks/${taskId}/deadline/note`, { expectedVersion, note });
   }
 
   // ------------------------------------------------------------------ comentarios (Hito 3 §9; diseno §5)
