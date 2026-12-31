@@ -18,6 +18,8 @@
 
 Una migración por unidad, para que cada unidad se publique sola (§13 de la especificación).
 
+**Orden de las migraciones al trabajar en paralelo (31/12/2026).** El PO decidió hacer la 3-2 (prioridad y fecha límite) y la 3-4 (comentarios) a la vez, para acortar el calendario. Para que sus migraciones no choquen, la de comentarios pasa a ser **V14** y la de responsables (3-3), **V15**: es solo un cambio de numeración y de orden, no cambia nada de lo que ve el usuario. Como la de comentarios va ahora antes, la restricción `uq_task_id_board`, que necesitan las dos tablas para su clave ajena a `task`, la crea V14 y V15 ya la encuentra hecha.
+
 ### 2.1 `V12__task_description_color.sql` (3-1)
 
 ```sql
@@ -55,11 +57,11 @@ ALTER TABLE task
 - **Fecha sin hora** → `due_date` (un día del calendario, sin zona horaria: vence al terminar ese día **en el ordenador de quien mira**). **Fecha con hora** → `due_at` (un instante; cada uno lo ve en su hora). Nunca las dos. Así no hay que guardar la zona horaria de nadie.
 - La nota solo puede existir con fecha.
 
-### 2.3 `V14__task_assignee.sql` (3-3)
+### 2.3 `V15__task_assignee.sql` (3-3)
+
+Antes era V14; pasa a V15 por el orden de §2 (la 3-4 se hizo antes). La restricción `uq_task_id_board` ya la crea V14.
 
 ```sql
-ALTER TABLE task ADD CONSTRAINT uq_task_id_board UNIQUE (id, board_id);
-
 CREATE TABLE task_assignee (
     task_id     UUID        NOT NULL,
     board_id    UUID        NOT NULL,
@@ -79,9 +81,13 @@ CREATE INDEX ix_task_assignee_board ON task_assignee (board_id);
 - Sin versión: los responsables son un conjunto y se añaden o quitan de uno en uno (§3).
 - `Task` no mapea los responsables como colección (para que Hibernate no tenga una lista desfasada cuando la base borra en cascada): `TaskAssigneeRepository` con SQL propio (`INSERT … ON CONFLICT DO NOTHING`, `DELETE`, y una lectura por tablero).
 
-### 2.4 `V15__task_comment.sql` (3-4)
+### 2.4 `V14__task_comment.sql` (3-4)
+
+Antes era V15; pasa a V14 por el orden de §2, y crea también la restricción `uq_task_id_board` (antes en la de responsables).
 
 ```sql
+ALTER TABLE task ADD CONSTRAINT uq_task_id_board UNIQUE (id, board_id);
+
 CREATE TABLE task_comment (
     id         UUID        NOT NULL,
     task_id    UUID        NOT NULL,

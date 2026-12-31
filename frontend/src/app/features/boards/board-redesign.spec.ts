@@ -26,7 +26,7 @@ const LANE: SwimlaneResponse = { id: 'L1', boardId: 'b', name: 'Diseño', positi
 const K1: TaskResponse = {
   id: 'K-1', boardId: 'b', columnId: 'doing', swimlaneId: 'L1', code: 'K-1', title: 'Revisar los textos', position: 0,
   archived: false, archivedAt: null, archiveOrigin: null, createdAt: '2026-12-21T09:30:00Z', updatedAt: '', version: 4, titleVersion: 0,
-    descriptionVersion: 0, color: null
+    descriptionVersion: 0, color: null, commentCount: 0
 };
 
 describe('BoardPageComponent: rediseño visual', () => {
@@ -51,7 +51,8 @@ describe('BoardPageComponent: rediseño visual', () => {
       listSwimlanes: () => of(lanes),
       listTasks: () => of(tasks),
       updateTask,
-      getTask
+      getTask,
+      listComments: () => of([])
     };
     await TestBed.configureTestingModule({
       imports: [BoardPageComponent],

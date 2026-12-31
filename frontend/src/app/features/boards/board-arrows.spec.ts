@@ -29,7 +29,7 @@ function task(id: string, columnId: string): TaskResponse {
   return {
     id, boardId: 'b', columnId, swimlaneId: 'L1', code: id, title: id, position: 0, archived: false, archivedAt: null,
     archiveOrigin: null, createdAt: '', updatedAt: '', version: 0, titleVersion: 0,
-    descriptionVersion: 0, color: null
+    descriptionVersion: 0, color: null, commentCount: 0
   };
 }
 

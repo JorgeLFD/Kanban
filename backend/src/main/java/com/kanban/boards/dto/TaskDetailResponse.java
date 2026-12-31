@@ -10,7 +10,7 @@ import com.kanban.boards.entity.Task;
  * @param description HTML ya limpio por el servidor, o null sin descripción
  */
 public record TaskDetailResponse(@JsonUnwrapped TaskResponse task, String description) {
-    public static TaskDetailResponse from(Task t) {
-        return new TaskDetailResponse(TaskResponse.from(t), t.getDescription());
+    public static TaskDetailResponse from(Task t, long commentCount) {
+        return new TaskDetailResponse(TaskResponse.from(t, commentCount), t.getDescription());
     }
 }

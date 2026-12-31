@@ -149,6 +149,41 @@ class BoardRealtimeIntegrationTest {
         assertThat(inbox.poll(500)).isNull();
     }
 
+    /**
+     * Hito 3 §6, unidad 3-4: los tres avisos de comentarios llevan el comentario, su versión (null al borrar) y la tarea;
+     * un comentario rechazado no avisa.
+     */
+    @Test
+    void rt07_losComentariosAvisanConSuTareaYUnRechazoNo() throws Exception {
+        Browser ownerBrowser = Browser.login(port, owner);
+        Inbox inbox = subscribe(Browser.login(port, owner));
+        HttpResponse<String> created = ownerBrowser.postJson("/api/boards/" + boardId + "/tasks",
+                "{\"columnId\":\"" + columnId + "\",\"swimlaneId\":null,\"code\":\"RT-7\",\"title\":\"t\"}");
+        String taskId = com.jayway.jsonpath.JsonPath.read(created.body(), "$.task.id");
+        assertThat(inbox.next()).containsEntry("type", "TASK_CREATED");
+        String path = "/api/boards/" + boardId + "/tasks/" + taskId + "/comments";
+
+        HttpResponse<String> comment = ownerBrowser.postJson(path, "{\"body\":\"Hola\"}");
+        assertThat(comment.statusCode()).isEqualTo(201);
+        String commentId = com.jayway.jsonpath.JsonPath.read(comment.body(), "$.id");
+        assertThat(inbox.next()).containsEntry("type", "COMMENT_CREATED").containsEntry("entityId", commentId)
+                .containsEntry("version", 0).containsEntry("payload", Map.of("taskId", taskId));
+
+        assertThat(ownerBrowser.postJson(path, "{\"body\":\"   \"}").statusCode()).as("vacío: rollback").isEqualTo(400);
+        assertThat(ownerBrowser.putJson(path + "/" + commentId, "{\"expectedVersion\":0,\"body\":\"Hola, editado\"}")
+                .statusCode()).isEqualTo(200);
+        assertThat(inbox.next()).as("el siguiente es el de la edición, no el del rechazo")
+                .containsEntry("type", "COMMENT_UPDATED").containsEntry("entityId", commentId)
+                .containsEntry("version", 1).containsEntry("payload", Map.of("taskId", taskId));
+
+        assertThat(ownerBrowser.delete(path + "/" + commentId + "?expectedVersion=1").statusCode()).isEqualTo(204);
+        Map<String, Object> deleted = inbox.next();
+        assertThat(deleted).containsEntry("type", "COMMENT_DELETED").containsEntry("entityId", commentId)
+                .containsEntry("payload", Map.of("taskId", taskId));
+        assertThat(deleted.get("version")).isNull();
+        assertThat(inbox.poll(500)).isNull();
+    }
+
     @Test
     void rt03_unUsuarioQueNoEsMiembroNoPuedeSuscribirse() throws Exception {
         Browser outsiderBrowser = Browser.login(port, outsider);
@@ -248,6 +283,10 @@ class BoardRealtimeIntegrationTest {
 
         HttpResponse<String> putJson(String path, String body) throws Exception {
             return send(json(path).PUT(HttpRequest.BodyPublishers.ofString(body)));
+        }
+
+        HttpResponse<String> delete(String path) throws Exception {
+            return send(json(path).DELETE());
         }
 
         String sessionCookie() {

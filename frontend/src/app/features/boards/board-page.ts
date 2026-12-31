@@ -62,6 +62,9 @@ const STALE_CODES = ['RESOURCE_VERSION_CONFLICT', 'TASK_NOT_FOUND', 'COLUMN_NOT_
 /** Avisos de miembros (diseno 2b §5.1): ademas del tablero, se relee la lista de miembros si esta abierta. */
 const MEMBER_EVENTS = ['MEMBER_ADDED', 'MEMBER_PERMISSIONS_CHANGED', 'MEMBER_REMOVED', 'MEMBER_LEFT', 'OWNERSHIP_TRANSFERRED'];
 
+/** Avisos de comentarios (Hito 3 §6): llevan su tarea en {@code payload.taskId}. */
+const COMMENT_EVENTS = new Set(['COMMENT_CREATED', 'COMMENT_UPDATED', 'COMMENT_DELETED']);
+
 /** Aviso al volver a la lista porque quien miraba dejo de ser miembro (especificacion 2b §6). */
 export const NO_LONGER_MEMBER_MESSAGE = 'Ya no eres miembro de este tablero.';
 
@@ -90,6 +93,19 @@ export class BoardPageComponent implements OnInit {
   readonly realtime = inject(BoardRealtimeService);
   /** Barrita de color de la tarjeta (Hito 3 §5): sin color, gris claro. */
   readonly taskColorValue = taskColorValue;
+
+  /**
+   * La tarjeta lleva su fila inferior (Hito 3): a la izquierda, prioridad y fecha límite (3-2); a la derecha, el número
+   * de comentarios (3-4) y los responsables (3-3). Sin nada que enseñar no se pinta.
+   */
+  hasCardFooter(task: TaskResponse): boolean {
+    return task.commentCount > 0;
+  }
+
+  /** «1 comentario», «3 comentarios»: para los lectores de pantalla y al pasar el ratón. */
+  commentCountLabel(task: TaskResponse): string {
+    return task.commentCount === 1 ? '1 comentario' : `${task.commentCount} comentarios`;
+  }
 
   /** Parametro de ruta /boards/:boardId. */
   readonly boardId = input.required<string>();
@@ -288,6 +304,10 @@ export class BoardPageComponent implements OnInit {
     const opened = this.openedTask();
     if (opened && (event.entityId === opened.id || event.payload?.['taskId'] === opened.id || MEMBER_EVENTS.includes(event.type))) {
       this.taskSheet()?.refresh();
+    }
+    // Unidad 3-4: con un aviso de comentarios de esa tarea se releen también sus comentarios.
+    if (opened && COMMENT_EVENTS.has(event.type) && event.payload?.['taskId'] === opened.id) {
+      this.taskSheet()?.refreshComments();
     }
     // Con una tarjeta en el aire no se repinta el tablero debajo: se relee al soltarla.
     if (this.dragging()) {

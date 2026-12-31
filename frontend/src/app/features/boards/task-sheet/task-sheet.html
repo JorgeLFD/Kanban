@@ -5,6 +5,7 @@
 -->
 <div class="dialog-backdrop" (click)="requestClose()"></div>
 <div class="dialog task-sheet" role="dialog" aria-modal="true" aria-labelledby="task-form-title" cdkTrapFocus
+     appOverlayScroll="y"
      [cdkTrapFocusAutoCapture]="true" (keydown.escape)="requestClose()" [style.--color-task]="colorValue()">
   <div class="task-sheet-color" aria-hidden="true"></div>
   <!-- Al abrir, el foco va aquí y no al código: sin teclado en el móvil ni recuadro sobre el código. -->
@@ -167,7 +168,12 @@
     }
   </section>
 
-  <!-- Hito 3: apartado de comentarios (unidad 3-4). -->
+  <!-- Comentarios (Hito 3 §9, unidad 3-4): apartado propio bajo la descripción. Se leen siempre; se escriben con
+       «editar tareas» y con la tarea activa. Se muestran cuando ya se sabe si la tarea existe. -->
+  @if (loaded()) {
+    <app-task-comments [boardId]="boardId()" [taskId]="task().id" [canComment]="editable()"
+                       (changed)="saved.emit()" (gone)="markGone()" (pageError)="pageError.emit($event)" />
+  }
 
   <!-- Solo el aspa cierra (PO, 31/12/2026: el botón «Cerrar» sobraba); también Escape y pulsar fuera. Último en el
        orden del tabulador; se ve arriba a la derecha. -->

@@ -61,6 +61,8 @@ class BoardPermissionMatrixHttpIntegrationTest {
 
     MockMvc mvc;
     UUID boardId, todo, doing, lane, lane2, taskA, taskB, taskX, memberId;
+    /** Comentario del miembro en la tarea A, para editarlo y borrarlo. */
+    UUID memberComment;
     String owner, member, admin, outsider;
 
     /** Las escrituras de la tabla de §3.2 (la 21, crear tablero, no depende de un tablero). */
@@ -130,7 +132,20 @@ class BoardPermissionMatrixHttpIntegrationTest {
         TASK_RESTORE(Set.of(TASK_ARCHIVE), null, t -> post("/api/boards/{b}/tasks/{t}/restore", t.boardId, t.taskX)
                 .param("expectedVersion", t.v("task", t.taskX))),
         TASK_DELETE_OP(Set.of(TASK_DELETE), null, t -> delete("/api/boards/{b}/tasks/{t}", t.boardId, t.taskA)
-                .param("expectedVersion", t.v("task", t.taskA)));
+                .param("expectedVersion", t.v("task", t.taskA))),
+        /**
+         * Hito 3, unidad 3-4: comentar pide {@code TASK_EDIT} (criterio 7); editar y borrar, además, ser el autor. El
+         * comentario de estas dos es del miembro ({@link #memberComment}).
+         */
+        COMMENT_CREATE(Set.of(TASK_EDIT), null, t -> post("/api/boards/{b}/tasks/{t}/comments", t.boardId, t.taskA)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"Nuevo comentario\"}")),
+        COMMENT_UPDATE(Set.of(TASK_EDIT), null,
+                t -> put("/api/boards/{b}/tasks/{t}/comments/{c}", t.boardId, t.taskA, t.memberComment)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expectedVersion\":" + t.version("task_comment", t.memberComment) + ",\"body\":\"Editado\"}")),
+        COMMENT_DELETE(Set.of(TASK_EDIT), null,
+                t -> delete("/api/boards/{b}/tasks/{t}/comments/{c}", t.boardId, t.taskA, t.memberComment)
+                        .param("expectedVersion", t.v("task_comment", t.memberComment)));
 
         final Set<BoardPermission> required;
         final Step prepare;
@@ -177,6 +192,9 @@ class BoardPermissionMatrixHttpIntegrationTest {
         taskX = createTask(todo, lane, "X");
         mvc.perform(post("/api/boards/{b}/tasks/{t}/archive", boardId, taskX).param("expectedVersion", "0")
                 .with(as(owner, "USER")).with(csrf())).andExpect(status().isOk());
+        memberComment = UUID.randomUUID();
+        jdbc.update("insert into task_comment(id, task_id, board_id, author_id, body, created_at) values (?, ?, ?, ?, 'Mío', now())",
+                memberComment, taskA, boardId, memberId);
     }
 
     @AfterEach
@@ -371,7 +389,7 @@ class BoardPermissionMatrixHttpIntegrationTest {
     private String snapshot() {
         StringBuilder sb = new StringBuilder();
         sb.append(jdbc.queryForObject("select x::text from board x where id = ?", String.class, boardId));
-        for (String table : List.of("board_member", "board_column", "swimlane", "task")) {
+        for (String table : List.of("board_member", "board_column", "swimlane", "task", "task_comment")) {
             sb.append('\n').append(jdbc.queryForObject("select coalesce(string_agg(x::text, '|' order by x::text), '') from "
                     + table + " x where board_id = ?", String.class, boardId));
         }
