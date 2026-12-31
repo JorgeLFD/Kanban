@@ -23,6 +23,7 @@ import { FlashMessageService } from '../../core/services/flash-message.service';
 import { screenBreadcrumb } from '../../core/services/breadcrumb.service';
 import { oneLine } from '../../shared/one-line';
 import { formatDay } from '../../shared/format-date';
+import { OverlayScrollDirective } from '../../shared/overlay-scroll';
 import { BoardMembersComponent } from './board-members';
 import {
   BoardPermission, PERMISSION_LOST_MESSAGE, can, canArchiveColumn, canDeleteColumn, canManageMembers, canRestoreBoard,
@@ -68,7 +69,7 @@ export const NO_LONGER_MEMBER_MESSAGE = 'Ya no eres miembro de este tablero.';
   selector: 'app-board-page',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink, NgTemplateOutlet, CdkDropListGroup, CdkDropList, CdkDrag, CdkScrollable, CdkConnectedOverlay,
-    CdkTrapFocus, BoardMembersComponent],
+    CdkTrapFocus, BoardMembersComponent, OverlayScrollDirective],
   templateUrl: './board-page.html',
   styleUrl: './board-page.scss',
   providers: [BoardRealtimeService]

@@ -10,6 +10,7 @@
    - styles/_board-insert.scss «⊕» para crear columnas y swimlanes en el sitio en el tablero.
    - styles/_landing.scss     página de presentación (pública).
    - styles/_user-menu.scss   lista abierta del menú de usuario (vive en la capa flotante del CDK).
+   - styles/_overlay-scroll.scss barra de desplazamiento superpuesta del tablero.
 
    Cada componente Angular pone en su propio .scss solo su distribución y lo que
    es exclusivo de él, usando siempre var(--...) en lugar de valores fijos.
@@ -23,4 +24,5 @@
 @use 'styles/drag-drop';
 @use 'styles/board-insert';
 @use 'styles/user-menu';
+@use 'styles/overlay-scroll';
 @use 'styles/landing';

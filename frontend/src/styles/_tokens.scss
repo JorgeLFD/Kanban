@@ -23,6 +23,7 @@
   --color-on-brand: #141c32;          /* texto sobre amarillo: 10,8 : 1 */
   --color-brand-wave: #fed242;        /* ondas de la presentación */
   --color-brand-wave-soft: #ffeaa6;
+  --color-logo-outline: #3a2414;      /* contorno de la banana: marrón muy oscuro, sobre cualquier fondo */
 
   /* Azul marino: enlaces, foco, códigos de tarea y lo que se pulsa sin ser la acción principal. */
   --color-primary: #141c32;           /* 16,9 : 1 sobre blanco */
@@ -54,6 +55,7 @@
   --color-surface: #fff;
   --color-surface-alt: #f8f9fb;
   --color-surface-muted: #e8ecf3;     /* fondo de las columnas del tablero */
+  --column-width: 18rem;              /* ancho fijo de cada columna del tablero */
   --color-surface-strong: #dde3ec;
   --color-border: #858c9b;            /* bordes de campos: 3,4 : 1 */
   --color-border-soft: #d9e0ea;       /* bordes de tarjetas y paneles */

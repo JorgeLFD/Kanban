@@ -102,7 +102,7 @@
 
 .reorder-actions { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.75rem; font-size: 0.9rem; }
 
-// En pantallas estrechas el tablero se desplaza en horizontal; las columnas conservan su ancho mínimo.
+// Las columnas tienen siempre el mismo ancho (--column-width): si no caben, el tablero se desplaza en horizontal.
 .board-scroll {
   overflow-x: auto;
   padding-bottom: 0.5rem;
@@ -112,6 +112,35 @@
   display: grid;
   gap: 0 0.75rem;
   align-items: start;
+  // Tan ancha como sus columnas, para que el desplazamiento horizontal llegue a todas (con los «⊕», la rejilla recorta
+  // lo que sobresale y, si fuera tan ancha como la pantalla, recortaría también las columnas que no caben).
+  width: max-content;
+  min-width: 100%;
+}
+
+// Sin swimlanes: el tablero llena el alto de la pantalla bajo la barra superior y cada columna se desplaza por su cuenta.
+// Si la cabecera ocupa mucho (móvil), las columnas conservan al menos 20rem y se desplaza la página.
+.board-page.single-row {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--app-bar-height));
+  min-height: 0;
+  padding-bottom: 0.75rem;
+
+  .board-scroll { flex: 1 0 20rem; }
+
+  .board-grid {
+    height: 100%;
+    // Cabeceras, celdas y, debajo, «Añadir swimlane» si se puede.
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    align-items: stretch;
+  }
+
+  .cell {
+    min-height: 0;
+    overflow-y: auto;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  }
 }
 
 // Cabecera de columna y celdas comparten el gris claro: cada columna se lee como un solo panel.

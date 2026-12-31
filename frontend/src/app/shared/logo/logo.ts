@@ -2,7 +2,8 @@ import { Component, input } from '@angular/core';
 
 /**
  * Logotipo de Kanbanana: una banana con tres destellos (rediseño visual §2). Es decorativo: quien lo usa pone al lado
- * el nombre «Kanbanana» o una etiqueta. Los destellos se pueden quitar en tamaños pequeños con `sparkles`.
+ * el nombre «Kanbanana» o una etiqueta. El contorno es marrón muy oscuro en todas partes, también sobre azul marino.
+ * Los destellos se pueden quitar en tamaños pequeños con `sparkles`.
  */
 @Component({
   selector: 'app-logo',
@@ -20,8 +21,8 @@ import { Component, input } from '@angular/core';
     :host { display: inline-flex; }
     .logo { display: block; overflow: visible; }
     .sparkles { fill: none; stroke: var(--color-brand); stroke-width: 3.2; stroke-linecap: round; }
-    .stem { fill: #8a5a2b; stroke: var(--logo-outline, var(--color-heading)); stroke-width: 2.4; stroke-linejoin: round; }
-    .peel { fill: var(--color-brand); stroke: var(--logo-outline, var(--color-heading)); stroke-width: 2.6; stroke-linejoin: round; }
+    .stem { fill: #8a5a2b; stroke: var(--color-logo-outline); stroke-width: 2.4; stroke-linejoin: round; }
+    .peel { fill: var(--color-brand); stroke: var(--color-logo-outline); stroke-width: 2.6; stroke-linejoin: round; }
     .shine { fill: none; stroke: #ffe48a; stroke-width: 2.6; stroke-linecap: round; }
   `
 })

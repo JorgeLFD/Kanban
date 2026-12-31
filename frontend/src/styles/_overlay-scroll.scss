@@ -1,0 +1,36 @@
+// Barra de desplazamiento superpuesta (directiva appOverlayScroll, src/app/shared/overlay-scroll.ts; petición del PO,
+// 31/12/2026). La barra del navegador no se ve ni ocupa sitio; la fina de la directiva se dibuja encima del contenido
+// solo mientras se desplaza, o con el ratón junto al borde, y se desvanece después.
+
+.overlay-scroll {
+  position: relative;
+  scrollbar-width: none;            // Firefox y Chrome/Edge recientes
+
+  &::-webkit-scrollbar { display: none; }   // Safari
+}
+
+.overlay-scroll-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  border-radius: var(--radius-pill);
+  background: rgba(20, 28, 50, 0.38);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease-out, background-color 0.12s;
+  touch-action: none;
+
+  &.visible {
+    opacity: 1;
+    pointer-events: auto;
+    transition-duration: 0.08s;
+  }
+
+  &:hover, &.dragging { background: rgba(20, 28, 50, 0.55); }
+}
+
+// En táctil no se arrastra la barra: solo indica dónde se está.
+@media (hover: none), (pointer: coarse) {
+  .overlay-scroll-thumb.visible { pointer-events: none; }
+}

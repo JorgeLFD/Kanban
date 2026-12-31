@@ -113,6 +113,34 @@ describe('BoardPageComponent: rediseño visual', () => {
     });
   });
 
+  describe('columnas', () => {
+    it('tienen siempre el mismo ancho fijo, aunque haya pocas', async () => {
+      const el: HTMLElement = (await create()).nativeElement;
+      const grid = el.querySelector('.board-grid') as HTMLElement;
+      expect(grid.style.gridTemplateColumns).toBe('repeat(2, var(--column-width))');
+    });
+
+    it('sin swimlanes, el tablero se marca para que cada columna se desplace por su cuenta', async () => {
+      lanes = [];
+      tasks = [{ ...K1, swimlaneId: null }];
+      const el: HTMLElement = (await create()).nativeElement;
+      expect(el.querySelector('.board-page')!.classList).toContain('single-row');
+    });
+
+    it('las barras de desplazamiento del tablero y de cada columna son superpuestas, no las del navegador', async () => {
+      const el: HTMLElement = (await create()).nativeElement;
+      expect(el.querySelector('.board-scroll')!.classList).toContain('overlay-scroll');
+      const cells = [...el.querySelectorAll('.cell')];
+      expect(cells.length).toBeGreaterThan(0);
+      for (const cell of cells) expect(cell.classList).toContain('overlay-scroll');
+    });
+
+    it('con swimlanes, se desplaza el tablero entero, como hasta ahora', async () => {
+      const el: HTMLElement = (await create()).nativeElement;
+      expect(el.querySelector('.board-page')!.classList).not.toContain('single-row');
+    });
+  });
+
   describe('ficha de la tarea', () => {
     it('bajo el título dice la columna, la fecha de creación y el swimlane', async () => {
       const sheet = openSheet(await create());
