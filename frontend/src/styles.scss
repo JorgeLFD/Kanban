@@ -9,6 +9,7 @@
    - styles/_task-sheet-data.scss partes del Hito 3 de la ficha: color, descripción y su editor.
    - styles/_drag-drop.scss   arrastre de tarjetas (la copia arrastrada vive fuera del componente).
    - styles/_board-insert.scss «⊕» para crear columnas y swimlanes en el sitio en el tablero.
+   - styles/_board-filters.scss botón «Filtros» del tablero y su panel (vive en la capa flotante del CDK).
    - styles/_landing.scss     página de presentación (pública).
    - styles/_user-menu.scss   lista abierta del menú de usuario (vive en la capa flotante del CDK).
    - styles/_overlay-scroll.scss barra de desplazamiento superpuesta del tablero.
@@ -27,6 +28,7 @@
 @use 'styles/task-comments';
 @use 'styles/drag-drop';
 @use 'styles/board-insert';
+@use 'styles/board-filters';
 @use 'styles/user-menu';
 @use 'styles/overlay-scroll';
 @use 'styles/landing';

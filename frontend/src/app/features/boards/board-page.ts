@@ -13,6 +13,7 @@ import {
   BoardApiService,
   BoardResponse,
   ColumnResponse,
+  MemberResponse,
   SwimlaneResponse,
   TaskMutationResponse,
   TaskResponse
@@ -30,15 +31,19 @@ import { formatDueShort, isOverdue } from '../../shared/deadline';
 import { injectNow } from '../../shared/now';
 import { assigneeName, assigneeNames, assigneesLabel, cardAssignees } from '../../shared/assignees';
 import { initials } from '../../shared/initials';
-import { showsPriorityOnCard } from '../../shared/task-priority';
+import { TASK_PRIORITIES, showsPriorityOnCard } from '../../shared/task-priority';
 import { searchMatches, searchStatus } from './board-search';
+import {
+  ASSIGNED_TO_ME, BoardFilters, COLOR_FILTERS, DUE_FILTERS, FilterGroup, FilterValue, NO_ASSIGNEE, NO_FILTERS, activeFilterCount,
+  hiddenHitsNote, isFilterOn, keepMembers, matchesFilters, toggleFilter
+} from './board-filters';
 import {
   BoardPermission, PERMISSION_LOST_MESSAGE, can, canArchiveColumn, canDeleteColumn, canManageMembers, canRestoreBoard,
   isReadOnlyFor
 } from './board-permissions';
 import {
-  BoardRow, MoveDirection, applyMove, boardRows, deleteColumnQuestion, deleteSwimlaneQuestion, dropTarget, groupKey, groupTasks,
-  moveTarget
+  BoardRow, MoveDirection, applyMove, boardRows, deleteColumnQuestion, deleteSwimlaneQuestion, groupKey, groupTasks, moveTarget,
+  visibleDropTarget
 } from './board-layout';
 
 /** Celda del tablero donde se puede soltar una tarjeta. */
@@ -75,6 +80,12 @@ export const NO_LONGER_MEMBER_MESSAGE = 'Ya no eres miembro de este tablero.';
 
 /** La operación se hizo, pero la columna queda por encima de su límite flexible: es una advertencia, no un error. */
 export const WIP_WARNING_MESSAGE = 'Operación realizada, pero la columna supera su límite WIP.';
+
+/** Se creó una tarea que no cumple los filtros puestos (diseño del Hito 3, §10.1). */
+export const CREATED_HIDDEN_MESSAGE = 'Tarea creada. No se ve porque no cumple los filtros.';
+
+/** Quien mira cambió en la ficha una tarea que se veía y ya no cumple los filtros (PO, 31/12/2026). */
+export const NOW_HIDDEN_MESSAGE = 'La tarea ya no cumple los filtros: no se ve en el tablero.';
 
 @Component({
   selector: 'app-board-page',
@@ -168,7 +179,10 @@ export class BoardPageComponent implements OnInit {
   /** Se esta saliendo del tablero por voluntad propia. */
   private leaving = false;
 
+  /** Grupos completos: todas las tareas activas, para el WIP y las posiciones que espera el servidor. */
   readonly groups = computed(() => groupTasks(this.tasks()));
+  /** Grupos visibles: las que cumplen los filtros, que son las que se pintan (diseño del Hito 3, §10.1). */
+  readonly visibleGroups = computed(() => groupTasks(this.visibleTasks()));
   readonly rows = computed<BoardRow[]>(() => boardRows(this.swimlanes(), this.tasks(), this.dragging()));
   readonly sortedColumns = computed(() => [...this.columns()].sort((a, b) => a.position - b.position));
   /** Diseno 2b §6.2: cada boton con su permiso; el servidor lo vuelve a comprobar siempre. */
@@ -212,6 +226,99 @@ export class BoardPageComponent implements OnInit {
   readonly boardSettingsForm = this.fb.nonNullable.group({ name: ['', [Validators.required, Validators.maxLength(255)]] });
   readonly searchForm = this.fb.nonNullable.group({ q: [''] });
 
+  // ------------------------------------------------------------------ filtros (Hito 3 §10; diseño §10.1)
+  // Solo en la pantalla: no se guardan en ningún sitio y se pierden al recargar (PO 10 y 11). Dentro de un grupo vale
+  // cualquiera de lo marcado y entre grupos, todos. Columnas, swimlanes y WIP siguen como sin filtros.
+
+  readonly filters = signal<BoardFilters>(NO_FILTERS);
+  readonly filterCount = computed(() => activeFilterCount(this.filters()));
+  readonly filtersOpen = signal(false);
+  /** Botón «Filtros»: el panel flota junto a él y, al cerrarlo con Escape, el foco vuelve a él. */
+  readonly filtersButton = viewChild<ElementRef<HTMLButtonElement>>('filtersButton');
+  /** Miembros para el grupo «Persona»: se leen al abrir el panel y se releen con los avisos de miembros. */
+  readonly members = signal<MemberResponse[]>([]);
+  readonly membersLoaded = signal(false);
+  /** Quien mira no sale en la lista: ya está «Asignadas a mí». */
+  readonly filterMembers = computed(() => this.members().filter(m => m.userId !== this.auth.user()?.id));
+  readonly priorityOptions = TASK_PRIORITIES;
+  readonly dueOptions = DUE_FILTERS;
+  readonly colorOptions = COLOR_FILTERS;
+  readonly assignedToMe = ASSIGNED_TO_ME;
+  readonly noAssignee = NO_ASSIGNEE;
+  readonly filterPositions: ConnectedPosition[] = [
+    { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 6 },
+    { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 6 }
+  ];
+
+  /** Las tareas que cumplen los filtros. «Vencidas» y «próximos 7 días» cambian solas con la hora. */
+  readonly visibleTasks = computed(() => {
+    const filters = this.filters();
+    if (activeFilterCount(filters) === 0) return this.tasks();
+    const now = this.now();
+    const me = this.auth.user()?.id ?? null;
+    return this.tasks().filter(task => matchesFilters(task, filters, now, me));
+  });
+
+  isFilterOn<G extends FilterGroup>(group: G, value: FilterValue<G>): boolean {
+    return isFilterOn(this.filters(), group, value);
+  }
+
+  toggleFilter<G extends FilterGroup>(group: G, value: FilterValue<G>): void {
+    this.filters.update(filters => toggleFilter(filters, group, value));
+  }
+
+  clearFilters(): void {
+    this.filters.set(NO_FILTERS);
+  }
+
+  toggleFiltersPanel(): void {
+    if (this.filtersOpen()) {
+      this.closeFiltersPanel(false);
+      return;
+    }
+    this.filtersOpen.set(true);
+    this.loadMembers();
+  }
+
+  /** Cierra el panel. Con {@code restoreFocus} (Escape), el foco vuelve al botón «Filtros». */
+  closeFiltersPanel(restoreFocus = true): void {
+    if (!this.filtersOpen()) return;
+    this.filtersOpen.set(false);
+    if (restoreFocus) this.filtersButton()?.nativeElement.focus();
+  }
+
+  /** Al abrirse el panel, el foco va a su primera casilla. */
+  focusFiltersPanel(): void {
+    queueMicrotask(() => (document.querySelector('#board-filters-panel input') as HTMLInputElement | null)?.focus());
+  }
+
+  /** Lee los miembros. Quien sale del tablero deja de estar marcado: ya no se podría desmarcar. */
+  private loadMembers(): void {
+    this.api.listMembers(this.boardId()).subscribe({
+      next: members => {
+        this.members.set(members);
+        this.membersLoaded.set(true);
+        this.filters.update(filters => keepMembers(filters, new Set(members.map(m => m.userId))));
+      },
+      // Sin la lista, el grupo «Persona» se queda con «Asignadas a mí» y «Sin responsable»; el tablero sigue.
+      error: () => this.membersLoaded.set(true)
+    });
+  }
+
+  /**
+   * La ficha guardó algo: se relee el tablero. Si la tarea se veía y, con lo que cambió quien mira, ya no cumple los
+   * filtros, desaparece con un aviso. Si la cambia otro, desaparece sin aviso (PO, 31/12/2026).
+   */
+  taskSaved(): void {
+    const id = this.openedTask()?.id;
+    const wasVisible = !!id && this.visibleTasks().some(t => t.id === id);
+    this.reload(() => {
+      if (wasVisible && this.tasks().some(t => t.id === id) && !this.visibleTasks().some(t => t.id === id)) {
+        this.toast.warning(NOW_HIDDEN_MESSAGE);
+      }
+    });
+  }
+
   // ------------------------------------------------------------------ buscador (PO, 31/12/2026)
   // Marca en el tablero las tarjetas que coinciden mientras se escribe, y atenúa las demás; Intro y las flechas van de
   // una a otra, llevando el tablero hasta ella. Sin lista aparte. Busca en lo que ya está cargado (board-search.ts).
@@ -236,8 +343,17 @@ export class BoardPageComponent implements OnInit {
     const hits = this.searchHits();
     return hits.length ? hits[Math.min(this.currentHitIndex(), hits.length - 1)] : null;
   });
-  readonly searchStatus = computed(() =>
-    searchStatus(Math.min(this.currentHitIndex(), Math.max(0, this.searchHits().length - 1)), this.searchHits().length, this.searchQuery()));
+  /**
+   * Con filtros, el buscador solo marca las que se ven y cuenta aparte las que coinciden pero están ocultas: «1 de 2 ·
+   * 3 ocultas por los filtros» (PO, 31/12/2026).
+   */
+  readonly hiddenHits = computed(() => searchMatches(this.tasks(), this.searchQuery()).length - this.searchHits().length);
+  readonly searchStatus = computed(() => {
+    const status = searchStatus(Math.min(this.currentHitIndex(), Math.max(0, this.searchHits().length - 1)), this.searchHits().length,
+      this.searchQuery());
+    const note = hiddenHitsNote(this.hiddenHits());
+    return status && note ? `${status} · ${note}` : status;
+  });
 
   isSearchHit(task: TaskResponse): boolean {
     return this.hitIds().has(task.id);
@@ -323,6 +439,8 @@ export class BoardPageComponent implements OnInit {
       this.membersDialog()?.reload();
       // Unidad 3-3: la lista para elegir responsables de la ficha abierta también cambia.
       this.taskSheet()?.membersChanged();
+      // Unidad 3-5: también la lista de personas de los filtros, si ya se leyó.
+      if (this.membersLoaded()) this.loadMembers();
     }
     // Hito 3 §6: la ficha abierta relee su tarea si el aviso es de ella o de miembros (puede haber perdido el permiso).
     // Lo que se está escribiendo no se toca. Va antes del arrastre: la ficha no está debajo de la tarjeta.
@@ -386,7 +504,8 @@ export class BoardPageComponent implements OnInit {
     this.loading.set(false);
   }
 
-  reload(): void {
+  /** Relee el tablero. {@code after}: se llama con los datos ya puestos. */
+  reload(after?: () => void): void {
     if (this.gone) return;
     const id = this.boardId();
     forkJoin({
@@ -402,6 +521,7 @@ export class BoardPageComponent implements OnInit {
         this.swimlanes.set(data.swimlanes);
         this.tasks.set(data.tasks);
         this.loading.set(false);
+        after?.();
       },
       error: (err: HttpErrorResponse) => this.handleReadError(err)
     });
@@ -437,8 +557,9 @@ export class BoardPageComponent implements OnInit {
     });
   }
 
+  /** Las tarjetas que se pintan en esa celda: las que cumplen los filtros. */
   tasksIn(columnId: string, swimlaneId: string | null): TaskResponse[] {
-    return this.groups().get(groupKey(columnId, swimlaneId)) ?? [];
+    return this.visibleGroups().get(groupKey(columnId, swimlaneId)) ?? [];
   }
 
   wipLabel(column: ColumnResponse): string {
@@ -446,7 +567,7 @@ export class BoardPageComponent implements OnInit {
   }
 
   canMove(task: TaskResponse, direction: MoveDirection): boolean {
-    return moveTarget(task, direction, this.columns(), this.groups()) !== null;
+    return moveTarget(task, direction, this.columns(), this.groups(), this.visibleGroups()) !== null;
   }
 
   // ------------------------------------------------------------------ formulario de tarea
@@ -619,7 +740,15 @@ export class BoardPageComponent implements OnInit {
     const { code, title, swimlaneId } = this.form.getRawValue();
     this.taskFormError.set(null);
     this.run(this.api.createTask(this.boardId(), { columnId: form.columnId, swimlaneId: swimlaneId || null, code, title }),
-      () => this.closeForm(), 'Tarea creada.', undefined, err => this.createFailed(err));
+      () => this.closeForm(), result => this.createdMessage(result), undefined, err => this.createFailed(err));
+  }
+
+  /** Una tarea nueva que no cumple los filtros no se ve: se avisa de que existe pero está oculta (diseño §10.1). */
+  private createdMessage(result: unknown): string {
+    const created = (result as TaskMutationResponse | null)?.task;
+    // Sin filtros, matchesFilters siempre es true: nunca queda oculta.
+    const hidden = !!created && !matchesFilters(created, this.filters(), this.now(), this.auth.user()?.id ?? null);
+    return hidden ? CREATED_HIDDEN_MESSAGE : 'Tarea creada.';
   }
 
   /** El error de crear (p. ej. el código ya existe) se dice dentro del formulario, que sigue abierto. */
@@ -650,7 +779,7 @@ export class BoardPageComponent implements OnInit {
   // ------------------------------------------------------------------ mover y archivar
 
   move(task: TaskResponse, direction: MoveDirection): void {
-    const target = moveTarget(task, direction, this.columns(), this.groups());
+    const target = moveTarget(task, direction, this.columns(), this.groups(), this.visibleGroups());
     if (!target) return;
     this.run(this.api.moveTask(this.boardId(), task.id, target));
   }
@@ -683,7 +812,8 @@ export class BoardPageComponent implements OnInit {
   drop(event: CdkDragDrop<BoardCell, BoardCell, TaskResponse>): void {
     const task = event.item.data;
     const { columnId, swimlaneId } = event.container.data;
-    const target = dropTarget(task, columnId, swimlaneId, event.currentIndex, this.groups());
+    // El índice del CDK cuenta entre las visibles: se traduce al grupo completo sin mover las ocultas (diseño §10.2).
+    const target = visibleDropTarget(task, columnId, swimlaneId, event.currentIndex, this.groups(), this.visibleGroups());
     if (!target || !this.canMoveTasks() || this.busy()) return;
     const before = this.tasks();
     this.tasks.set(applyMove(before, task.id, target));
@@ -747,16 +877,20 @@ export class BoardPageComponent implements OnInit {
    * {@code onError} cierra el dialogo cuando lo que tiene puede estar desfasado; en ese caso se recarga siempre.
    * {@code onFailure} devuelve true si ya ha explicado el error en su sitio: entonces no sale el aviso flotante.
    */
-  private run(request: Observable<TaskMutationResponse | unknown>, onSuccess?: () => void, message?: string,
-              onError?: () => void, onFailure?: (err: HttpErrorResponse) => boolean): void {
+  private run(request: Observable<TaskMutationResponse | unknown>, onSuccess?: () => void,
+              message?: string | ((result: unknown) => string), onError?: () => void,
+              onFailure?: (err: HttpErrorResponse) => boolean): void {
     this.busy.set(true);
     request.subscribe({
       next: result => {
         this.busy.set(false);
         onSuccess?.();
         const wipWarning = (result as TaskMutationResponse | null)?.operation?.wipWarning;
+        const text = typeof message === 'function' ? message(result) : message;
         if (wipWarning) this.toast.warning(WIP_WARNING_MESSAGE);
-        else if (message) this.toast.success(message);
+        // Oculta por los filtros: se dice siempre, también si supera el WIP, porque no se ve donde se esperaba.
+        if (text === CREATED_HIDDEN_MESSAGE) this.toast.warning(text);
+        else if (text && !wipWarning) this.toast.success(text);
         this.reload();
       },
       error: (err: HttpErrorResponse) => {
