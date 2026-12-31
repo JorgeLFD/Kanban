@@ -59,7 +59,25 @@
           <button class="btn-icon" type="button" (click)="clearSearch()" aria-label="Borrar la búsqueda" title="Borrar (Escape)">&times;</button>
         }
       </form>
-      <!-- Hito 3: aqui ira el boton «Filtros» (persona, prioridad, fecha limite, color). No se pinta hasta entonces. -->
+      <!-- Filtros (Hito 3 §10): solo en la pantalla y se pierden al recargar. También para el Lector y el ADMIN. -->
+      @if (board()) {
+        <div class="board-filters">
+          <button #filtersButton class="btn btn-sm filters-button" type="button" [class.active]="filterCount() > 0"
+                  aria-controls="board-filters-panel" [attr.aria-expanded]="filtersOpen()" (click)="toggleFiltersPanel()"
+                  [attr.aria-label]="filterCount() > 0 ? 'Filtros: ' + filterCount() + (filterCount() === 1 ? ' activo' : ' activos') : 'Filtros'">
+            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M4 7h16M7 12h10M10 17h4" />
+            </svg>
+            Filtros
+            @if (filterCount() > 0) {
+              <span class="filters-count" aria-hidden="true">{{ filterCount() }}</span>
+            }
+          </button>
+          @if (filterCount() > 0) {
+            <button class="btn btn-sm filters-clear" type="button" (click)="clearFilters()">Quitar filtros</button>
+          }
+        </div>
+      }
     </div>
   </header>
 
@@ -305,6 +323,72 @@
     </form>
   </ng-template>
 
+  <!--
+    Panel de filtros: flota bajo el botón (capa del CDK), así no lo recorta el tablero. Cada casilla se aplica al
+    momento. Escape o pulsar fuera lo cierran; Escape devuelve el foco al botón.
+  -->
+  <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="filtersButton()?.nativeElement!" [cdkConnectedOverlayOpen]="filtersOpen()"
+               [cdkConnectedOverlayPositions]="filterPositions" [cdkConnectedOverlayViewportMargin]="8"
+               [cdkConnectedOverlayDisableClose]="true" [cdkConnectedOverlayPush]="true"
+               (overlayOutsideClick)="closeFiltersPanel(false)" (detach)="closeFiltersPanel(false)" (attach)="focusFiltersPanel()">
+    <div id="board-filters-panel" class="filters-panel" role="group" aria-label="Filtros del tablero"
+         (keydown.escape)="closeFiltersPanel()">
+      <fieldset class="filters-group">
+        <legend>Persona</legend>
+        <label class="filters-option">
+          <input type="checkbox" [checked]="isFilterOn('people', assignedToMe)" (change)="toggleFilter('people', assignedToMe)" />
+          Asignadas a mí
+        </label>
+        @for (member of filterMembers(); track member.userId) {
+          <label class="filters-option">
+            <input type="checkbox" [checked]="isFilterOn('people', member.userId)" (change)="toggleFilter('people', member.userId)" />
+            <span class="filters-avatar" [class.inactive]="!member.active" aria-hidden="true">{{ initials(member.displayName) }}</span>
+            <span>{{ member.displayName }}@if (!member.active) {<span class="filters-muted"> · desactivado</span>}</span>
+          </label>
+        }
+        @if (!membersLoaded()) {
+          <p class="filters-note" role="status">Cargando los miembros…</p>
+        }
+        <label class="filters-option">
+          <input type="checkbox" [checked]="isFilterOn('people', noAssignee)" (change)="toggleFilter('people', noAssignee)" />
+          Sin responsable
+        </label>
+      </fieldset>
+      <fieldset class="filters-group">
+        <legend>Prioridad</legend>
+        @for (option of priorityOptions; track option.code) {
+          <label class="filters-option">
+            <input type="checkbox" [checked]="isFilterOn('priorities', option.code)" (change)="toggleFilter('priorities', option.code)" />
+            {{ option.label }}
+          </label>
+        }
+      </fieldset>
+      <fieldset class="filters-group">
+        <legend>Fecha límite</legend>
+        @for (option of dueOptions; track option.code) {
+          <label class="filters-option">
+            <input type="checkbox" [checked]="isFilterOn('due', option.code)" (change)="toggleFilter('due', option.code)" />
+            {{ option.label }}
+          </label>
+        }
+      </fieldset>
+      <fieldset class="filters-group">
+        <legend>Color</legend>
+        @for (option of colorOptions; track option.code) {
+          <label class="filters-option">
+            <input type="checkbox" [checked]="isFilterOn('colors', option.code)" (change)="toggleFilter('colors', option.code)" />
+            <span class="filters-swatch" [style.background]="'var(' + option.cssVar + ')'" aria-hidden="true"></span>
+            {{ option.label }}
+          </label>
+        }
+      </fieldset>
+      <div class="filters-actions">
+        <button class="btn btn-sm" type="button" (click)="clearFilters()" [disabled]="filterCount() === 0">Quitar filtros</button>
+        <button class="btn btn-sm btn-primary" type="button" (click)="closeFiltersPanel()">Cerrar</button>
+      </div>
+    </div>
+  </ng-template>
+
   <!-- Nueva tarea: formulario corto (código, título y swimlane). Lo demás se rellena después en la ficha. -->
   @if (taskForm(); as current) {
     <div class="dialog-backdrop" (click)="closeForm()"></div>
@@ -355,7 +439,7 @@
   <!-- Ficha de la tarea (diseño del Hito 3, §7): componente propio, también de solo lectura. -->
   @if (openedTask(); as opened) {
     <app-task-sheet [boardId]="boardId()" [task]="opened" [columns]="columns()" [swimlanes]="swimlanes()"
-                    [canEdit]="canEditTasks()" (closed)="closeTask()" (saved)="reload()"
+                    [canEdit]="canEditTasks()" (closed)="closeTask()" (saved)="taskSaved()"
                     (pageError)="taskSheetPageError($event)" />
   }
 

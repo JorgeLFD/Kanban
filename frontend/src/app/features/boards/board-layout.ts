@@ -42,16 +42,20 @@ export type MoveDirection = 'up' | 'down' | 'left' | 'right';
 /**
  * Movimiento sin drag & drop. Arriba/abajo reordenan dentro del grupo; izquierda/derecha llevan la tarea al final
  * del mismo swimlane en la columna contigua. Devuelve null si el movimiento no tiene efecto.
+ *
+ * Con filtros ({@code visible}, diseño del Hito 3 §10.2), arriba/abajo saltan a la anterior o la siguiente visible, con
+ * la misma traducción que el arrastre ({@link visibleDropTarget}): si no, la flecha parecería no hacer nada al pasar
+ * por encima de una oculta. Izquierda/derecha siguen yendo al final del grupo completo.
  */
 export function moveTarget(task: TaskResponse, direction: MoveDirection, columns: ColumnResponse[],
-                           groups: Map<string, TaskResponse[]>): MoveTaskRequest | null {
-  const group = groups.get(groupKey(task.columnId, task.swimlaneId)) ?? [];
-  const index = group.findIndex(t => t.id === task.id);
+                           groups: Map<string, TaskResponse[]>, visible: Map<string, TaskResponse[]> = groups): MoveTaskRequest | null {
   const base = { expectedVersion: task.version, swimlaneId: task.swimlaneId };
   if (direction === 'up' || direction === 'down') {
+    const shown = visible.get(groupKey(task.columnId, task.swimlaneId)) ?? [];
+    const index = shown.findIndex(t => t.id === task.id);
     const position = direction === 'up' ? index - 1 : index + 1;
-    if (index < 0 || position < 0 || position >= group.length) return null;
-    return { ...base, columnId: task.columnId, position };
+    if (index < 0 || position < 0 || position >= shown.length) return null;
+    return visibleDropTarget(task, task.columnId, task.swimlaneId, position, groups, visible);
   }
   const ordered = [...columns].sort((a, b) => a.position - b.position);
   const columnIndex = ordered.findIndex(c => c.id === task.columnId);
@@ -71,6 +75,34 @@ export function dropTarget(task: TaskResponse, columnId: string, swimlaneId: str
   const destination = (groups.get(groupKey(columnId, swimlaneId)) ?? []).filter(t => t.id !== task.id);
   const position = Math.max(0, Math.min(index, destination.length));
   const sameGroup = task.columnId === columnId && task.swimlaneId === swimlaneId;
+  const current = (groups.get(groupKey(task.columnId, task.swimlaneId)) ?? []).findIndex(t => t.id === task.id);
+  if (sameGroup && current === position) return null;
+  return { expectedVersion: task.version, columnId, swimlaneId, position };
+}
+
+/**
+ * Destino de un arrastre con tarjetas ocultas por los filtros (diseño del Hito 3, §10.2). El CDK solo conoce las
+ * visibles, así que {@code index} cuenta entre las visibles del destino sin la arrastrada (V). El servidor espera la
+ * posición en el grupo completo sin la arrastrada (C):
+ * - delante de la visible V[i] → justo delante de ella en C;
+ * - después de la última visible → justo detrás de ella en C;
+ * - sin ninguna visible en el destino → al final de C.
+ * Así las ocultas no cambian de orden entre sí ni respecto a las visibles que no se mueven. Sin filtros, V y C
+ * coinciden y da lo mismo que {@link dropTarget}. Devuelve null si la tarea vuelve a su sitio.
+ */
+export function visibleDropTarget(task: TaskResponse, columnId: string, swimlaneId: string | null, index: number,
+                                  groups: Map<string, TaskResponse[]>, visible: Map<string, TaskResponse[]>): MoveTaskRequest | null {
+  const key = groupKey(columnId, swimlaneId);
+  const shown = (visible.get(key) ?? []).filter(t => t.id !== task.id);
+  const destination = (groups.get(key) ?? []).filter(t => t.id !== task.id);
+  const at = Math.max(0, Math.min(index, shown.length));
+  const sameGroup = task.columnId === columnId && task.swimlaneId === swimlaneId;
+  // Soltarla en el mismo hueco entre las visibles: vuelve a su sitio, aunque haya ocultas alrededor.
+  if (sameGroup && (visible.get(key) ?? []).findIndex(t => t.id === task.id) === at) return null;
+  let position: number;
+  if (shown.length === 0) position = destination.length;
+  else if (at < shown.length) position = destination.findIndex(t => t.id === shown[at].id);
+  else position = destination.findIndex(t => t.id === shown.at(-1)!.id) + 1;
   const current = (groups.get(groupKey(task.columnId, task.swimlaneId)) ?? []).findIndex(t => t.id === task.id);
   if (sameGroup && current === position) return null;
   return { expectedVersion: task.version, columnId, swimlaneId, position };
