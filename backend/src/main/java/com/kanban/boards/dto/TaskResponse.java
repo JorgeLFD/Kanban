@@ -3,8 +3,10 @@ package com.kanban.boards.dto;
 import com.kanban.boards.entity.ArchiveOrigin;
 import com.kanban.boards.entity.Task;
 import com.kanban.boards.entity.TaskColor;
+import com.kanban.boards.entity.TaskPriority;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
@@ -15,17 +17,25 @@ import java.util.UUID;
  * @param titleVersion       versión de código y título
  * @param descriptionVersion versión de la descripción
  * @param color              color de la paleta, o null sin color
+ * @param priority           prioridad, nunca null
+ * @param dueDate            fecha límite sin hora, o null
+ * @param dueAt              fecha límite con hora (un instante), o null; nunca va con {@code dueDate}
+ * @param dueNote            nota de la fecha límite, o null
+ * @param deadlineVersion    versión de la fecha límite (fecha, hora y nota)
  */
 public record TaskResponse(UUID id, UUID boardId, UUID columnId, UUID swimlaneId,
                            String code, String title, Long position, boolean archived,
                            Instant archivedAt, ArchiveOrigin archiveOrigin,
                            Instant createdAt, Instant updatedAt, long version,
-                           long titleVersion, long descriptionVersion, TaskColor color) {
+                           long titleVersion, long descriptionVersion, TaskColor color,
+                           TaskPriority priority, LocalDate dueDate, Instant dueAt, String dueNote,
+                           long deadlineVersion) {
     public static TaskResponse from(Task t) {
         return new TaskResponse(t.getId(), t.getBoardId(), t.getColumnId(), t.getSwimlaneId(),
                 t.getCode(), t.getTitle(), t.getArchivedAt() == null ? t.getPosition() : null,
                 t.getArchivedAt() != null, t.getArchivedAt(), t.getArchiveOrigin(),
                 t.getCreatedAt(), t.getUpdatedAt(), t.getVersion(),
-                t.getTitleVersion(), t.getDescriptionVersion(), t.getColor());
+                t.getTitleVersion(), t.getDescriptionVersion(), t.getColor(),
+                t.getPriority(), t.getDueDate(), t.getDueAt(), t.getDueNote(), t.getDeadlineVersion());
     }
 }

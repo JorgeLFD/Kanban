@@ -58,7 +58,8 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
                    t.archive_origin as "archiveOrigin", t.created_at as "createdAt",
                    t.updated_at as "updatedAt", t.version as "version",
                    t.title_version as "titleVersion", t.description_version as "descriptionVersion",
-                   t.color as "color",
+                   t.color as "color", t.priority as "priority", t.due_date as "dueDate",
+                   t.due_at as "dueAt", t.due_note as "dueNote", t.deadline_version as "deadlineVersion",
                    case when :taskId is not null then t.description end as "description"
             from task t
             join board_column c on c.id = t.column_id and c.board_id = t.board_id

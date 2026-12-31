@@ -121,6 +121,18 @@ class BoardPermissionMatrixHttpIntegrationTest {
                         + ",\"description\":\"<p><strong>Hola</strong></p>\"}")),
         TASK_COLOR(Set.of(TASK_EDIT), null, t -> put("/api/boards/{b}/tasks/{t}/color", t.boardId, t.taskA)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"color\":\"GREEN\"}")),
+        /** Hito 3, unidad 3-2: prioridad y fecha límite piden {@code TASK_EDIT} (criterio 1). */
+        TASK_PRIORITY(Set.of(TASK_EDIT), null, t -> put("/api/boards/{b}/tasks/{t}/priority", t.boardId, t.taskA)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"priority\":\"URGENT\"}")),
+        TASK_DEADLINE(Set.of(TASK_EDIT), null, t -> put("/api/boards/{b}/tasks/{t}/deadline", t.boardId, t.taskA)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"date\":\"2027-03-15\"}")),
+        TASK_DEADLINE_CLEAR(Set.of(TASK_EDIT), t -> t.giveDeadline(t.taskA),
+                t -> delete("/api/boards/{b}/tasks/{t}/deadline", t.boardId, t.taskA)),
+        TASK_DUE_NOTE(Set.of(TASK_EDIT), t -> t.giveDeadline(t.taskA),
+                t -> put("/api/boards/{b}/tasks/{t}/deadline/note", t.boardId, t.taskA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expectedVersion\":" + t.dataVersion("deadline_version", t.taskA)
+                                + ",\"note\":\"Pendiente de entorno\"}")),
         TASK_MOVE(Set.of(BoardPermission.TASK_MOVE), null, t -> post("/api/boards/{b}/tasks/{t}/move", t.boardId, t.taskA)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"expectedVersion\":" + t.version("task", t.taskA) + ",\"columnId\":\"" + t.doing
@@ -376,6 +388,11 @@ class BoardPermissionMatrixHttpIntegrationTest {
                     + table + " x where board_id = ?", String.class, boardId));
         }
         return sb.toString();
+    }
+
+    /** La tarea ya tiene fecha límite, para quitarla o ponerle nota. */
+    void giveDeadline(UUID task) {
+        jdbc.update("update task set due_date = date '2027-01-10' where id = ?", task);
     }
 
     void archiveBoard() {

@@ -26,6 +26,9 @@ import { OverlayScrollDirective } from '../../shared/overlay-scroll';
 import { BoardMembersComponent } from './board-members';
 import { TaskSheetComponent } from './task-sheet/task-sheet';
 import { taskColorValue } from '../../shared/task-colors';
+import { formatDueShort, isOverdue } from '../../shared/deadline';
+import { injectNow } from '../../shared/now';
+import { showsPriorityOnCard } from '../../shared/task-priority';
 import { searchMatches, searchStatus } from './board-search';
 import {
   BoardPermission, PERMISSION_LOST_MESSAGE, can, canArchiveColumn, canDeleteColumn, canManageMembers, canRestoreBoard,
@@ -90,6 +93,11 @@ export class BoardPageComponent implements OnInit {
   readonly realtime = inject(BoardRealtimeService);
   /** Barrita de color de la tarjeta (Hito 3 §5): sin color, gris claro. */
   readonly taskColorValue = taskColorValue;
+  /** Fila inferior de la tarjeta (Hito 3 §6 y §7). */
+  readonly isOverdue = isOverdue;
+  readonly formatDueShort = formatDueShort;
+  /** Hora que avanza sola cada 30 s: «Vencida» aparece cuando pasa el momento, sin recargar (diseño §9.3). */
+  readonly now = injectNow();
 
   /** Parametro de ruta /boards/:boardId. */
   readonly boardId = input.required<string>();
@@ -279,6 +287,11 @@ export class BoardPageComponent implements OnInit {
    * Un formulario abierto se conserva: si su dato quedó desfasado, al guardar el servidor responde con conflicto y la
    * pantalla avisa.
    */
+  /** La tarjeta tiene algo que enseñar en su fila inferior: prioridad alta o urgente, o fecha límite. */
+  hasCardFooter(task: TaskResponse): boolean {
+    return showsPriorityOnCard(task.priority) || !!task.dueDate || !!task.dueAt;
+  }
+
   private onBoardEvent(event: BoardEvent): void {
     // Diseno 2b §5.1: los avisos de miembros cambian la lista y, si tocan a quien mira, sus permisos (que llegan con
     // el tablero). La lista se relee aunque haya una tarjeta en el aire: no esta debajo.
