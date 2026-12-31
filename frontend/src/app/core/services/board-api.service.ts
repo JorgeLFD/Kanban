@@ -85,6 +85,9 @@ export interface SwimlaneResponse {
   taskCount: number;
 }
 
+/** Paleta fija de colores de una tarea (Hito 3 §5). Sin color es null. */
+export type TaskColor = 'RED' | 'ORANGE' | 'YELLOW' | 'GREEN' | 'TEAL' | 'BLUE' | 'PURPLE' | 'PINK';
+
 export interface TaskResponse {
   id: string;
   boardId: string;
@@ -98,7 +101,19 @@ export interface TaskResponse {
   archiveOrigin: 'INDIVIDUAL' | 'COLUMN' | null;
   createdAt: string;
   updatedAt: string;
+  /** Version del sitio de la tarea: columna, swimlane, orden y archivado (Hito 3 §3). */
   version: number;
+  /** Version de codigo y titulo. */
+  titleVersion: number;
+  /** Version de la descripcion. */
+  descriptionVersion: number;
+  color: TaskColor | null;
+}
+
+/** Una tarea con su descripcion (Hito 3 §2.5): la lectura de una tarea y las escrituras de sus datos. */
+export interface TaskDetailResponse extends TaskResponse {
+  /** HTML ya limpio por el servidor, o null sin descripcion. */
+  description: string | null;
 }
 
 /** Respuesta de las escrituras de tareas: la tarea y, separado, el contexto de la operacion. */
@@ -275,23 +290,33 @@ export class BoardApiService {
     return this.http.get<TaskResponse[]>(`${this.base}/${boardId}/tasks`);
   }
 
-  /** Una tarea activa, con su version vigente. 404 TASK_NOT_FOUND si ya no existe o esta archivada. */
-  getTask(boardId: string, taskId: string): Observable<TaskResponse> {
-    return this.http.get<TaskResponse>(`${this.base}/${boardId}/tasks/${taskId}`);
+  /** Una tarea activa, con sus versiones vigentes y su descripcion. 404 TASK_NOT_FOUND si ya no existe o esta archivada. */
+  getTask(boardId: string, taskId: string): Observable<TaskDetailResponse> {
+    return this.http.get<TaskDetailResponse>(`${this.base}/${boardId}/tasks/${taskId}`);
   }
 
-  /** Busqueda del tablero por codigo o titulo: solo tareas activas de columnas activas (especificacion §8.1). */
-  searchTasks(boardId: string, query: string): Observable<TaskResponse[]> {
-    return this.http.get<TaskResponse[]>(`${this.base}/${boardId}/tasks`, { params: { q: query.trim() } });
+  /** Una tarea archivada, con su descripcion (la ficha de solo lectura del Archivo). */
+  getArchivedTask(boardId: string, taskId: string): Observable<TaskDetailResponse> {
+    return this.http.get<TaskDetailResponse>(`${this.base}/${boardId}/tasks/archived/${taskId}`);
   }
 
   createTask(boardId: string, req: CreateTaskRequest): Observable<TaskMutationResponse> {
     return this.http.post<TaskMutationResponse>(`${this.base}/${boardId}/tasks`, req);
   }
 
-  updateTask(boardId: string, task: TaskResponse, code: string, title: string): Observable<TaskMutationResponse> {
-    return this.http.patch<TaskMutationResponse>(`${this.base}/${boardId}/tasks/${task.id}`,
-      { expectedVersion: task.version, code, title });
+  /** Codigo y titulo, con la version de codigo y titulo que se estaba editando ({@code titleVersion}). */
+  updateTask(boardId: string, taskId: string, expectedVersion: number, code: string, title: string): Observable<TaskMutationResponse> {
+    return this.http.patch<TaskMutationResponse>(`${this.base}/${boardId}/tasks/${taskId}`, { expectedVersion, code, title });
+  }
+
+  /** La descripcion entera (HTML), con la version de la descripcion que se estaba editando. Vacia la quita. */
+  updateTaskDescription(boardId: string, taskId: string, expectedVersion: number, description: string): Observable<TaskDetailResponse> {
+    return this.http.put<TaskDetailResponse>(`${this.base}/${boardId}/tasks/${taskId}/description`, { expectedVersion, description });
+  }
+
+  /** Se guarda al elegir, sin version (Hito 3 §3.1). null = sin color. */
+  updateTaskColor(boardId: string, taskId: string, color: TaskColor | null): Observable<TaskDetailResponse> {
+    return this.http.put<TaskDetailResponse>(`${this.base}/${boardId}/tasks/${taskId}/color`, { color });
   }
 
   moveTask(boardId: string, taskId: string, req: MoveTaskRequest): Observable<TaskMutationResponse> {

@@ -8,6 +8,7 @@ import { TaskArchiveComponent } from './task-archive';
 import { AuthService } from '../../core/services/auth.service';
 import { BoardApiService, BoardResponse, ColumnResponse, TaskResponse } from '../../core/services/board-api.service';
 import { memberView, testBoard } from './test-boards';
+import { lastToast } from '../../core/services/toast-testing';
 
 function column(id: string, archivedAt: string | null): ColumnResponse {
   return {
@@ -19,7 +20,8 @@ function column(id: string, archivedAt: string | null): ColumnResponse {
 function task(id: string, columnId: string, archiveOrigin: 'INDIVIDUAL' | 'COLUMN'): TaskResponse {
   return {
     id, boardId: 'b', columnId, swimlaneId: null, code: id, title: id, position: null, archived: true,
-    archivedAt: '2026-11-26T00:00:00Z', archiveOrigin, createdAt: '', updatedAt: '', version: 1
+    archivedAt: '2026-11-26T00:00:00Z', archiveOrigin, createdAt: '', updatedAt: '', version: 1, titleVersion: 0,
+    descriptionVersion: 0, color: null
   };
 }
 
@@ -72,8 +74,8 @@ describe('TaskArchiveComponent', () => {
     const a = fixture.componentInstance.tasks()[0];
     restoreTask.mockReturnValue(of({ task: a, operation: { wipWarning: true, locationChanged: true, alternativeColumnId: 'todo' } }));
     fixture.componentInstance.restore(a);
-    expect(fixture.componentInstance.notice())
-      .toBe('Tarea A restaurada. Su columna esta archivada, asi que se ha colocado en «todo». La columna supera su limite WIP.');
+    expect(lastToast()).toMatchObject({ kind: 'warning',
+      message: 'Tarea A restaurada. Su columna esta archivada, asi que se ha colocado en «todo». La columna supera su limite WIP.' });
   });
 
   it('lista las columnas archivadas y las restaura avisando del WIP', async () => {
@@ -84,8 +86,8 @@ describe('TaskArchiveComponent', () => {
     restoreColumn.mockReturnValue(of({ ...old, archivedAt: null, warning: 'WIP_LIMIT_EXCEEDED' }));
     fixture.componentInstance.restoreColumn(old);
     expect(restoreColumn).toHaveBeenCalledWith('b', old);
-    expect(fixture.componentInstance.notice())
-      .toBe('Columna old restaurada al principio del tablero. La columna supera su limite WIP.');
+    expect(lastToast()).toMatchObject({ kind: 'warning',
+      message: 'Columna old restaurada al principio del tablero. La columna supera su limite WIP.' });
   });
 
   it('si al restaurar una columna hay codigos ocupados, dice cuales', async () => {
@@ -94,8 +96,8 @@ describe('TaskArchiveComponent', () => {
       status: 409, error: { code: 'TASK_CODE_ALREADY_EXISTS', message: 'x', conflictingCodes: ['dup-1', 'dup-2'] }
     })));
     fixture.componentInstance.restoreColumn(fixture.componentInstance.archivedColumns()[0]);
-    expect(fixture.componentInstance.error())
-      .toBe('No se puede restaurar: ya hay tareas activas con los codigos dup-1, dup-2. Cambia su codigo o archivalas antes.');
+    expect(lastToast()).toMatchObject({ kind: 'error',
+      message: 'No se puede restaurar: ya hay tareas activas con los codigos dup-1, dup-2. Cambia su codigo o archivalas antes.' });
   });
 
   it('elimina una columna archivada solo tras confirmar, enviando su recuento', async () => {
@@ -110,7 +112,7 @@ describe('TaskArchiveComponent', () => {
     expect(confirmSpy).toHaveBeenLastCalledWith(
       '¿Eliminar la columna old? Se eliminaran definitivamente sus 2 tareas, activas y archivadas. No se podra deshacer.');
     expect(deleteColumn).toHaveBeenCalledWith('b', old);
-    expect(fixture.componentInstance.notice()).toBe('Columna old eliminada.');
+    expect(lastToast()).toMatchObject({ kind: 'success', message: 'Columna old eliminada.' });
     confirmSpy.mockRestore();
   });
 
@@ -139,7 +141,8 @@ describe('TaskArchiveComponent segun permisos (diseno 2b §6.2)', () => {
   }
 
   function buttons(fixture: { nativeElement: HTMLElement }): string[] {
-    return [...fixture.nativeElement.querySelectorAll('button')].map(b => b.textContent!.trim()).filter(t => t !== 'Buscar');
+    return [...fixture.nativeElement.querySelectorAll('button:not(.task-open)')].map(b => b.textContent!.trim())
+      .filter(t => t !== 'Buscar');
   }
 
   it('un Lector consulta el Archivo sin botones', async () => {
@@ -176,7 +179,7 @@ describe('TaskArchiveComponent segun permisos (diseno 2b §6.2)', () => {
     fixture.componentInstance.restore(fixture.componentInstance.tasks()[0]);
     fixture.detectChanges();
     expect(restore).toHaveBeenCalledTimes(1);
-    expect(fixture.componentInstance.error()).toContain('Ya no tienes permiso');
+    expect(lastToast()?.message).toContain('Ya no tienes permiso');
     expect(buttons(fixture)).toEqual([]);
   });
 });

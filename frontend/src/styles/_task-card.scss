@@ -2,15 +2,26 @@
 // porque la copia que sigue al puntero al arrastrar vive en <body>. Va bajo .task-card: el Archivo usa las mismas
 // clases (.task-code, .task-actions) con otra distribución.
 //
-// Barrita de color a la izquierda (--color-task; una para todas hasta el Hito 3), código y título, Archivar como icono
-// en la esquina con su tooltip, y, con la opción de «Mi cuenta», las flechas al pie. El fondo nunca se tiñe.
+// Barrita de color a la izquierda (--color-task, según el color de la tarea; gris claro sin color), código y título,
+// Archivar como icono en la esquina con su tooltip, y, con la opción de «Mi cuenta», las flechas al pie. El fondo
+// nunca se tiñe.
 
 .task-card {
+  // Fondo de la tarjeta; el buscador lo cambia a amarillo claro.
+  --task-card-bg: var(--color-surface);
+  // Grosor de la barrita: lo que mide la curva de la esquina por dentro del borde (radio menos 1 px de borde), así
+  // acaba justo donde acaba la curva (PO, 31/12/2026).
+  --task-color-bar: calc(var(--radius-md) - 1px);
+
   position: relative;
-  background: var(--color-surface);
+  // La barrita de color es parte del fondo de la propia tarjeta, dentro de su borde (PO, 31/12/2026): una franja
+  // de --task-color-bar a la izquierda y el resto del color de fondo. La recorta el mismo redondeo de la tarjeta,
+  // así que conserva sus cuatro esquinas sin ningún hueco y nada queda encima del borde.
+  background:
+    linear-gradient(to right, var(--color-task) var(--task-color-bar), var(--task-card-bg) var(--task-color-bar))
+    padding-box;
   border: 1px solid var(--color-border-soft);
-  border-left: 4px solid var(--color-task);
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
   transition: border-color 0.12s, box-shadow 0.12s;
 
@@ -22,7 +33,7 @@
     align-items: flex-start;
     gap: 0.2rem;
     width: 100%;
-    padding: 0.6rem 2.25rem 0.65rem 0.75rem;
+    padding: 0.6rem 2.25rem 0.65rem calc(0.75rem + var(--task-color-bar));
     border: none;
     border-radius: inherit;
     background: none;
@@ -51,7 +62,7 @@
   .task-actions {
     display: flex;
     gap: 0.25rem;
-    padding: 0 0.6rem 0.55rem;
+    padding: 0 0.6rem 0.55rem calc(0.6rem + var(--task-color-bar));
 
     button {
       min-width: 2rem;
@@ -126,4 +137,42 @@
 
 @media (hover: none), (pointer: coarse) {
   .task-archive { opacity: 1; }
+}
+
+// «Añadir tarea» al final de cada columna, solo sin swimlanes (PO, 31/12/2026; como en el ejemplo de Canvaso). Del
+// ancho de una tarjeta, discreto hasta pasar el ratón o llegar con el teclado. El «+» de la cabecera se queda.
+.add-task {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-subtle);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s, border-color 0.12s;
+
+  &:hover, &:focus-visible {
+    border-color: var(--color-primary-border);
+    background: var(--color-primary-soft);
+    color: var(--color-primary-text);
+  }
+}
+
+// Buscador del tablero (PO, 31/12/2026): mientras se busca, las que coinciden tienen el fondo amarillo muy claro y
+// la señalada («2 de 5») uno un poco más intenso; las que no coinciden se atenúan. La barrita de color no cambia.
+.board-grid.searching .task-card {
+  transition: opacity 0.15s;
+
+  &:not(.search-hit) { opacity: 0.35; }
+  &.search-hit { --task-card-bg: var(--color-search-hit); }
+  &.search-current { --task-card-bg: var(--color-search-current); }
 }

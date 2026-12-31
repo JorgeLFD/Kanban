@@ -1,8 +1,8 @@
 // Ficha de una tarea (rediseño visual §4.5). Global por el límite de 4 kB de estilos por componente.
 //
-// Barrita de color arriba, código y título grandes que se editan en el sitio (parecen texto y son campos), y bajo el
-// título la columna y la fecha de creación. Quedan descritos en la plantilla los huecos del Hito 3. «Nueva tarea» usa
-// la misma ventana con el formulario corto de siempre.
+// Barrita de color arriba (--color-task, según el color de la tarea), código y título grandes que se editan en el sitio
+// (parecen texto y son campos), bajo el título la columna y la fecha de creación, la fila de datos (Hito 3: color) y la
+// descripción con su editor. «Nueva tarea» usa la misma ventana con el formulario corto de siempre.
 
 .dialog.task-sheet {
   top: 10vh;
@@ -14,25 +14,27 @@
 }
 
 .task-sheet-color {
-  height: 6px;
+  height: var(--task-sheet-color-bar);
   margin: -1.5rem -1.75rem 1.25rem;
   background: var(--color-task);
 }
 
 .task-sheet-close {
   position: absolute;
-  top: 1rem;
-  right: 0.9rem;
-  width: 2rem;
-  height: 2rem;
-  font-size: 1.4rem;
+  top: 0.85rem;
+  right: 0.75rem;
+  // Un 50 % más grande que antes (2rem y 1.4rem; PO, 31/12/2026): es la única forma visible de cerrar la ficha.
+  width: 3rem;
+  height: 3rem;
+  font-size: 2.1rem;
+  line-height: 1;
 }
 
 .sheet-field {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
-  margin-right: 2rem;
+  margin-right: 2.75rem;     /* sitio para el aspa de cerrar */
 }
 
 // Campo «en el sitio»: sin recuadro hasta que se pasa el ratón o se llega con el foco.

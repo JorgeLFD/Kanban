@@ -113,7 +113,14 @@ class BoardPermissionMatrixHttpIntegrationTest {
                 .content("{\"columnId\":\"" + t.todo + "\",\"swimlaneId\":null,\"code\":\"NEW-1\",\"title\":\"t\"}")),
         TASK_UPDATE(Set.of(TASK_EDIT), null, t -> patch("/api/boards/{b}/tasks/{t}", t.boardId, t.taskA)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"expectedVersion\":" + t.version("task", t.taskA) + ",\"code\":\"A-2\",\"title\":\"Otro\"}")),
+                .content("{\"expectedVersion\":" + t.dataVersion("title_version", t.taskA) + ",\"code\":\"A-2\",\"title\":\"Otro\"}")),
+        /** Hito 3, unidad 3-1: descripción y color piden {@code TASK_EDIT} (criterio 1). */
+        TASK_DESCRIPTION(Set.of(TASK_EDIT), null, t -> put("/api/boards/{b}/tasks/{t}/description", t.boardId, t.taskA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedVersion\":" + t.dataVersion("description_version", t.taskA)
+                        + ",\"description\":\"<p><strong>Hola</strong></p>\"}")),
+        TASK_COLOR(Set.of(TASK_EDIT), null, t -> put("/api/boards/{b}/tasks/{t}/color", t.boardId, t.taskA)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"color\":\"GREEN\"}")),
         TASK_MOVE(Set.of(BoardPermission.TASK_MOVE), null, t -> post("/api/boards/{b}/tasks/{t}/move", t.boardId, t.taskA)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"expectedVersion\":" + t.version("task", t.taskA) + ",\"columnId\":\"" + t.doing
@@ -396,6 +403,10 @@ class BoardPermissionMatrixHttpIntegrationTest {
     }
 
     String v(String table, UUID id) { return Long.toString(version(table, id)); }
+
+    long dataVersion(String column, UUID task) {
+        return jdbc.queryForObject("select " + column + " from task where id = ?", Long.class, task);
+    }
 
     long count(String sql, UUID id) { return jdbc.queryForObject(sql, Long.class, id); }
 

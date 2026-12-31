@@ -241,7 +241,7 @@ Criterio: la barrita es un elemento gráfico sin texto, así que se pide **3 : 1
 |---|---|---|---|---|
 | Rojo | `RED` | `#d92d20` | 4,8 : 1 | 4,1 : 1 |
 | Naranja | `ORANGE` | `#dd5a0b` | 3,8 : 1 | 3,2 : 1 |
-| Amarillo | `YELLOW` | `#ad7f00` | 3,6 : 1 | 3,1 : 1 |
+| Amarillo | `YELLOW` | `#fec706` (el de los botones, `--color-brand`) [PO-2] | 1,6 : 1 | 1,3 : 1 |
 | Verde | `GREEN` | `#1a8a45` | 4,4 : 1 | 3,7 : 1 |
 | Turquesa | `TEAL` | `#0f8a80` | 4,2 : 1 | 3,6 : 1 |
 | Azul | `BLUE` | `#2563eb` | 5,2 : 1 | 4,4 : 1 |
@@ -250,7 +250,7 @@ Criterio: la barrita es un elemento gráfico sin texto, así que se pide **3 : 1
 | Sin color | `null` | `#b3bccb` (gris claro, `--color-neutral-strong`) | 1,9 : 1 | — |
 
 - **Sin color pasa a gris claro [PO-1].** Hoy la barrita de todas es el amarillo de marca (`#fec706`, 1,6 : 1), que se confundiría con el «Amarillo» de la paleta. El gris claro no llega a 3 : 1 a propósito: «sin color» no es información, y así las tareas con color destacan.
-- El amarillo de la paleta tiene que ser oscuro (mostaza) para llegar a 3 : 1; el amarillo de marca no sirve como color de tarea.
+- **El amarillo es el de los botones [PO-2, 31/12/2026].** Al principio era mostaza (`#ad7f00`) para llegar a 3 : 1; al verlo en la app el PO lo encontró demasiado oscuro y pidió el amarillo de marca. No llega a 3 : 1, pero se distingue por su tono y el color no significa nada (PO 3).
 - Rojo y rosa, o verde y turquesa, se parecen en luminosidad y se distinguen por el tono. Se acepta porque el color no significa nada (PO 3) y cada muestra lleva su nombre al pasar el ratón y para los lectores de pantalla.
 - El rojo de «Vencida» es `--color-danger` (`#b42318`), no el rojo de la paleta.
 - En `_tokens.scss`: `--task-color-red` … `--task-color-pink` y `--task-color-none`. La tarjeta y la ficha ponen `--color-task` según `task.color`. El fondo no cambia (criterio 3).
@@ -353,6 +353,7 @@ Pruebas HTTP sin `@Transactional`, contra el PostgreSQL de Testcontainers (ADR-0
 | # | Pregunta | Decisión |
 |---|---|---|
 | **PO-1** | ¿Cómo se ve la barrita de una tarea «sin color», si la paleta ya tiene un «Amarillo»? | **Gris claro** (31/12/2026), en lugar del amarillo de marca de hoy. Anotado en la especificación, §5. |
+| **PO-2** | El amarillo mostaza de la paleta se ve demasiado oscuro. | **El amarillo de los botones** (`#fec706`, 31/12/2026), aunque no llegue a 3 : 1. Visto en la app real durante la 3-1. |
 
 ## 13. Fuera de este diseño y riesgos
 

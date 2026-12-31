@@ -1,0 +1,177 @@
+<!--
+  Ficha de una tarea (diseño del Hito 3, §7). Al abrirla el foco entra en ella y, al cerrarla, vuelve a la tarjeta
+  (cdkTrapFocus). ×, Escape o pulsar fuera la cierran, y si hay algo escrito sin guardar se pregunta antes. Cada parte
+  que se escribe tiene su «Guardar»; el color se guarda al elegirlo.
+-->
+<div class="dialog-backdrop" (click)="requestClose()"></div>
+<div class="dialog task-sheet" role="dialog" aria-modal="true" aria-labelledby="task-form-title" cdkTrapFocus
+     [cdkTrapFocusAutoCapture]="true" (keydown.escape)="requestClose()" [style.--color-task]="colorValue()">
+  <div class="task-sheet-color" aria-hidden="true"></div>
+  <!-- Al abrir, el foco va aquí y no al código: sin teclado en el móvil ni recuadro sobre el código. -->
+  <h2 id="task-form-title" class="visually-hidden" tabindex="-1" cdkFocusInitial>{{ editable() ? 'Editar tarea' : 'Tarea' }}</h2>
+
+  @if (error()) {
+    <div class="alert alert-error" role="alert">{{ error() }}</div>
+  }
+
+  <!-- Código y título (una parte): se editan en el sitio, parecen texto y son campos con su etiqueta (R8). -->
+  <form class="sheet-part" [formGroup]="titleForm" (ngSubmit)="saveTitle()">
+    <div class="sheet-field">
+      <label class="visually-hidden" for="task-code">Código</label>
+      <input id="task-code" class="sheet-input sheet-code" formControlName="code" maxlength="64" autocomplete="off"
+             [readOnly]="!editable()" (input)="startTitleDraft()" (keydown.escape)="titleEscape($event)"
+             [attr.aria-invalid]="titleForm.controls.code.touched && titleForm.controls.code.invalid" />
+      @if (titleForm.controls.code.touched && titleForm.controls.code.invalid) {
+        <span class="field-error">El código es obligatorio (máximo 64 caracteres).</span>
+      }
+    </div>
+    <div class="sheet-field">
+      <label class="visually-hidden" for="task-title">Título</label>
+      <!-- Crece con el texto; Intro guarda en lugar de saltar de linea. -->
+      <textarea id="task-title" class="sheet-input sheet-title" formControlName="title" maxlength="255" rows="1"
+                [readOnly]="!editable()" (input)="startTitleDraft()" (keydown.enter)="titleEnter($event)"
+                (keydown.escape)="titleEscape($event)"
+                [attr.aria-invalid]="titleForm.controls.title.touched && titleForm.controls.title.invalid"></textarea>
+      @if (titleForm.controls.title.touched && titleForm.controls.title.invalid) {
+        <span class="field-error">El título es obligatorio (máximo 255 caracteres).</span>
+      }
+    </div>
+    @if (titleDraft()) {
+      <div class="sheet-part-actions">
+        <button class="btn btn-sm" type="button" (click)="cancelTitle()">Cancelar</button>
+        <button class="btn btn-sm btn-primary" type="submit" [disabled]="titleSaving()">Guardar</button>
+      </div>
+    }
+  </form>
+
+  <p class="task-sheet-meta">
+    <span class="task-sheet-column"><span class="visually-hidden">Columna: </span>{{ columnName() }}</span>
+    <span class="task-sheet-created">Creada el {{ formatDay(current()?.createdAt) }}</span>
+    @if (swimlaneName(); as lane) {
+      <span>Swimlane: {{ lane }}</span>
+    }
+  </p>
+
+  <!-- Fila de datos (Hito 3 §5): color. Prioridad, fecha límite y responsables llegarán en las siguientes unidades. -->
+  <div class="sheet-data">
+    <div class="sheet-data-item">
+      <span class="sheet-data-label" id="task-color-label">Color</span>
+      @if (editable()) {
+        <div class="color-picker" role="radiogroup" aria-labelledby="task-color-label" (keydown)="colorKeydown($event)">
+          @for (option of colors; track option.label) {
+            <button type="button" role="radio" class="color-swatch" [class.none]="option.code === null"
+                    [attr.aria-checked]="isColor(option)" [attr.aria-label]="option.label" [title]="option.label"
+                    [tabIndex]="isColor(option) ? 0 : -1" [disabled]="colorSaving()"
+                    [style.--swatch]="swatchValue(option)" (click)="chooseColor(option)"></button>
+          }
+        </div>
+      } @else {
+        <span class="sheet-data-value">
+          <span class="color-dot" [class.none]="color() === null" [style.--swatch]="colorValue()" aria-hidden="true"></span>
+          {{ colorLabel() }}
+        </span>
+      }
+    </div>
+  </div>
+
+  <!-- Descripción (Hito 3 §4): texto con formato limitado bajo el título. -->
+  <section class="sheet-description" aria-labelledby="task-description-label">
+    <h3 id="task-description-label" class="sheet-section-title">Descripción</h3>
+    @if (!descriptionDraft()) {
+      @if (current()?.description; as html) {
+        @if (editable()) {
+          <!-- Pulsar en el texto lo edita; un enlace se abre (en otra pestaña) sin editar. -->
+          <div class="description-view editable" [innerHTML]="html" (click)="editDescriptionFromText($event)"></div>
+          <button class="btn btn-sm description-edit" type="button" (click)="startDescription()"
+                  [disabled]="editorLoading()">Editar la descripción</button>
+        } @else {
+          <div class="description-view" [innerHTML]="html"></div>
+        }
+      } @else if (editable()) {
+        <button class="description-add" type="button" (click)="startDescription()" [disabled]="editorLoading() || !loaded()">
+          Añadir una descripción
+        </button>
+      } @else if (loaded()) {
+        <p class="description-empty">Sin descripción.</p>
+      }
+      @if (editorLoading()) {
+        <p class="description-loading" role="status">Cargando el editor…</p>
+      }
+    }
+    @if (editable()) {
+      @if (descriptionDraft()) {
+        <div class="description-toolbar" role="toolbar" aria-label="Formato de la descripción">
+          <button type="button" (mousedown)="$event.preventDefault()" (click)="bold()" [attr.aria-pressed]="toolbar().bold"
+                  aria-label="Negrita" title="Negrita (Ctrl+B)"><strong aria-hidden="true">N</strong></button>
+          <button type="button" (mousedown)="$event.preventDefault()" (click)="italic()" [attr.aria-pressed]="toolbar().italic"
+                  aria-label="Cursiva" title="Cursiva (Ctrl+I)"><em aria-hidden="true">C</em></button>
+          <button type="button" (mousedown)="$event.preventDefault()" (click)="bulletList()"
+                  [attr.aria-pressed]="toolbar().bulletList" aria-label="Lista con viñetas" title="Lista con viñetas">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <circle cx="5" cy="7" r="1.4" /><circle cx="5" cy="12" r="1.4" /><circle cx="5" cy="17" r="1.4" />
+              <path d="M9.5 7h10M9.5 12h10M9.5 17h10" />
+            </svg>
+          </button>
+          <button type="button" (mousedown)="$event.preventDefault()" (click)="orderedList()"
+                  [attr.aria-pressed]="toolbar().orderedList" aria-label="Lista numerada" title="Lista numerada">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M4 5.5h1.5V10M4 10h3M4 14.5c.4-.6 1-1 1.7-1 .9 0 1.4.6 1.4 1.3 0 1.2-3.1 2.2-3.1 3.7h3.1" />
+              <path d="M10.5 7h9M10.5 12h9M10.5 17h9" />
+            </svg>
+          </button>
+          <button type="button" (mousedown)="$event.preventDefault()" (click)="toggleLink()"
+                  [attr.aria-pressed]="toolbar().link" [attr.aria-expanded]="linkOpen()" aria-label="Enlace" title="Enlace">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+              <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+            </svg>
+          </button>
+        </div>
+        @if (linkOpen()) {
+          <form class="description-link" [formGroup]="linkForm" (ngSubmit)="applyLink()" (keydown.escape)="linkEscape($event)">
+            <label for="description-link-url">Dirección del enlace</label>
+            <div class="description-link-row">
+              <input #linkInput id="description-link-url" class="input" type="url" formControlName="url"
+                     placeholder="https://" autocomplete="off" [attr.aria-invalid]="linkError() !== null"
+                     [attr.aria-describedby]="linkError() ? 'description-link-error' : null" />
+              <button class="btn btn-sm btn-primary" type="submit">Aplicar</button>
+              @if (toolbar().link) {
+                <button class="btn btn-sm" type="button" (click)="removeLink()">Quitar enlace</button>
+              }
+            </div>
+            @if (linkError()) {
+              <span id="description-link-error" class="field-error">{{ linkError() }}</span>
+            }
+          </form>
+        }
+      }
+      <!-- Aquí se monta el editor al empezar a editar; vacío no ocupa sitio. -->
+      <div #editorHost class="description-editor" [class.active]="descriptionDraft()" [class.too-long]="descriptionTooLong()"
+           (keydown.escape)="descriptionEscape($event)"></div>
+      @if (descriptionDraft()) {
+        <div class="description-footer">
+          <span class="description-counter" [class.too-long]="descriptionTooLong()" aria-live="polite">
+            @if (descriptionTooLong()) {
+              La descripción tiene {{ descriptionLength() }} caracteres; el máximo es {{ maxDescription }}.
+            } @else {
+              {{ descriptionLength() }} / {{ maxDescription }}
+            }
+          </span>
+          <div class="sheet-part-actions">
+            <button class="btn btn-sm" type="button" (click)="cancelDescription()">Cancelar</button>
+            <button class="btn btn-sm btn-primary" type="button" (click)="saveDescription()"
+                    [disabled]="descriptionSaving() || descriptionTooLong()">Guardar</button>
+          </div>
+        </div>
+      }
+    }
+  </section>
+
+  <!-- Hito 3: apartado de comentarios (unidad 3-4). -->
+
+  <!-- Solo el aspa cierra (PO, 31/12/2026: el botón «Cerrar» sobraba); también Escape y pulsar fuera. Último en el
+       orden del tabulador; se ve arriba a la derecha. -->
+  <button class="btn-icon task-sheet-close" type="button" (click)="requestClose()" aria-label="Cerrar la ficha">
+    <span aria-hidden="true">&times;</span>
+  </button>
+</div>

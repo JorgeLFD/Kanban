@@ -38,7 +38,8 @@ class TaskServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new TaskService(tasks, access, columns, swimlanes, entityManager);
+        service = new TaskService(tasks, access, columns, swimlanes, entityManager,
+                new com.kanban.boards.service.TaskDescriptionSanitizer());
     }
 
     @Test
@@ -104,6 +105,10 @@ class TaskServiceTest {
             public Instant getCreatedAt() { return Instant.EPOCH; }
             public Instant getUpdatedAt() { return Instant.EPOCH; }
             public long getVersion() { return 0; }
+            public long getTitleVersion() { return 0; }
+            public long getDescriptionVersion() { return 0; }
+            public String getColor() { return null; }
+            public String getDescription() { return null; }
         };
     }
 }

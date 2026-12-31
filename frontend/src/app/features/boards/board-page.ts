@@ -1,4 +1,5 @@
-import { ChangeDetectorRef, Component, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
@@ -19,12 +20,13 @@ import {
 import { ApiErrorService } from '../../core/services/api-error.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BoardEvent, BoardRealtimeService } from '../../core/services/board-realtime.service';
-import { FlashMessageService } from '../../core/services/flash-message.service';
+import { ToastService } from '../../core/services/toast.service';
 import { screenBreadcrumb } from '../../core/services/breadcrumb.service';
-import { oneLine } from '../../shared/one-line';
-import { formatDay } from '../../shared/format-date';
 import { OverlayScrollDirective } from '../../shared/overlay-scroll';
 import { BoardMembersComponent } from './board-members';
+import { TaskSheetComponent } from './task-sheet/task-sheet';
+import { taskColorValue } from '../../shared/task-colors';
+import { searchMatches, searchStatus } from './board-search';
 import {
   BoardPermission, PERMISSION_LOST_MESSAGE, can, canArchiveColumn, canDeleteColumn, canManageMembers, canRestoreBoard,
   isReadOnlyFor
@@ -40,8 +42,10 @@ export interface BoardCell {
   swimlaneId: string | null;
 }
 
-/** Ficha de una tarea: crear, editar o, sin permiso de edicion, solo consultarla (Lector y ADMIN). */
-type TaskForm = { mode: 'create'; columnId: string } | { mode: 'edit'; task: TaskResponse } | { mode: 'view'; task: TaskResponse };
+/** Formulario corto de «Nueva tarea»: solo código, título y swimlane (especificación del Hito 3, §3). */
+interface TaskForm {
+  columnId: string;
+}
 type BoardElementForm = { mode: 'column'; column: ColumnResponse } | { mode: 'swimlane'; swimlane: SwimlaneResponse }
   | { mode: 'board' };
 
@@ -58,18 +62,17 @@ const STALE_CODES = ['RESOURCE_VERSION_CONFLICT', 'TASK_NOT_FOUND', 'COLUMN_NOT_
 /** Avisos de miembros (diseno 2b §5.1): ademas del tablero, se relee la lista de miembros si esta abierta. */
 const MEMBER_EVENTS = ['MEMBER_ADDED', 'MEMBER_PERMISSIONS_CHANGED', 'MEMBER_REMOVED', 'MEMBER_LEFT', 'OWNERSHIP_TRANSFERRED'];
 
-/** Choque al guardar la ficha de una tarea: la ficha ya muestra lo que guardo la otra persona. */
-export const TASK_CHANGED_MESSAGE =
-  'Otra persona ha cambiado esta tarea mientras la editabas. Abajo tienes lo que guardó; tus cambios no se han guardado.';
-
-/** Se muestra en la lista de tableros al volver porque quien miraba dejo de ser miembro (especificacion 2b §6). */
+/** Aviso al volver a la lista porque quien miraba dejo de ser miembro (especificacion 2b §6). */
 export const NO_LONGER_MEMBER_MESSAGE = 'Ya no eres miembro de este tablero.';
+
+/** La operación se hizo, pero la columna queda por encima de su límite flexible: es una advertencia, no un error. */
+export const WIP_WARNING_MESSAGE = 'Operación realizada, pero la columna supera su límite WIP.';
 
 @Component({
   selector: 'app-board-page',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink, NgTemplateOutlet, CdkDropListGroup, CdkDropList, CdkDrag, CdkScrollable, CdkConnectedOverlay,
-    CdkTrapFocus, BoardMembersComponent, OverlayScrollDirective],
+    CdkTrapFocus, BoardMembersComponent, OverlayScrollDirective, TaskSheetComponent],
   templateUrl: './board-page.html',
   styleUrl: './board-page.scss',
   providers: [BoardRealtimeService]
@@ -81,12 +84,12 @@ export class BoardPageComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly router = inject(Router);
-  private readonly flash = inject(FlashMessageService);
+  private readonly toast = inject(ToastService);
   /** Ruta de la barra superior: «Tableros › nombre del tablero». */
   private readonly setBreadcrumb = screenBreadcrumb();
   readonly realtime = inject(BoardRealtimeService);
-  /** Fecha corta en español para la ficha («Creada el 21 dic 2026»). */
-  readonly formatDay = formatDay;
+  /** Barrita de color de la tarjeta (Hito 3 §5): sin color, gris claro. */
+  readonly taskColorValue = taskColorValue;
 
   /** Parametro de ruta /boards/:boardId. */
   readonly boardId = input.required<string>();
@@ -97,14 +100,14 @@ export class BoardPageComponent implements OnInit {
   readonly tasks = signal<TaskResponse[]>([]);
   readonly loading = signal(true);
   readonly busy = signal(false);
-  readonly error = signal<string | null>(null);
-  readonly notice = signal<string | null>(null);
   readonly taskForm = signal<TaskForm | null>(null);
-  /** Error al guardar la ficha de la tarea: se muestra dentro de la ficha, no en la pantalla de debajo. */
+  /** Error al crear la tarea: se muestra dentro del formulario, no en la pantalla de debajo. */
   readonly taskFormError = signal<string | null>(null);
+  /** Tarea con la ficha abierta (TaskSheetComponent); null si no hay ninguna. */
+  readonly openedTask = signal<TaskResponse | null>(null);
+  private readonly taskSheet = viewChild(TaskSheetComponent);
   readonly boardElementForm = signal<BoardElementForm | null>(null);
   /** Resultado de la busqueda del tablero; null mientras no se busca. */
-  readonly searchResults = signal<TaskResponse[] | null>(null);
   /** Hay una tarjeta en el aire: se muestra «Sin asignar» aunque este vacio, para poder soltarla alli. */
   readonly dragging = signal(false);
   /** Llego un aviso de cambio durante el arrastre. */
@@ -175,6 +178,79 @@ export class BoardPageComponent implements OnInit {
   readonly boardSettingsForm = this.fb.nonNullable.group({ name: ['', [Validators.required, Validators.maxLength(255)]] });
   readonly searchForm = this.fb.nonNullable.group({ q: [''] });
 
+  // ------------------------------------------------------------------ buscador (PO, 31/12/2026)
+  // Marca en el tablero las tarjetas que coinciden mientras se escribe, y atenúa las demás; Intro y las flechas van de
+  // una a otra, llevando el tablero hasta ella. Sin lista aparte. Busca en lo que ya está cargado (board-search.ts).
+
+  private readonly injector = inject(Injector);
+  private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly searchQuery = toSignal(this.searchForm.controls.q.valueChanges, { initialValue: '' });
+  /**
+   * Tarjetas que coinciden, en el orden en que se leen: swimlane a swimlane y, en cada uno, columna a columna de
+   * arriba abajo. Sin swimlanes, columna a columna.
+   */
+  readonly searchHits = computed(() => {
+    const columns = this.sortedColumns();
+    const ordered = this.rows().flatMap(row => columns.flatMap(column => this.tasksIn(column.id, row.id)));
+    return searchMatches(ordered, this.searchQuery());
+  });
+  readonly searching = computed(() => this.searchQuery().trim().length > 0);
+  private readonly hitIds = computed(() => new Set(this.searchHits().map(t => t.id)));
+  /** La que está señalada ahora («2 de 5»). */
+  private readonly currentHitIndex = signal(0);
+  readonly currentHit = computed(() => {
+    const hits = this.searchHits();
+    return hits.length ? hits[Math.min(this.currentHitIndex(), hits.length - 1)] : null;
+  });
+  readonly searchStatus = computed(() =>
+    searchStatus(Math.min(this.currentHitIndex(), Math.max(0, this.searchHits().length - 1)), this.searchHits().length, this.searchQuery()));
+
+  isSearchHit(task: TaskResponse): boolean {
+    return this.hitIds().has(task.id);
+  }
+
+  isCurrentHit(task: TaskResponse): boolean {
+    return this.currentHit()?.id === task.id;
+  }
+
+  /** Al escribir se señala la primera que coincide. */
+  onSearchInput(): void {
+    this.currentHitIndex.set(0);
+    this.revealCurrentHit();
+  }
+
+  /** Intro o ↓: la siguiente; Mayúsculas+Intro o ↑: la anterior. Da la vuelta al llegar al final. */
+  nextHit(step: 1 | -1 = 1): void {
+    const total = this.searchHits().length;
+    if (!total) return;
+    this.currentHitIndex.update(i => (Math.min(i, total - 1) + step + total) % total);
+    this.revealCurrentHit();
+  }
+
+  searchKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Enter' || event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.nextHit(event.key === 'ArrowUp' || (event.key === 'Enter' && event.shiftKey) ? -1 : 1);
+    } else if (event.key === 'Escape' && this.searching()) {
+      event.preventDefault();
+      this.clearSearch();
+    }
+  }
+
+  clearSearch(): void {
+    this.searchForm.reset({ q: '' });
+    this.currentHitIndex.set(0);
+  }
+
+  /** Lleva el tablero (y la columna, si se desplaza por su cuenta) hasta la tarjeta señalada, sin quitar el cursor del buscador. */
+  private revealCurrentHit(): void {
+    afterNextRender(() => {
+      const card = this.host.nativeElement.querySelector('.task-card.search-current') as HTMLElement | null;
+      const smooth = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      card?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
+    }, { injector: this.injector });
+  }
+
   ngOnInit(): void {
     this.reload();
     this.connectRealtime();
@@ -207,6 +283,12 @@ export class BoardPageComponent implements OnInit {
     // Diseno 2b §5.1: los avisos de miembros cambian la lista y, si tocan a quien mira, sus permisos (que llegan con
     // el tablero). La lista se relee aunque haya una tarjeta en el aire: no esta debajo.
     if (MEMBER_EVENTS.includes(event.type)) this.membersDialog()?.reload();
+    // Hito 3 §6: la ficha abierta relee su tarea si el aviso es de ella o de miembros (puede haber perdido el permiso).
+    // Lo que se está escribiendo no se toca. Va antes del arrastre: la ficha no está debajo de la tarjeta.
+    const opened = this.openedTask();
+    if (opened && (event.entityId === opened.id || event.payload?.['taskId'] === opened.id || MEMBER_EVENTS.includes(event.type))) {
+      this.taskSheet()?.refresh();
+    }
     // Con una tarjeta en el aire no se repinta el tablero debajo: se relee al soltarla.
     if (this.dragging()) {
       this.reloadAfterDrag = true;
@@ -237,7 +319,9 @@ export class BoardPageComponent implements OnInit {
     this.gone = true;
     this.realtime.disconnect();
     this.membersOpen.set(false);
-    this.flash.set(message);
+    // Los avisos viven en la raíz: este se sigue viendo en la lista de tableros.
+    if (message === NO_LONGER_MEMBER_MESSAGE) this.toast.warning(message);
+    else this.toast.success(message);
     void this.router.navigate(['/']);
   }
 
@@ -253,7 +337,7 @@ export class BoardPageComponent implements OnInit {
       this.leaveScreen(NO_LONGER_MEMBER_MESSAGE);
       return;
     }
-    this.error.set(this.apiError.getMessage(err));
+    this.toast.error(this.apiError.getMessage(err));
     this.loading.set(false);
   }
 
@@ -273,7 +357,6 @@ export class BoardPageComponent implements OnInit {
         this.swimlanes.set(data.swimlanes);
         this.tasks.set(data.tasks);
         this.loading.set(false);
-        if (this.searchResults() !== null) this.search();
       },
       error: (err: HttpErrorResponse) => this.handleReadError(err)
     });
@@ -282,7 +365,6 @@ export class BoardPageComponent implements OnInit {
   // ------------------------------------------------------------------ miembros (especificacion 2b §6 y §7)
 
   openMembers(): void {
-    this.clearMessages();
     this.membersOpen.set(true);
   }
 
@@ -304,7 +386,7 @@ export class BoardPageComponent implements OnInit {
         this.leaving = false;
         this.busy.set(false);
         this.closeMembers();
-        this.error.set(this.apiError.getMessage(err));
+        this.toast.error(this.apiError.getMessage(err));
         this.reload();
       }
     });
@@ -322,56 +404,11 @@ export class BoardPageComponent implements OnInit {
     return moveTarget(task, direction, this.columns(), this.groups()) !== null;
   }
 
-  // ------------------------------------------------------------------ busqueda (especificacion §8.1)
-
-  /** Busca por codigo o titulo entre las tareas activas; con el campo vacio, cierra los resultados. */
-  search(): void {
-    const q = this.searchForm.getRawValue().q.trim();
-    if (!q) {
-      this.searchResults.set(null);
-      return;
-    }
-    this.api.searchTasks(this.boardId(), q).subscribe({
-      next: tasks => this.searchResults.set(tasks),
-      error: (err: HttpErrorResponse) => this.error.set(this.apiError.getMessage(err))
-    });
-  }
-
-  clearSearch(): void {
-    this.searchForm.reset({ q: '' });
-    this.searchResults.set(null);
-  }
-
-  /** Ubicacion de un resultado: columna y swimlane, o «Sin asignar». */
-  location(task: TaskResponse): string {
-    const column = this.columns().find(c => c.id === task.columnId)?.name ?? '';
-    const lane = task.swimlaneId ? this.swimlanes().find(l => l.id === task.swimlaneId)?.name : null;
-    return `${column} · ${lane ?? 'Sin asignar'}`;
-  }
-
   // ------------------------------------------------------------------ formulario de tarea
 
   openCreate(columnId: string, swimlaneId: string | null = null): void {
     this.form.reset({ code: '', title: '', swimlaneId: swimlaneId ?? '' });
-    this.taskForm.set({ mode: 'create', columnId });
-    this.clearMessages();
-  }
-
-  openEdit(task: TaskResponse): void {
-    this.form.reset({ code: task.code, title: task.title, swimlaneId: task.swimlaneId ?? '' });
-    this.taskForm.set({ mode: 'edit', task });
-    this.clearMessages();
-  }
-
-  /** Pulsar una tarjeta: con permiso se edita; sin el (Lector, ADMIN, tablero archivado), se consulta. */
-  openTask(task: TaskResponse): void {
-    if (this.canEditTasks()) {
-      this.openEdit(task);
-      return;
-    }
-    this.form.reset({ code: task.code, title: task.title, swimlaneId: task.swimlaneId ?? '' });
-    this.taskForm.set({ mode: 'view', task });
-    this.clearMessages();
+    this.taskForm.set({ columnId });
   }
 
   closeForm(): void {
@@ -386,19 +423,16 @@ export class BoardPageComponent implements OnInit {
       wipMode: column.wipMode
     });
     this.boardElementForm.set({ mode: 'column', column });
-    this.clearMessages();
   }
 
   openSwimlaneSettings(swimlane: SwimlaneResponse): void {
     this.swimlaneSettingsForm.reset({ name: swimlane.name });
     this.boardElementForm.set({ mode: 'swimlane', swimlane });
-    this.clearMessages();
   }
 
   openBoardSettings(): void {
     this.boardSettingsForm.reset({ name: this.board()?.name ?? '' });
     this.boardElementForm.set({ mode: 'board' });
-    this.clearMessages();
   }
 
   submitBoardSettings(): void {
@@ -408,7 +442,6 @@ export class BoardPageComponent implements OnInit {
       return;
     }
     const name = this.boardSettingsForm.getRawValue().name.trim();
-    this.clearMessages();
     if (name === board.name) {
       this.closeBoardElementForm();
       return;
@@ -420,7 +453,6 @@ export class BoardPageComponent implements OnInit {
   archiveBoard(): void {
     const board = this.board();
     if (!board || !confirm(`¿Archivar el tablero ${board.name}? Quedara en solo lectura hasta que lo restaures.`)) return;
-    this.clearMessages();
     this.run(this.api.archiveBoard(board), () => this.closeBoardElementForm(), 'Tablero archivado: ahora es de solo lectura.',
       () => this.closeBoardElementForm());
   }
@@ -428,7 +460,6 @@ export class BoardPageComponent implements OnInit {
   restoreBoard(): void {
     const board = this.board();
     if (!board) return;
-    this.clearMessages();
     this.run(this.api.restoreBoard(board), undefined, 'Tablero restaurado.');
   }
 
@@ -450,7 +481,6 @@ export class BoardPageComponent implements OnInit {
     const { index, count } = this.elementIndex();
     const position = index + step;
     if (!current || current.mode === 'board' || index < 0 || position < 0 || position >= count) return;
-    this.clearMessages();
     const request = current.mode === 'column'
       ? this.api.reorderColumn(this.boardId(), current.column, position)
       : this.api.reorderSwimlane(this.boardId(), current.swimlane, position);
@@ -473,7 +503,6 @@ export class BoardPageComponent implements OnInit {
     const limit = values.wipLimit;
     const renamed = name !== column.name;
     const wipChanged = limit !== column.wipLimit || values.wipMode !== column.wipMode;
-    this.clearMessages();
     if (!renamed && !wipChanged) {
       this.closeBoardElementForm();
       return;
@@ -481,7 +510,7 @@ export class BoardPageComponent implements OnInit {
     // Nombre y WIP son dos endpoints distintos. Se comprueba antes el limite para no dejar el nombre cambiado
     // y el WIP rechazado; el servidor lo vuelve a comprobar bajo el lock del tablero.
     if (limit !== null && limit < column.activeTaskCount) {
-      this.error.set(`El limite no puede ser menor que las ${column.activeTaskCount} tareas activas de la columna.`);
+      this.toast.error(`El limite no puede ser menor que las ${column.activeTaskCount} tareas activas de la columna.`);
       return;
     }
     const request = renamed && wipChanged
@@ -497,7 +526,6 @@ export class BoardPageComponent implements OnInit {
   archiveColumn(): void {
     const current = this.boardElementForm();
     if (!current || current.mode !== 'column' || !confirm(`¿Archivar la columna ${current.column.name}? Dejara de verse en el tablero.`)) return;
-    this.clearMessages();
     this.run(this.api.archiveColumn(this.boardId(), current.column), () => this.closeBoardElementForm(), 'Columna archivada.',
       () => this.closeBoardElementForm());
   }
@@ -508,7 +536,6 @@ export class BoardPageComponent implements OnInit {
     if (!current || current.mode !== 'column') return;
     const column = current.column;
     if (!confirm(deleteColumnQuestion(column))) return;
-    this.clearMessages();
     this.run(this.api.deleteColumn(this.boardId(), column), () => this.closeBoardElementForm(), `Columna ${column.name} eliminada.`,
       () => this.closeBoardElementForm());
   }
@@ -518,7 +545,6 @@ export class BoardPageComponent implements OnInit {
     if (!current || current.mode !== 'swimlane') return;
     const swimlane = current.swimlane;
     if (!confirm(deleteSwimlaneQuestion(swimlane))) return;
-    this.clearMessages();
     this.run(this.api.deleteSwimlane(this.boardId(), swimlane), () => this.closeBoardElementForm(),
       `Swimlane ${swimlane.name} eliminado.`, () => this.closeBoardElementForm());
   }
@@ -529,78 +555,51 @@ export class BoardPageComponent implements OnInit {
       this.swimlaneSettingsForm.markAllAsTouched();
       return;
     }
-    this.clearMessages();
     this.run(this.api.updateSwimlane(this.boardId(), current.swimlane, this.swimlaneSettingsForm.getRawValue().name.trim()),
       () => this.closeBoardElementForm(), 'Swimlane actualizado.', () => this.closeBoardElementForm());
   }
 
   formColumnName(): string {
     const form = this.taskForm();
-    const columnId = form?.mode === 'create' ? form.columnId : form?.task.columnId;
-    return this.columns().find(c => c.id === columnId)?.name ?? '';
+    return this.columns().find(c => c.id === form?.columnId)?.name ?? '';
   }
 
-  /** Swimlane de la tarea consultada o editada. */
-  formSwimlaneName(): string {
-    const form = this.taskForm();
-    if (!form || form.mode === 'create') return '';
-    return this.swimlanes().find(l => l.id === form.task.swimlaneId)?.name ?? 'Sin asignar';
-  }
-
+  /** Crea la tarea con el formulario corto. Si falla, el aviso sale dentro y el formulario sigue abierto (Rev18 §12.4). */
   submitTask(): void {
     const form = this.taskForm();
     if (!form || this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
-    if (form.mode === 'view') return;
-    const { code, swimlaneId } = this.form.getRawValue();
-    // El titulo de la ficha es un cuadro de varias lineas: un salto de linea pegado se guarda como un espacio.
-    const title = oneLine(this.form.getRawValue().title);
-    const request = form.mode === 'create'
-      ? this.api.createTask(this.boardId(), { columnId: form.columnId, swimlaneId: swimlaneId || null, code, title })
-      : this.api.updateTask(this.boardId(), form.task, code, title);
+    const { code, title, swimlaneId } = this.form.getRawValue();
     this.taskFormError.set(null);
-    // Rev18 §12.4: si falla, la ficha sigue abierta con el aviso dentro y sin reintentar. Si otra persona cambio la
-    // tarea antes, la ficha se rellena con lo que guardo esa persona (y su version), para decidir sobre el dato vigente.
-    this.run(request, () => this.closeForm(), form.mode === 'create' ? 'Tarea creada.' : 'Tarea actualizada.',
-      undefined, err => this.taskSaveFailed(form, err));
+    this.run(this.api.createTask(this.boardId(), { columnId: form.columnId, swimlaneId: swimlaneId || null, code, title }),
+      () => this.closeForm(), 'Tarea creada.', undefined, err => this.createFailed(err));
   }
 
-  /**
-   * Intro en el titulo de la ficha guarda, como en un campo de una linea, en lugar de saltar de linea. En una ficha de
-   * solo lectura submitTask() no envia nada.
-   */
-  titleEnter(event: Event): void {
-    event.preventDefault();
-    this.submitTask();
-  }
-
-  /** La ficha de la tarea no se pudo guardar: aviso dentro de la ficha y, si el dato cambio, el dato vigente. */
-  private taskSaveFailed(form: TaskForm, err: HttpErrorResponse): void {
-    if (err.status === 403 || (err.status === 404 && err.error?.code === 'BOARD_NOT_FOUND')) return;
-    this.error.set(null);
+  /** El error de crear (p. ej. el código ya existe) se dice dentro del formulario, que sigue abierto. */
+  private createFailed(err: HttpErrorResponse): boolean {
+    if (err.status === 403 || (err.status === 404 && err.error?.code === 'BOARD_NOT_FOUND')) return false;
     this.taskFormError.set(this.apiError.getMessage(err));
-    if (form.mode !== 'edit') return;
-    if (err.error?.code === 'TASK_NOT_FOUND') {
-      this.taskFormError.set('La tarea ya no existe o ha sido archivada por otra persona.');
-      this.taskForm.set({ mode: 'view', task: form.task });
-      return;
-    }
-    if (err.error?.code !== 'RESOURCE_VERSION_CONFLICT') return;
-    this.api.getTask(this.boardId(), form.task.id).subscribe({
-      next: current => {
-        if (this.taskForm() !== form) return;
-        this.taskForm.set({ mode: 'edit', task: current });
-        this.form.reset({ code: current.code, title: current.title, swimlaneId: current.swimlaneId ?? '' });
-        this.taskFormError.set(TASK_CHANGED_MESSAGE);
-      },
-      error: () => {
-        if (this.taskForm() !== form) return;
-        this.taskFormError.set('La tarea ya no existe o ha sido archivada por otra persona.');
-        this.taskForm.set({ mode: 'view', task: form.task });
-      }
-    });
+    return true;
+  }
+
+  // ------------------------------------------------------------------ ficha de la tarea (diseño del Hito 3, §7)
+
+  /** Pulsar una tarjeta: abre su ficha. Sin permiso de edición (Lector, ADMIN, tablero archivado) es de solo lectura. */
+  openTask(task: TaskResponse): void {
+    this.openedTask.set(task);
+  }
+
+  closeTask(): void {
+    this.openedTask.set(null);
+  }
+
+  /** La ficha encontró un error de la pantalla: sin permiso o ya no es miembro. Se cierra y se relee el tablero. */
+  taskSheetPageError(err: HttpErrorResponse): void {
+    this.closeTask();
+    this.toast.error(err.status === 403 ? PERMISSION_LOST_MESSAGE : this.apiError.getMessage(err));
+    this.reload();
   }
 
   // ------------------------------------------------------------------ mover y archivar
@@ -608,7 +607,6 @@ export class BoardPageComponent implements OnInit {
   move(task: TaskResponse, direction: MoveDirection): void {
     const target = moveTarget(task, direction, this.columns(), this.groups());
     if (!target) return;
-    this.clearMessages();
     this.run(this.api.moveTask(this.boardId(), task.id, target));
   }
 
@@ -644,13 +642,11 @@ export class BoardPageComponent implements OnInit {
     if (!target || !this.canMoveTasks() || this.busy()) return;
     const before = this.tasks();
     this.tasks.set(applyMove(before, task.id, target));
-    this.clearMessages();
     this.run(this.api.moveTask(this.boardId(), task.id, target), undefined, undefined, () => this.tasks.set(before));
   }
 
   archive(task: TaskResponse): void {
     if (!confirm(`¿Archivar la tarea ${task.code}? Dejara de verse en el tablero.`)) return;
-    this.clearMessages();
     this.run(this.api.archiveTask(this.boardId(), task), undefined, `Tarea ${task.code} archivada.`);
   }
 
@@ -674,7 +670,6 @@ export class BoardPageComponent implements OnInit {
     this.insertForm.reset({ name: '' });
     this.insertOrigin.set(event.currentTarget as HTMLElement);
     this.insert.set({ kind, position });
-    this.clearMessages();
   }
 
   /** Al abrirse el cuadro, el foco va al nombre. */
@@ -696,7 +691,6 @@ export class BoardPageComponent implements OnInit {
     if (!target || this.insertForm.invalid || this.busy()) return;
     const name = this.insertForm.getRawValue().name.trim();
     if (!name) return;
-    this.clearMessages();
     const request = target.kind === 'column'
       ? this.api.createColumn(this.boardId(), name, target.position)
       : this.api.createSwimlane(this.boardId(), name, target.position);
@@ -706,18 +700,18 @@ export class BoardPageComponent implements OnInit {
   /**
    * Ejecuta una escritura y recarga el tablero. No reintenta nunca un 409.
    * {@code onError} cierra el dialogo cuando lo que tiene puede estar desfasado; en ese caso se recarga siempre.
+   * {@code onFailure} devuelve true si ya ha explicado el error en su sitio: entonces no sale el aviso flotante.
    */
   private run(request: Observable<TaskMutationResponse | unknown>, onSuccess?: () => void, message?: string,
-              onError?: () => void, onFailure?: (err: HttpErrorResponse) => void): void {
+              onError?: () => void, onFailure?: (err: HttpErrorResponse) => boolean): void {
     this.busy.set(true);
     request.subscribe({
       next: result => {
         this.busy.set(false);
         onSuccess?.();
         const wipWarning = (result as TaskMutationResponse | null)?.operation?.wipWarning;
-        this.notice.set(wipWarning
-          ? 'Operacion realizada, pero la columna supera su limite WIP.'
-          : message ?? null);
+        if (wipWarning) this.toast.warning(WIP_WARNING_MESSAGE);
+        else if (message) this.toast.success(message);
         this.reload();
       },
       error: (err: HttpErrorResponse) => {
@@ -725,23 +719,19 @@ export class BoardPageComponent implements OnInit {
         // 403: le han quitado el permiso con la pantalla abierta (diseno 2b §6.2). Mensaje claro, sin reintento, y se
         // relee el tablero, que trae los permisos vigentes y oculta lo que ya no puede hacer.
         const forbidden = err.status === 403;
-        this.error.set(forbidden ? PERMISSION_LOST_MESSAGE : this.apiError.getMessage(err));
+        // 404 del tablero: le han retirado; la relectura lo confirma y vuelve a la lista con su propio aviso.
+        const removed = err.status === 404 && err.error?.code === 'BOARD_NOT_FOUND';
+        const explained = onFailure?.(err) === true;
+        if (!removed && !explained) this.toast.error(forbidden ? PERMISSION_LOST_MESSAGE : this.apiError.getMessage(err));
         onError?.();
         if (forbidden) {
           this.closeForm();
+          this.closeTask();
           this.closeBoardElementForm();
           this.insert.set(null);
         }
-        // 404 del tablero: le han retirado; la relectura lo confirma y vuelve a la lista.
-        const removed = err.status === 404 && err.error?.code === 'BOARD_NOT_FOUND';
         if (forbidden || removed || onError || STALE_CODES.includes(err.error?.code)) this.reload();
-        onFailure?.(err);
       }
     });
-  }
-
-  private clearMessages(): void {
-    this.error.set(null);
-    this.notice.set(null);
   }
 }

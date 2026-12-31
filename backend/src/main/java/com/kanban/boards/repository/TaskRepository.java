@@ -56,7 +56,10 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
                    t.swimlane_id as "swimlaneId", t.code as "code", t.title as "title",
                    t.position as "position", t.archived_at as "archivedAt",
                    t.archive_origin as "archiveOrigin", t.created_at as "createdAt",
-                   t.updated_at as "updatedAt", t.version as "version"
+                   t.updated_at as "updatedAt", t.version as "version",
+                   t.title_version as "titleVersion", t.description_version as "descriptionVersion",
+                   t.color as "color",
+                   case when :taskId is not null then t.description end as "description"
             from task t
             join board_column c on c.id = t.column_id and c.board_id = t.board_id
             left join swimlane s on s.id = t.swimlane_id and s.board_id = t.board_id

@@ -91,13 +91,28 @@ class TaskPersistenceV8IntegrationTest {
     }
 
     @Test
-    void versionOptimistaSigueProtegiendoTask() {
+    void versionOptimistaSigueProtegiendoElSitioDeLaTarea() {
         Fixture f = fixture();
+        BoardColumn other = columns.saveAndFlush(new BoardColumn(f.board.getId(), "Doing", 1));
         Task task = tasks.saveAndFlush(new Task(f.board.getId(), f.column.getId(), null, "V8-5", "Versioned", 0));
         long version = task.getVersion();
-        task.setTitle("Changed");
+        task.setColumnId(other.getId());
         tasks.flush();
         assertThat(task.getVersion()).isEqualTo(version + 1);
+    }
+
+    /** Hito 3 §3.1: los datos tienen su propia versión y no suben la del sitio. */
+    @Test
+    void cambiarCodigoYTituloSubeSuVersionYNoLaDelSitio() {
+        Fixture f = fixture();
+        Task task = tasks.saveAndFlush(new Task(f.board.getId(), f.column.getId(), null, "V8-6", "Versioned", 0));
+        long version = task.getVersion();
+        assertThat(task.changeCodeAndTitle("V8-6", "Changed")).isTrue();
+        tasks.flush();
+        assertThat(task.getVersion()).isEqualTo(version);
+        assertThat(task.getTitleVersion()).isEqualTo(1);
+        assertThat(task.changeCodeAndTitle("V8-6", "Changed")).as("lo mismo no cambia nada").isFalse();
+        assertThat(task.getTitleVersion()).isEqualTo(1);
     }
 
     private Fixture fixture() {

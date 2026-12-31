@@ -8,6 +8,7 @@ import { AccountComponent, PASSWORD_CHANGED_MESSAGE } from './account';
 import { AuthService, User } from '../../core/services/auth.service';
 import { AccountService } from '../../core/services/account.service';
 import { testUser } from '../boards/test-boards';
+import { lastToast, toasts } from '../../core/services/toast-testing';
 
 /** «Mi cuenta» (docs/mi-cuenta-especificacion.md, criterios 2 a 6, 8, 14 y 15). */
 describe('AccountComponent', () => {
@@ -69,7 +70,7 @@ describe('AccountComponent', () => {
     fixture.detectChanges();
 
     expect(account.updateDisplayName).toHaveBeenCalledWith('Ana María');
-    expect(el.querySelector('[role="status"]')!.textContent).toContain('Nombre guardado.');
+    expect(lastToast()).toMatchObject({ kind: 'success', message: 'Nombre guardado.' });
     expect((el.querySelector('#display-name') as HTMLInputElement).value).toBe('Ana María');
   });
 
@@ -96,8 +97,7 @@ describe('AccountComponent', () => {
     type(el, '#display-name', 'Otro');
     submit(el, 'Guardar nombre');
     fixture.detectChanges();
-    expect(el.querySelector('[role="alert"]')!.textContent).toContain('Los datos no son validos.');
-    expect(el.querySelector('[role="status"]')).toBeNull();
+    expect(toasts()).toEqual([expect.objectContaining({ kind: 'error', message: 'Los datos no son validos.' })]);
   });
 
   // ------------------------------------------------------------------ contraseña
@@ -118,7 +118,7 @@ describe('AccountComponent', () => {
     fixture.detectChanges();
 
     expect(account.changePassword).toHaveBeenCalledWith('vieja-123', 'nueva-1234');
-    expect(el.querySelector('[role="status"]')!.textContent).toContain(PASSWORD_CHANGED_MESSAGE);
+    expect(lastToast()).toMatchObject({ kind: 'success', message: PASSWORD_CHANGED_MESSAGE });
     expect((el.querySelector('#new-password') as HTMLInputElement).value).toBe('');
   });
 
@@ -154,7 +154,8 @@ describe('AccountComponent', () => {
     expect(el.querySelector('#current-password-error')!.textContent).toContain('La contraseña actual no es correcta.');
     expect(el.querySelector('#current-password')!.getAttribute('aria-invalid')).toBe('true');
     expect((el.querySelector('#new-password') as HTMLInputElement).value).toBe('nueva-1234');
-    expect(el.querySelector('[role="status"]')).toBeNull();
+    // Se dice junto al campo: ni aviso flotante de error ni de éxito.
+    expect(toasts()).toEqual([]);
 
     type(el, '#current-password', 'buena-123');
     fixture.detectChanges();
@@ -186,7 +187,7 @@ describe('AccountComponent', () => {
     checkbox.click();
     fixture.detectChanges();
     expect(account.updatePreferences).toHaveBeenCalledWith({ showMoveArrows: true });
-    expect(el.querySelector('[role="status"]')!.textContent).toContain('Las tarjetas mostrarán las flechas.');
+    expect(lastToast()).toMatchObject({ kind: 'success', message: 'Las tarjetas mostrarán las flechas.' });
 
     checkbox.click();
     expect(account.updatePreferences).toHaveBeenLastCalledWith({ showMoveArrows: false });
@@ -200,7 +201,8 @@ describe('AccountComponent', () => {
     checkbox.click();
     fixture.detectChanges();
     expect(checkbox.checked).toBe(false);
-    expect(el.querySelector('[role="alert"]')!.textContent).toContain('No se puede conectar con el servidor');
+    expect(lastToast()).toMatchObject({ kind: 'error' });
+    expect(lastToast()!.message).toContain('No se puede conectar con el servidor');
   });
 
   // ------------------------------------------------------------------ ADMIN y correo

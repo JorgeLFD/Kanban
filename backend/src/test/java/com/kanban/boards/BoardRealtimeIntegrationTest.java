@@ -123,6 +123,32 @@ class BoardRealtimeIntegrationTest {
         assertThat(inbox.poll(500)).as("ningún aviso pendiente").isNull();
     }
 
+    /** Hito 3 §6: TASK_UPDATED lleva el dato que cambió; un cambio rechazado (rollback) no avisa. */
+    @Test
+    void rt06_cambiarDescripcionOColorAvisaConSuCampoYUnRechazoNo() throws Exception {
+        Browser ownerBrowser = Browser.login(port, owner);
+        Inbox inbox = subscribe(Browser.login(port, owner));
+        HttpResponse<String> created = ownerBrowser.postJson("/api/boards/" + boardId + "/tasks",
+                "{\"columnId\":\"" + columnId + "\",\"swimlaneId\":null,\"code\":\"RT-6\",\"title\":\"t\"}");
+        assertThat(created.statusCode()).isEqualTo(201);
+        String taskId = com.jayway.jsonpath.JsonPath.read(created.body(), "$.task.id");
+        assertThat(inbox.next()).containsEntry("type", "TASK_CREATED");
+        String path = "/api/boards/" + boardId + "/tasks/" + taskId;
+
+        assertThat(ownerBrowser.putJson(path + "/description", "{\"expectedVersion\":0,\"description\":\"<p>x</p>\"}")
+                .statusCode()).isEqualTo(200);
+        assertThat(inbox.next()).containsEntry("type", "TASK_UPDATED").containsEntry("entityId", taskId)
+                .containsEntry("version", 1).containsEntry("payload", Map.of("field", "DESCRIPTION"));
+
+        // Versión desfasada: 409 y rollback, sin aviso.
+        assertThat(ownerBrowser.putJson(path + "/description", "{\"expectedVersion\":0,\"description\":\"<p>y</p>\"}")
+                .statusCode()).isEqualTo(409);
+        assertThat(ownerBrowser.putJson(path + "/color", "{\"color\":\"BLUE\"}").statusCode()).isEqualTo(200);
+        assertThat(inbox.next()).as("el siguiente es el del color, no el del rechazo")
+                .containsEntry("type", "TASK_UPDATED").containsEntry("payload", Map.of("field", "COLOR"));
+        assertThat(inbox.poll(500)).isNull();
+    }
+
     @Test
     void rt03_unUsuarioQueNoEsMiembroNoPuedeSuscribirse() throws Exception {
         Browser outsiderBrowser = Browser.login(port, outsider);

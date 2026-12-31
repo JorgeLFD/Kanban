@@ -2,14 +2,17 @@ package com.kanban.boards.service;
 
 import com.kanban.boards.dto.CreateTaskRequest;
 import com.kanban.boards.dto.MoveTaskRequest;
+import com.kanban.boards.dto.TaskDetailResponse;
 import com.kanban.boards.dto.TaskMutationResponse;
 import com.kanban.boards.dto.TaskResponse;
+import com.kanban.boards.dto.UpdateTaskColorRequest;
 import com.kanban.boards.dto.UpdateTaskRequest;
 import com.kanban.boards.entity.ArchiveOrigin;
 import com.kanban.boards.entity.Board;
 import com.kanban.boards.entity.BoardPermission;
 import com.kanban.boards.entity.BoardColumn;
 import com.kanban.boards.entity.Task;
+import com.kanban.boards.entity.TaskColor;
 import com.kanban.boards.entity.WipMode;
 import com.kanban.boards.realtime.BoardEventType;
 import com.kanban.boards.repository.TaskReadProjection;
@@ -29,9 +32,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.LongSupplier;
 
 @Service
 @Transactional(readOnly = true)
@@ -44,15 +49,21 @@ public class TaskService {
     private final BoardColumnRepository columns;
     private final SwimlaneRepository swimlanes;
     private final EntityManager entityManager;
+    private final TaskDescriptionSanitizer sanitizer;
 
     public TaskService(TaskRepository taskRepository, BoardChildAccessService access,
-                       BoardColumnRepository columns, SwimlaneRepository swimlanes, EntityManager entityManager) {
+                       BoardColumnRepository columns, SwimlaneRepository swimlanes, EntityManager entityManager,
+                       TaskDescriptionSanitizer sanitizer) {
         this.taskRepository = taskRepository;
         this.access = access;
         this.columns = columns;
         this.swimlanes = swimlanes;
         this.entityManager = entityManager;
+        this.sanitizer = sanitizer;
     }
+
+    /** Dato de la tarea que cambia un {@code TASK_UPDATED} ({@code payload.field}, diseño del Hito 3, §6). */
+    public enum TaskField { TITLE, DESCRIPTION, COLOR }
 
     public List<TaskResponse> list(UUID boardId, String q, UUID columnId, UUID swimlaneId,
                                    boolean unassigned, boolean archived, UserDetails principal) {
@@ -62,10 +73,12 @@ public class TaskService {
                         normalizeQuery(q), archived).stream().map(TaskService::response).toList();
     }
 
-    public TaskResponse get(UUID boardId, UUID taskId, boolean archived, UserDetails principal) {
+    /** Una tarea con su descripcion (diseño del Hito 3, §2.5). */
+    public TaskDetailResponse get(UUID boardId, UUID taskId, boolean archived, UserDetails principal) {
         access.authorizeRead(boardId, principal);
         return taskRepository.findForRead(boardId, taskId, null, null, false, null, archived).stream()
-                .findFirst().map(TaskService::response).orElseThrow(this::taskNotFound);
+                .findFirst().map(t -> new TaskDetailResponse(response(t), t.getDescription()))
+                .orElseThrow(this::taskNotFound);
     }
 
     // ------------------------------------------------------------------ escrituras
@@ -90,20 +103,60 @@ public class TaskService {
         return TaskMutationResponse.of(TaskResponse.from(task), wipWarning);
     }
 
-    /** Rev18 §6.3 y §8.2: solo codigo y titulo; no cambia ubicacion ni posicion. */
+    /**
+     * Rev18 §6.3 y §8.2: solo codigo y titulo; no cambia ubicacion ni posicion. Hito 3 §3.1: la version esperada es la
+     * de codigo y titulo, asi que mover la tarea o cambiar otro dato no hace chocar a quien guarda el titulo. Guardar lo
+     * mismo que ya habia no sube nada ni avisa.
+     */
     @Transactional
     public TaskMutationResponse update(UUID boardId, UUID taskId, UpdateTaskRequest request, UserDetails principal) {
         Board board = access.lockForWrite(boardId, principal, BoardPermission.TASK_EDIT);
-        Task task = activeTask(boardId, taskId, request.expectedVersion());
+        Task task = activeTask(boardId, taskId);
+        checkDataVersion(task.getTitleVersion(), request.expectedVersion());
         String code = code(request.code());
         String title = title(request.title());
         if (taskRepository.existsActiveCodeExcluding(boardId, code, taskId)) {
             throw KanbanException.conflict(ErrorCode.TASK_CODE_ALREADY_EXISTS);
         }
-        task.setCode(code);
-        task.setTitle(title);
-        access.finishWrite(board, BoardEventType.TASK_UPDATED, task.getId(), task::getVersion, principal);
+        if (task.changeCodeAndTitle(code, title)) {
+            finishDataWrite(board, task, TaskField.TITLE, task::getTitleVersion, principal);
+        }
         return TaskMutationResponse.of(TaskResponse.from(task), false);
+    }
+
+    /**
+     * Hito 3 §4 y §8.1: la descripcion entera, limpia en el servidor. Choca (409) si otro la cambio desde que se empezo
+     * a editar; cambiar otro dato de la tarea no.
+     */
+    @Transactional
+    public TaskDetailResponse updateDescription(UUID boardId, UUID taskId, long expectedVersion, String html,
+                                                UserDetails principal) {
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.TASK_EDIT);
+        Task task = activeTask(boardId, taskId);
+        String clean = sanitizer.sanitize(html);
+        checkDataVersion(task.getDescriptionVersion(), expectedVersion);
+        if (task.changeDescription(clean)) {
+            finishDataWrite(board, task, TaskField.DESCRIPTION, task::getDescriptionVersion, principal);
+        }
+        return TaskDetailResponse.from(task);
+    }
+
+    /** Hito 3 §5: se guarda al elegir y sin version; queda lo ultimo que llega. */
+    @Transactional
+    public TaskDetailResponse updateColor(UUID boardId, UUID taskId, UpdateTaskColorRequest request, UserDetails principal) {
+        Board board = access.lockForWrite(boardId, principal, BoardPermission.TASK_EDIT);
+        Task task = activeTask(boardId, taskId);
+        if (task.changeColor(request.parsed())) {
+            // El color no tiene version propia: el aviso lleva la del sitio, que no cambia.
+            finishDataWrite(board, task, TaskField.COLOR, task::getVersion, principal);
+        }
+        return TaskDetailResponse.from(task);
+    }
+
+    /** Aviso {@code TASK_UPDATED} con el dato que cambio (diseño del Hito 3, §6). */
+    private void finishDataWrite(Board board, Task task, TaskField field, LongSupplier version, UserDetails principal) {
+        access.finishWrite(board, BoardEventType.TASK_UPDATED, task.getId(), version, principal,
+                Map.of("field", field.name()));
     }
 
     /**
@@ -259,11 +312,23 @@ public class TaskService {
 
     /** ADR-001 D3: inexistente, de otro tablero o archivada responde TASK_NOT_FOUND; despues se compara la version. */
     private Task activeTask(UUID boardId, UUID taskId, long expectedVersion) {
-        Task task = taskRepository.findByIdAndBoardId(taskId, boardId)
-                .filter(t -> t.getArchivedAt() == null)
-                .orElseThrow(this::taskNotFound);
+        Task task = activeTask(boardId, taskId);
         checkVersion(task, expectedVersion);
         return task;
+    }
+
+    /** Como {@link #activeTask(UUID, UUID, long)}, sin mirar la version del sitio: para cambiar los datos (Hito 3 §3). */
+    private Task activeTask(UUID boardId, UUID taskId) {
+        return taskRepository.findByIdAndBoardId(taskId, boardId)
+                .filter(t -> t.getArchivedAt() == null)
+                .orElseThrow(this::taskNotFound);
+    }
+
+    /** Version de un dato de la tarea (codigo y titulo, descripcion): si no coincide, otro lo cambio antes. */
+    private static void checkDataVersion(long current, long expectedVersion) {
+        if (expectedVersion < 0 || current != expectedVersion) {
+            throw KanbanException.conflict(ErrorCode.RESOURCE_VERSION_CONFLICT);
+        }
     }
 
     /** Como {@link #activeTask}, pero para tareas archivadas (una activa responde TASK_NOT_FOUND). */
@@ -344,6 +409,7 @@ public class TaskService {
                 task.getCode(), task.getTitle(), task.getPosition(), task.getArchivedAt() != null,
                 task.getArchivedAt(), task.getArchiveOrigin() == null ? null : ArchiveOrigin.valueOf(task.getArchiveOrigin()),
                 task.getCreatedAt(), task.getUpdatedAt(),
-                task.getVersion());
+                task.getVersion(), task.getTitleVersion(), task.getDescriptionVersion(),
+                task.getColor() == null ? null : TaskColor.valueOf(task.getColor()));
     }
 }

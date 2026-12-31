@@ -2,13 +2,6 @@
 <div class="dialog members-dialog" role="dialog" aria-modal="true" aria-labelledby="members-title">
   <h2 id="members-title">Miembros de «{{ board().name }}»</h2>
 
-  @if (error()) {
-    <div class="alert alert-error" role="alert">{{ error() }}</div>
-  }
-  @if (notice()) {
-    <div class="alert alert-info" role="status">{{ notice() }}</div>
-  }
-
   @if (loading()) {
     <p class="empty">Cargando miembros...</p>
   } @else {
@@ -86,9 +79,13 @@
       <h3 id="member-add-title">Añadir miembro</h3>
       <form class="inline-form" [formGroup]="searchForm" (ngSubmit)="searchCandidates()" role="search">
         <label class="visually-hidden" for="member-search">Buscar usuario por nombre o usuario</label>
-        <input id="member-search" class="input" formControlName="q" placeholder="Nombre o usuario" autocomplete="off" />
+        <input id="member-search" class="input" formControlName="q" placeholder="Nombre o usuario" autocomplete="off"
+               [attr.aria-describedby]="searchHint() ? 'member-search-hint' : null" />
         <button class="btn" type="submit" [disabled]="busy()">Buscar</button>
       </form>
+      @if (searchHint()) {
+        <span class="field-error" id="member-search-hint" role="alert">{{ searchHint() }}</span>
+      }
       @if (candidates(); as found) {
         @if (found.length === 0) {
           <p class="hint">Ningún usuario activo coincide, o ya son miembros.</p>

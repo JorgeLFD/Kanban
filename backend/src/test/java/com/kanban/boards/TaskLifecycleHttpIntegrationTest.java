@@ -158,15 +158,17 @@ class TaskLifecycleHttpIntegrationTest {
     // ------------------------------------------------------------------ editar
 
     @Test
-    void cv06_editarCambiaCodigoYTituloYSubeLaVersion() throws Exception {
+    void cv06_editarCambiaCodigoYTituloYSubeSuVersionPeroNoLaDelSitio() throws Exception {
         UUID task = create(todo, null, "K-1", "Original");
+        // Hito 3 §3.1: la version esperada es la de codigo y titulo; la del sitio (version) no cambia al editar.
         edit(task, 0, " K-1b ", " Nuevo ").andExpect(status().isOk())
                 .andExpect(jsonPath("$.task.code").value("K-1b"))
                 .andExpect(jsonPath("$.task.title").value("Nuevo"))
-                .andExpect(jsonPath("$.task.version").value(1))
+                .andExpect(jsonPath("$.task.titleVersion").value(1))
+                .andExpect(jsonPath("$.task.version").value(0))
                 .andExpect(jsonPath("$.task.position").value(0));
         edit(task, 1, "k-1B", "Cambio de mayusculas en su propio codigo").andExpect(status().isOk());
-        assertThat(row(task).get("version")).isEqualTo(2L);
+        assertThat(row(task)).containsEntry("title_version", 2L).containsEntry("version", 0L);
     }
 
     @Test
@@ -179,10 +181,11 @@ class TaskLifecycleHttpIntegrationTest {
         mvc.perform(patch("/api/boards/{b}/tasks/{t}", boardId, a).with(owner()).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"K-9\",\"title\":\"X\"}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
-        assertThat(row(a)).containsEntry("code", "K-1").containsEntry("title", "Uno").containsEntry("version", 0L);
+        assertThat(row(a)).containsEntry("code", "K-1").containsEntry("title", "Uno").containsEntry("version", 0L)
+                .containsEntry("title_version", 0L);
 
         archive(b, 0);
-        edit(b, 1, "K-2", "Editar archivada").andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("TASK_NOT_FOUND"));
+        edit(b, 0, "K-2", "Editar archivada").andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("TASK_NOT_FOUND"));
         edit(UUID.randomUUID(), 0, "K-5", "X").andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("TASK_NOT_FOUND"));
     }
 

@@ -11,6 +11,7 @@ import {
 } from '../../../core/services/user-management.service';
 import { screenBreadcrumb } from '../../../core/services/breadcrumb.service';
 import { ApiErrorService } from '../../../core/services/api-error.service';
+import { ToastService } from '../../../core/services/toast.service';
 
 @Component({
   selector: 'app-user-list',
@@ -25,11 +26,10 @@ export class UserListComponent implements OnInit {
   private readonly setBreadcrumb = screenBreadcrumb();
   private readonly fb = inject(FormBuilder);
   private readonly apiError = inject(ApiErrorService);
+  private readonly toast = inject(ToastService);
 
   users = signal<UserAdminResponse[]>([]);
   loading = signal(false);
-  error = signal<string | null>(null);
-  successMsg = signal<string | null>(null);
   showForm = signal(false);
   editingUser = signal<UserAdminResponse | null>(null);
   invitationToken = signal<string | null>(null);
@@ -49,10 +49,9 @@ export class UserListComponent implements OnInit {
 
   loadUsers(): void {
     this.loading.set(true);
-    this.error.set(null);
     this.svc.listAll().subscribe({
       next: (users) => { this.users.set(users); this.loading.set(false); },
-      error: (err: HttpErrorResponse) => { this.error.set(this.apiError.getMessage(err)); this.loading.set(false); }
+      error: (err: HttpErrorResponse) => { this.toast.error(this.apiError.getMessage(err)); this.loading.set(false); }
     });
   }
 
@@ -62,7 +61,6 @@ export class UserListComponent implements OnInit {
     this.form.get('username')!.enable();
     this.form.get('role')!.enable();
     this.showForm.set(true);
-    this.successMsg.set(null);
     this.invitationToken.set(null);
   }
 
@@ -77,7 +75,6 @@ export class UserListComponent implements OnInit {
     this.form.get('username')!.disable();
     this.form.get('role')!.disable();
     this.showForm.set(true);
-    this.successMsg.set(null);
     this.invitationToken.set(null);
   }
 
@@ -89,7 +86,6 @@ export class UserListComponent implements OnInit {
 
   submit(): void {
     if (this.form.invalid) return;
-    this.error.set(null);
     const editing = this.editingUser();
     if (editing) {
       const req: UpdateUserRequest = {
@@ -97,8 +93,8 @@ export class UserListComponent implements OnInit {
         displayName: this.form.value.displayName!
       };
       this.svc.updateUser(editing.id, req).subscribe({
-        next: () => { this.closeForm(); this.loadUsers(); this.successMsg.set('Usuario actualizado.'); },
-        error: (err: HttpErrorResponse) => this.error.set(this.apiError.getMessage(err))
+        next: () => { this.closeForm(); this.loadUsers(); this.toast.success('Usuario actualizado.'); },
+        error: (err: HttpErrorResponse) => this.toast.error(this.apiError.getMessage(err))
       });
     } else {
       const req: CreateUserRequest = {
@@ -111,19 +107,18 @@ export class UserListComponent implements OnInit {
         next: (created) => {
           this.closeForm();
           this.loadUsers();
-          this.successMsg.set('Usuario creado. Genera un token de invitacion para que pueda establecer su contrasena.');
+          this.toast.success('Usuario creado. Genera un token de invitacion para que pueda establecer su contrasena.');
           this.generateToken(created);
         },
-        error: (err: HttpErrorResponse) => this.error.set(this.apiError.getMessage(err))
+        error: (err: HttpErrorResponse) => this.toast.error(this.apiError.getMessage(err))
       });
     }
   }
 
   toggleActive(user: UserAdminResponse): void {
-    this.error.set(null);
     this.svc.setActive(user.id, !user.active).subscribe({
       next: () => this.loadUsers(),
-      error: (err: HttpErrorResponse) => this.error.set(this.apiError.getMessage(err))
+      error: (err: HttpErrorResponse) => this.toast.error(this.apiError.getMessage(err))
     });
   }
 
@@ -134,19 +129,17 @@ export class UserListComponent implements OnInit {
         this.invitationUsername.set(resp.username);
         this.loadUsers();
       },
-      error: (err: HttpErrorResponse) => this.error.set(this.apiError.getMessage(err))
+      error: (err: HttpErrorResponse) => this.toast.error(this.apiError.getMessage(err))
     });
   }
 
   copyToken(): void {
     const token = this.invitationToken();
     if (!token) return;
-
-    this.error.set(null);
     navigator.clipboard.writeText(token).then(() => {
-      this.successMsg.set('Token copiado al portapapeles.');
+      this.toast.success('Token copiado al portapapeles.');
     }, () => {
-      this.error.set('No se pudo copiar el token. Cópialo manualmente.');
+      this.toast.error('No se pudo copiar el token. Cópialo manualmente.');
     });
   }
 }

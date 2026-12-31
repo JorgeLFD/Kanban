@@ -37,8 +37,23 @@
   --color-focus-ring: rgba(254, 199, 6, 0.5);
   --color-drop: #58a9ff;              /* borde discontinuo donde se puede soltar una tarjeta */
 
-  /* Color de la tarea: barrita lateral de la tarjeta y superior de la ficha. Uno para todas hasta el Hito 3. */
-  --color-task: var(--color-brand);
+  /* Color de la tarea (Hito 3 §5; diseño técnico §9.1): barrita lateral de la tarjeta y superior de la ficha. El
+     fondo nunca se tiñe. Cada tono llega a 3 : 1 sobre blanco y sobre el fondo de las columnas, salvo el amarillo, que
+     es el de los botones por decisión del PO (31/12/2026): se distingue por su tono y el nombre va siempre al lado en
+     la ficha. «Sin color», gris claro a propósito (PO-1): no es información, y así destacan las tareas con color. */
+  --task-color-red: #d92d20;          /* 4,8 : 1 sobre blanco; 4,1 : 1 sobre columna */
+  --task-color-orange: #dd5a0b;       /* 3,8 / 3,2 */
+  --task-color-yellow: var(--color-brand); /* el amarillo de los botones (PO, 31/12/2026): 1,6 : 1, se ve por el tono */
+  --task-color-green: #1a8a45;        /* 4,4 / 3,7 */
+  --task-color-teal: #0f8a80;         /* 4,2 / 3,6 */
+  --task-color-blue: #2563eb;         /* 5,2 / 4,4 */
+  --task-color-purple: #7c3aed;       /* 5,7 / 4,8 */
+  --task-color-pink: #db2777;         /* 4,6 / 3,9 */
+  --task-color-none: var(--color-neutral-strong);
+  --color-task: var(--task-color-none);
+  --task-sheet-color-bar: 9px;        /* en la ficha, un 50 % más que antes (6 px; PO, 31/12/2026) */
+  --color-search-hit: #fff8db;        /* buscador: fondo de las tarjetas que coinciden (amarillo muy claro) */
+  --color-search-current: #ffeca3;    /* y de la señalada, un poco más intenso */
 
   /* Texto */
   --color-text: #1f2638;

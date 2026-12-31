@@ -19,8 +19,16 @@ public class Task {
             @JoinColumn(name = "swimlane_id", referencedColumnName = "id", insertable = false, updatable = false),
             @JoinColumn(name = "board_id", referencedColumnName = "board_id", insertable = false, updatable = false)
     }) private Swimlane swimlane;
-    @Column(nullable = false, length = 64) private String code;
-    @Column(nullable = false, length = 255) private String title;
+    // Hito 3 §3.1: los datos de la tarea y sus versiones quedan fuera de @Version, que es solo la del sitio (columna,
+    // swimlane, orden y archivado). Cada dato que se escribe tiene su propia versión, que sube el método que lo cambia;
+    // es seguro porque toda escritura pasa antes por el lock del tablero (ADR-001 D1).
+    @OptimisticLock(excluded = true) @Column(nullable = false, length = 64) private String code;
+    @OptimisticLock(excluded = true) @Column(nullable = false, length = 255) private String title;
+    @OptimisticLock(excluded = true) @Column(name = "title_version", nullable = false) private long titleVersion;
+    /** HTML ya limpio (TaskDescriptionSanitizer), o null sin descripción. */
+    @OptimisticLock(excluded = true) @Column(columnDefinition = "text") private String description;
+    @OptimisticLock(excluded = true) @Column(name = "description_version", nullable = false) private long descriptionVersion;
+    @OptimisticLock(excluded = true) @Enumerated(EnumType.STRING) @Column(length = 16) private TaskColor color;
     @OptimisticLock(excluded = true) @Column private Long position;
     @Column(name = "archived_position") private Long archivedPosition;
     @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
@@ -39,8 +47,41 @@ public class Task {
     public void setColumnId(UUID columnId) { if (!Objects.equals(this.columnId, columnId)) touch(); this.columnId = columnId; this.column = null; }
     public UUID getSwimlaneId() { return swimlaneId; } public void setSwimlaneId(UUID swimlaneId) { if (!Objects.equals(this.swimlaneId, swimlaneId)) touch(); this.swimlaneId = swimlaneId; }
     public void clearSwimlane() { if (swimlaneId != null) touch(); this.swimlaneId = null; this.swimlane = null; }
-    public String getCode() { return code; } public void setCode(String code) { if (!Objects.equals(this.code, code)) touch(); this.code = code; }
-    public String getTitle() { return title; } public void setTitle(String title) { if (!Objects.equals(this.title, title)) touch(); this.title = title; }
+    public String getCode() { return code; }
+    public String getTitle() { return title; }
+    public long getTitleVersion() { return titleVersion; }
+
+    /** Cambia código y título juntos. Si no cambia nada, no sube la versión. @return si cambió algo */
+    public boolean changeCodeAndTitle(String code, String title) {
+        if (Objects.equals(this.code, code) && Objects.equals(this.title, title)) return false;
+        this.code = code;
+        this.title = title;
+        titleVersion++;
+        touch();
+        return true;
+    }
+
+    public String getDescription() { return description; }
+    public long getDescriptionVersion() { return descriptionVersion; }
+
+    /** @param html descripción ya limpia, o null para quitarla. @return si cambió */
+    public boolean changeDescription(String html) {
+        if (Objects.equals(this.description, html)) return false;
+        this.description = html;
+        descriptionVersion++;
+        touch();
+        return true;
+    }
+
+    public TaskColor getColor() { return color; }
+
+    /** Sin versión: queda lo último que llega (diseño §3.1). @return si cambió */
+    public boolean changeColor(TaskColor color) {
+        if (this.color == color) return false;
+        this.color = color;
+        touch();
+        return true;
+    }
     public Long getPosition() { return position; } public void setPosition(Long position) { this.position = position; }
     public Long getArchivedPosition() { return archivedPosition; } public void setArchivedPosition(Long archivedPosition) { this.archivedPosition = archivedPosition; }
     public Instant getCreatedAt() { return createdAt; } public Instant getUpdatedAt() { return updatedAt; }

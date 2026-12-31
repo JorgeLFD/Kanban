@@ -6,7 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { BoardApiService, BoardResponse } from '../../core/services/board-api.service';
 import { ApiErrorService } from '../../core/services/api-error.service';
-import { FlashMessageService } from '../../core/services/flash-message.service';
+import { ToastService } from '../../core/services/toast.service';
 import { accessLabel } from '../boards/board-permissions';
 import { formatDay } from '../../shared/format-date';
 
@@ -32,7 +32,7 @@ export class HomeComponent implements OnInit {
   private readonly boardApi = inject(BoardApiService);
   private readonly apiError = inject(ApiErrorService);
   private readonly router = inject(Router);
-  private readonly flash = inject(FlashMessageService);
+  private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
   private readonly newBoardName = viewChild<ElementRef<HTMLInputElement>>('newBoardName');
 
@@ -40,9 +40,6 @@ export class HomeComponent implements OnInit {
   readonly archivedBoards = signal<BoardResponse[]>([]);
   /** Ya llegó la lista: hasta entonces no se dice «Todavía no hay tableros». */
   readonly loaded = signal(false);
-  readonly boardsError = signal<string | null>(null);
-  /** Aviso que deja otra pantalla al volver aqui, p. ej. «Ya no eres miembro de este tablero». */
-  readonly notice = signal<string | null>(null);
   /** Texto del filtro por nombre. */
   readonly filter = signal('');
   /** El campo del nombre del tablero nuevo está abierto. */
@@ -60,14 +57,13 @@ export class HomeComponent implements OnInit {
   readonly visibleArchived = computed(() => this.matching(this.archivedBoards()));
 
   ngOnInit(): void {
-    this.notice.set(this.flash.take());
     this.boardApi.listBoards().subscribe({
       next: list => {
         this.boards.set(list.active);
         this.archivedBoards.set(list.archived);
         this.loaded.set(true);
       },
-      error: (err: HttpErrorResponse) => this.boardsError.set(this.apiError.getMessage(err))
+      error: (err: HttpErrorResponse) => this.toast.error(this.apiError.getMessage(err))
     });
   }
 
@@ -90,10 +86,9 @@ export class HomeComponent implements OnInit {
 
   createBoard(): void {
     if (this.newBoard.invalid) return;
-    this.boardsError.set(null);
     this.boardApi.createBoard(this.newBoard.getRawValue().name.trim()).subscribe({
       next: board => this.router.navigate(['/boards', board.id]),
-      error: (err: HttpErrorResponse) => this.boardsError.set(this.apiError.getMessage(err))
+      error: (err: HttpErrorResponse) => this.toast.error(this.apiError.getMessage(err))
     });
   }
 
