@@ -59,7 +59,7 @@ Claro, limpio y tranquilo: fondo gris muy suave, superficies blancas, bordes fin
 ### 4.4 Tablero
 
 - **Cabecera:** nombre grande y, debajo, la descripción si la tiene. A la derecha: miembros (icono y número, como pide la v0.4 §3.3), «Archivo», ajustes «⋯» (con permiso), buscador y **un hueco reservado para «Filtros»**, que en esta unidad no se pinta. Avisos de solo lectura, de archivado y de conexión perdida, como ahora, con el aspecto nuevo.
-- **Columnas:** cabecera limpia con nombre, número de tareas (o «tareas / límite» con WIP; en naranja si se supera), «+» y «⋯». Fondo de columna gris muy claro.
+- **Columnas:** cabecera limpia con nombre, número de tareas (o «tareas / límite» con WIP; en naranja si se supera), «+» y «⋯». Fondo de columna gris muy claro. **Todas las columnas tienen el mismo ancho fijo**, también en un tablero con una o dos; si no caben, el tablero se desplaza en horizontal (R14). **Sin swimlanes, cada columna se desplaza por su cuenta** y sus cabeceras quedan a la vista; con swimlanes se desplaza el tablero entero, como hasta ahora (R14). **Las barras de desplazamiento del tablero no se ven ni ocupan sitio:** al desplazar aparece una barra fina superpuesta al contenido, que se desvanece al parar y se puede arrastrar con el ratón (R14).
 - **Swimlanes:** título fino a todo lo ancho, como hoy.
 - **Tarjeta:**
   - fondo blanco, borde fino, **barrita de color en el lateral izquierdo** (hoy todas con el color de marca, porque aún no hay color por tarea);
@@ -107,7 +107,7 @@ Claro, limpio y tranquilo: fondo gris muy suave, superficies blancas, bordes fin
 
 - La presentación vive en `/` sin sesión (no en una dirección propia), para que quien abra la dirección principal la vea primero.
 - La fila inferior de la tarjeta y los apartados nuevos de la ficha no se pintan vacíos: se dejan preparados en la estructura y descritos aquí.
-- Logotipo: banana dibujada a partir de la del diseño del PO, sin la mascota. Su contorno es azul marino, y blanco sobre fondo azul marino (acceso).
+- Logotipo: banana dibujada a partir de la del diseño del PO, sin la mascota. Su contorno es marrón muy oscuro (`#3a2414`) en todas partes, también sobre el azul marino del acceso y en el icono de la pestaña (R14; antes, azul marino y blanco en el acceso).
 - Letra de los títulos: Fredoka, la más parecida a la del diseño de las cuatro redondeadas que probé (Nunito, Fredoka, Quicksand y Outfit).
 - Mitad de la marca del acceso en azul marino (como el marco del tablero dibujado) con una onda amarilla: en amarillo liso, «banana» no se leería.
 - El tooltip de «Archivar» se hace con el atributo `title` del navegador más uno propio que sale también con el teclado (el del navegador solo sale con el ratón).
@@ -129,3 +129,4 @@ Claro, limpio y tranquilo: fondo gris muy suave, superficies blancas, bordes fin
 | R11 | Letra | **Redondeada en los títulos** (Fredoka) e Inter en el resto. Completa R3. |
 | R12 | Columnas del tablero | **Neutras.** Los tonos de columna solo en el tablero dibujado. |
 | R13 | Contenido debajo de la portada | **Con los cinco bloques** (variante A), elegida por el PO después de ver las capturas de las dos. |
+| R14 | Ajustes vistos por el PO (31/12/2026) | Contorno de la banana **marrón muy oscuro** en el acceso, la presentación y el icono; columnas de **ancho fijo**; **sin swimlanes, desplazamiento por columna**; barras de desplazamiento **superpuestas**, solo al desplazar. Se probó un fondo de columna más oscuro y el PO lo descartó: se queda el gris muy claro. |

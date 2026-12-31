@@ -20,9 +20,6 @@
 
   .brand { font-size: 2.25rem; color: inherit; }
 
-  // Sobre azul marino, el contorno de la banana se dibuja en blanco.
-  --logo-outline: var(--color-surface);
-
   // Onda amarilla de la presentación, abajo.
   &::after {
     content: '';

@@ -1,4 +1,5 @@
-<div class="board-page">
+<!-- Sin swimlanes (single-row), el tablero ocupa el alto de la pantalla y cada columna se desplaza por su cuenta. -->
+<div class="board-page" [class.single-row]="swimlanes().length === 0">
   <!-- Cabecera (rediseño visual §4.4): nombre y descripcion a la izquierda; herramientas a la derecha. La ruta de la
        barra superior sustituye al antiguo «← Tableros». -->
   <header class="board-header">
@@ -92,9 +93,9 @@
       }
     </div>
   } @else if (board()) {
-    <div class="board-scroll" cdkScrollable>
+    <div class="board-scroll" cdkScrollable appOverlayScroll="x">
       <div class="board-grid" cdkDropListGroup [class.dragging]="dragging()" [class.with-column-inserters]="canManageColumns()"
-           [style.grid-template-columns]="'repeat(' + sortedColumns().length + ', minmax(16rem, 1fr))'">
+           [style.grid-template-columns]="'repeat(' + sortedColumns().length + ', var(--column-width))'">
         @for (column of sortedColumns(); track column.id; let i = $index, last = $last) {
           <div class="column-header" [class.wip-exceeded]="column.wipExceeded">
             <!-- Insertar en el borde entre cabeceras: antes de cada columna y, en la ultima, tambien despues. -->
@@ -135,7 +136,8 @@
             </div>
           }
           @for (column of sortedColumns(); track column.id) {
-            <div class="cell" cdkDropList [cdkDropListData]="{ columnId: column.id, swimlaneId: row.id }"
+            <!-- Sin swimlanes cada celda se desplaza por su cuenta, con la barra superpuesta (con swimlanes no se desplaza). -->
+            <div class="cell" cdkDropList [cdkDropListData]="{ columnId: column.id, swimlaneId: row.id }" appOverlayScroll="y"
                  [cdkDropListDisabled]="!canMoveTasks()" (cdkDropListDropped)="drop($event)">
               @for (task of tasksIn(column.id, row.id); track task.id) {
                 <!-- En pantallas tactiles se arrastra con pulsacion larga: un deslizamiento normal desplaza el tablero. -->
